@@ -97,15 +97,22 @@ public class BubbleSplash : Weapon {
 				freeAmmoNextCharge = true;
 			} else {
 				mmx.popAllBubbles();
-				for (int i = 0; i < 6; i++) {
-					var bubble = new BubbleSplashProjCharged(
-						pos, xDir, mmx, player, i, 
-						player.getNextActorNetId(true), true
-					);
-					mmx.chargedBubbles?.Add(bubble);	
-				}
+				bubble(mmx);
+				Global.level.delayedActions.Add(new DelayedAction(delegate { bubble(mmx); }, Helpers.randomRange(12, 20) / 60f ));
+				Global.level.delayedActions.Add(new DelayedAction(delegate { bubble(mmx); }, Helpers.randomRange(20, 32) / 60f ));
+				Global.level.delayedActions.Add(new DelayedAction(delegate { bubble(mmx); }, Helpers.randomRange(28, 44) / 60f ));
+				Global.level.delayedActions.Add(new DelayedAction(delegate { bubble(mmx); }, Helpers.randomRange(34, 56) / 60f ));
+				Global.level.delayedActions.Add(new DelayedAction(delegate { bubble(mmx); }, Helpers.randomRange(42, 60) / 60f ));
 			}
 		}
+	}
+	public void bubble(Character character) {
+		MegamanX mmx = character as MegamanX ?? throw new NullReferenceException();
+		Point pos = character.getShootPos();
+		int xDir = character.getShootXDir();
+		Player player = character.player;
+		var bubble = new BubbleSplashProjCharged(pos, 1, mmx, player, 0, player.getNextActorNetId(true), true);
+		mmx.chargedBubbles?.Add(bubble);
 	}
 }
 
@@ -224,7 +231,7 @@ public class BubbleSplashProjCharged : Projectile {
 	public BubbleSplashProjCharged(
 		Point pos, int xDir, Actor owner, Player player, int type, ushort? netId, bool rpc = false
 	) : base(
-		pos, xDir, owner, "bubblesplash_proj1", netId, player	
+		pos, xDir, owner, "bubblesplash_charged1", netId, player	
 	) {
 		weapon = BubbleSplash.netWeapon;
 		damager.damage = 1;
@@ -233,8 +240,8 @@ public class BubbleSplashProjCharged : Projectile {
 		fadeSprite = "bubblesplash_pop";
 
 		int randColor = Helpers.randomRange(0, 2);
-		if (randColor == 0) changeSprite("bubblesplash_proj2", true);
-		if (randColor == 1) changeSprite("bubblesplash_proj3", true);
+		if (randColor == 0) changeSprite("bubblesplash_charged2", true);
+		if (randColor == 1) changeSprite("bubblesplash_charged3", true);
 		mmx = player.character as MegamanX ?? throw new NullReferenceException();
 		this.time = type * 0.2f + 1;
 		sprite.doesLoop = true;
@@ -267,17 +274,42 @@ public class BubbleSplashProjCharged : Projectile {
 			return;
 		}
 		time += Global.spf;
-		if (time > 2f) time = 0;
 
-		float x = 20 * MathF.Sin((time - 0.1f) * 5) * xDir;
-		yPos = -15 * time;
-		Point newPos = mmx.pos.addxy(x + (2 * mmx.xDir), yPos);
+		//This reduces the bubbles space
+		float duration = 6f; 
+		float scale = 0.9f - (time / duration);
+
+		float speed = 7;
+		float speedY = -11;
+
+		float rBaseX = 30;
+		float rBaseY = 8;
+		float radiusX = rBaseX * scale;
+		float radiusY = rBaseY * scale;
+
+		float angle = time * speed;
+
+		float x = radiusX * MathF.Sin(angle) * xDir;
+		yPos = (speedY * time) + (radiusY * MathF.Cos(angle));
+
+		Point newPos = mmx.pos.addxy(x, yPos - 3);
 		changePos(newPos);
 
-		if (time % 1 > 0.5) {
+		if (MathF.Cos(angle) < 0) {
 			zIndex = ZIndex.Background;
 		} else {
 			zIndex = ZIndex.Actor;
+		}
+
+		float Completed = Helpers.randomRange(2.60f, 2.9f);
+		if (time >= Completed) {
+			time = Helpers.randomRange(0.03f, 0.08f);
+			frameIndex = 0;
+			frameTime = 0;
+			int randColor = Helpers.randomRange(0, 2);
+			if (randColor == 0) changeSprite("bubblesplash_charged1", true);
+			if (randColor == 1) changeSprite("bubblesplash_charged2", true);
+			if (randColor == 2) changeSprite("bubblesplash_charged3", true);
 		}
 	}
 
