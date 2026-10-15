@@ -139,7 +139,6 @@ public partial class Level {
 	public ShaderWrapper? altForegroundShader => foregroundShader ?? backgroundShader;
 	public ShaderWrapper? foregroundShader;
 	public Texture foregroundShaderImage;
-
 	public float mapVersion;
 
 	public List<Player> players = new List<Player>();
@@ -232,6 +231,8 @@ public partial class Level {
 	// Random stage stuff.
 	float powerplant2DarkTime = -1;
 	int powerplant2State = 0;   //0 = light, 1 = fade to black, 2 = black, 3 = fade to light
+	int weatherSprites = 0;
+	bool onceweather;
 	public float blackJoinTime;
 	public int camNotSetFrames;	int virusColorState = 0;
 	float virusColorTime;
@@ -1931,6 +1932,10 @@ public partial class Level {
 		if (levelData.name == "powerplant2") {
 			drawPowerplant2();
 		}
+		if (levelData.name == "weathercontrol") {
+			drawWeatherControlCenter();
+		}
+
 
 		if (gameMode.virusStarted > 0) {
 			drawSigmaVirus();
@@ -2347,6 +2352,49 @@ public partial class Level {
 
 		DrawWrappers.DrawRect(0, 0, width, height, true, new Color(0, 0, 0, alpha), 1,
 		Global.level.mainPlayer?.character?.zIndex ?? ZIndex.HUD, isWorldPos: true);
+	}
+	public void drawWeatherControlCenter() {
+		powerplant2DarkTime += Global.speedMul;
+		if (powerplant2State > 5) {
+			powerplant2State = 0;
+		}
+		if (powerplant2DarkTime > 1180) {
+			powerplant2State++;
+			powerplant2DarkTime = 0;
+		}
+		if (powerplant2State == 0) {
+			setWeatherControlCenter(0);
+			weatherSprites = 0;
+		}
+		if (powerplant2State == 2) {
+			setWeatherControlCenter(1);
+			weatherSprites = 1;
+		}
+		if (powerplant2State == 4) {
+			setWeatherControlCenter(2);
+			weatherSprites = 2;
+		}
+
+		if (Global.level.mainPlayer != null && Global.level.mainPlayer.character != null) {
+			Fonts.drawText(
+				FontType.Red, powerplant2State.ToString(),
+				Global.level.mainPlayer.character.pos.y, Global.level.mainPlayer.character.pos.y,
+				Alignment.Center, true, depth: ZIndex.AboveFont
+			);
+			Fonts.drawText(
+				FontType.Red, powerplant2DarkTime.ToString(),
+				Global.level.mainPlayer.character.pos.y + 50, Global.level.mainPlayer.character.pos.y,
+				Alignment.Center, true, depth: ZIndex.AboveFont
+			);
+		}
+	}
+	public void setWeatherControlCenter(int Mode) {
+		parallaxShader?.SetUniform("controlMode", Mode);
+		backgroundShader?.SetUniform("controlMode", Mode);
+		backwallShader?.SetUniform("controlMode", Mode);
+		foregroundShader?.SetUniform("controlMode", Mode);
+		powerplant2State++;
+		powerplant2DarkTime = 0;
 	}
 
 	public bool ignoreNoScrolls() {

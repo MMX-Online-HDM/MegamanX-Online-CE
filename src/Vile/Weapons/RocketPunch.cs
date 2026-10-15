@@ -354,7 +354,7 @@ public class InfinityGigProj : Projectile {
 		smokeTime += Global.spf;
 		if (smokeTime > 0.08f) {
 			smokeTime = 0;
-			var smoke = new Anim(pos, "torpedo_smoke", xDir, null, true);
+			var smoke = new Anim(pos, "torpedo_smoke", xDir, owner.getNextActorNetId(), true);
 			smoke.setzIndex(zIndex - 100);
 		}
 
