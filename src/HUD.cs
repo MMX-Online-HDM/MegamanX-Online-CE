@@ -203,6 +203,7 @@ public class HudDraw {
 		if (modifier < 1) { modifier = 1; }
 		decimal maxHP = Math.Ceiling(maxHealth / modifier);
 		decimal curHP = Math.Floor(health / modifier);
+		decimal shieldHP = Math.Floor(shieldHealth / modifier);
 		decimal ceilCurHP = Math.Ceiling(health / modifier);
 		decimal floatCurHP = health / modifier;
 		float fhpAlpha = (float)(floatCurHP - curHP);
@@ -230,7 +231,9 @@ public class HudDraw {
 
 		for (var i = 0; i < Math.Ceiling(maxHP); i++) {
 			// Draw HP
-			if (i < curHP) {
+			if (i < shieldHP) {
+				Global.sprites["hud_health_full"].drawToHUD(2, baseX, baseY);
+			} else if (i < curHP) {
 				Global.sprites["hud_health_full"].drawToHUD(barIndex, baseX, baseY);
 			} else if (i < savings) {
 				Global.sprites["hud_health_full"].drawToHUD(rBarIndex, baseX, baseY);

@@ -112,6 +112,9 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	public bool isStrikeChainState;
 
 	public float limboRACheckCooldown;
+	public RideArmor2? rideArmor2;
+	public RideArmor2? linkedRideArmor2;
+	public RideArmor2? rideArmorPlatform2;
 	public RideArmor? rideArmor;
 	public RideChaser? rideChaser;
 	public Player lastGravityWellDamager = Player.stagePlayer;
@@ -1549,7 +1552,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual bool canEnterRideArmor() {
-		if (rideArmor != null || rideChaser != null) {
+		if (rideArmor != null || rideChaser != null || rideArmor2 != null ) {
 			return false;
 		}
 		if (charState is not Fall fall || fall.limboVehicleCheckTime > 0) {
@@ -1567,10 +1570,10 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	}
 
 	public Point getCharRideArmorPos() {
-		if (rideArmor == null || rideArmor.currentFrame.POIs.Length == 0) {
+		if (rideArmor2 == null || rideArmor2.currentFrame.POIs.Length == 0) {
 			return new Point();
 		}
-		var charPos = rideArmor.currentFrame.POIs[0];
+		var charPos = rideArmor2.currentFrame.POIs[0];
 		charPos.x *= xDir;
 		return charPos;
 	}
@@ -1875,6 +1878,9 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		if (rideArmor != null) {
 			return rideArmor;
 		}
+		if (rideArmor2 != null) {
+			return rideArmor2;
+		}
 		return this;
 	}
 
@@ -1887,6 +1893,12 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				return rADropInState.spawnPos.addxy(0, -24);
 			}
 			return rideArmor.pos.round().addxy(camOffsetX, -24);
+		}
+		if (rideArmor2 != null) {
+			if (ownedByLocalPlayer && rideArmor2.rideArmorState is RideDropIn rADropInState) {
+				return rADropInState.spawnPos.addxy(0, -24);
+			}
+			return rideArmor2.pos.round().addxy(camOffsetX, -24);
 		}
 		return pos.round().addxy(camOffsetX, -30);
 	}
@@ -2198,7 +2210,6 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		if (savedAlpha != null) {
 			alpha = savedAlpha.Value;
 		}
-
 		charState.render(x, y);
 		chargeEffect?.render(getParasitePos().add(new Point(x, y)));
 
@@ -2665,6 +2676,10 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		if (rideArmor != null) {
 			shieldDrawn = true;
 			healthPct = rideArmor.health / rideArmor.maxHealth;
+		}
+		if (rideArmor2 != null) {
+			shieldDrawn = true;
+			healthPct = rideArmor2.health / rideArmor2.maxHealth;
 		}
 	}
 
@@ -3447,7 +3462,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	}
 
 	public bool canEjectFromRideArmor() {
-		if (rideArmor == null || globalCollider == null) {
+		if (rideArmor == null || globalCollider == null || rideArmor2 == null) {
 			return true;
 		}
 		Shape shape = globalCollider.shape;
@@ -3456,7 +3471,12 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		}
 
 		var collision = Global.level.checkCollisionShape(shape, [rideArmor]);
+		var collision2 = Global.level.checkCollisionShape(shape, [rideArmor2]);
+
 		if (collision?.gameObject is not Wall) {
+			return true;
+		}
+		if (collision2?.gameObject is not Wall) {
 			return true;
 		}
 
@@ -3703,6 +3723,13 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 			offset.x += 16;
 			ride.renderLifebar(offset, position);
 			ride.renderAmmo(offset, position);
+		}
+		RideArmor2? ride2 = rideArmorPlatform2 ?? rideArmor2;
+		if (ride2 != null) {
+			drawExtra = true;
+			offset.x += 16;
+			ride2.renderLifebar(offset, position);
+			ride2.renderAmmo(offset, position);
 		}
 		if (currentMaverick != null) {
 			drawExtra = true;

@@ -251,6 +251,9 @@ public class Damager {
 				owner.character?.enterCombat();
 			}
 		}
+		if (owner?.character?.rideArmor2 is Goliath goliath) {
+			goliath.busterAmmo += (int)damage;
+		}
 
 		if (damagable is CrackedWall cw) {
 			float? overrideDamage = CrackedWall.canDamageCrackedWall(damage, cw, damagingActor, projId);
@@ -260,7 +263,6 @@ public class Damager {
 			}
 			damage = overrideDamage ?? damage;
 		}
-
 		if (damagable != null) {
 			DamagerMessage? damagerMessage = null;
 
@@ -323,7 +325,7 @@ public class Damager {
 			if (projId == (int)ProjIds.CSnailMelee && preCharacter != null && preCharacter.isCrystalized) {
 				damage += 1;
 			}
-		}
+		}		
 
 		// Character section
 		bool spiked = false;
@@ -704,6 +706,33 @@ public class Damager {
 			if (damage > 1 || flinch > 0) {
 				victim.playSound("hurt");
 				rideArmor.playHurtAnim();
+			} else {
+				victim.playSound("hit");
+			}
+		}
+		// Ride armor section
+		else if (victim is RideArmor rideArmor2) {
+			// Beast Killer damage amp
+			if (projId == (int)ProjIds.BeastKiller || projId == (int)ProjIds.AncientGun) {
+				damage *= 2;
+			}
+			// Ride armor flinch push system.
+			float tempPush = 0;
+			if (flinch > 0 && rideArmor2.ownedByLocalPlayer) {
+				tempPush = 4f * (flinch / 26f);
+			}
+			// Apply push only if the new push is stronger than the current one.
+			if (tempPush > Math.Abs(rideArmor2.xFlinchPushVel)) {
+				float pushDirection = -victim.xDir;
+				if (owner.character != null) {
+					if (victim.pos.x > owner.character.pos.x) pushDirection = 1;
+					if (victim.pos.x < owner.character.pos.x) pushDirection = -1;
+				}
+				rideArmor2.xFlinchPushVel = pushDirection * tempPush;
+			}
+			if (damage > 1 || flinch > 0) {
+				victim.playSound("hurt");
+				rideArmor2.playHurtAnim();
 			} else {
 				victim.playSound("hit");
 			}

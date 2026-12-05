@@ -471,6 +471,8 @@ public enum ProjIds {
 	MechMissile,
 	MechBuster,
 	MechBuster2,
+	GoliathTrap1,
+	GoliathTrap2,
 	VileBomb,
 	VileBombSplit,
 	VileEBombStart,

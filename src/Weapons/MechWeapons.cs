@@ -58,6 +58,7 @@ public class MechMenuWeapon : Weapon {
 }
 
 public class MechPunchWeapon : Weapon {
+	public static MechPunchWeapon staticWeapon = new();
 	public MechPunchWeapon() : base() {
 		index = (int)WeaponIds.MechPunch;
 		killFeedIndex = 18;
@@ -86,6 +87,7 @@ public class MechDevilBearPunchWeapon : Weapon {
 }
 
 public class MechStompWeapon : Weapon {
+	public static MechStompWeapon staticWeapon = new();
 	public MechStompWeapon() : base() {
 		index = (int)WeaponIds.MechStomp;
 		killFeedIndex = 19;
@@ -163,6 +165,7 @@ public class MechChainChargeWeapon : Weapon {
 }
 
 public class MechChainWeapon : Weapon {
+	public static MechChainWeapon staticWeapon = new();
 	public MechChainWeapon() : base() {
 		index = (int)WeaponIds.MechChain;
 		killFeedIndex = 49;
@@ -181,7 +184,7 @@ public class MechMissileProj : Projectile, IDamagable {
 	public float smokeTime = 0;
 	public bool isDown;
 	public MechMissileProj(Weapon weapon, Point pos, int xDir, bool isDown, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 400, 2, player, "hawk_missile", 0, 0f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 400, 1, player, "hawk_missile", 0, 0f, netProjId, player.ownedByLocalPlayer) {
 		projId = (int)ProjIds.MechMissile;
 		maxTime = 0.5f;
 		fadeOnAutoDestroy = true;
@@ -266,9 +269,9 @@ public class MechBusterWeapon : Weapon {
 
 public class MechBusterProj : Projectile {
 	public MechBusterProj(Weapon weapon, Point pos, int xDir, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 200, 4, player, "goliath_proj", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 250, 4, player, "goliath_proj", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
 		projId = (int)ProjIds.MechBuster;
-		maxTime = 0.75f;
+		maxTime = 1f;
 		if (rpc) {
 			rpcCreate(pos, player, netProjId, xDir);
 		}
@@ -279,8 +282,8 @@ public class MechBusterProj2 : Projectile {
 	int type = 0;
 	float startY;
 	public MechBusterProj2(Weapon weapon, Point pos, int xDir, int type, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 200, 4, player, "goliath_proj2", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
-		maxTime = 0.75f;
+		base(weapon, pos, xDir, 250, 4, player, "goliath_proj2", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
+		maxTime = 1f;
 		projId = (int)ProjIds.MechBuster;
 		startY = pos.y;
 		this.type = type;

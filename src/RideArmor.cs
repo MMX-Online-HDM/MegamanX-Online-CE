@@ -2205,7 +2205,7 @@ public class InRideArmor : CharState {
 	public Anim? freezeAnim;
 	public bool winTaunt;
 	public float innerCooldown;
-	public InRideArmor(string transitionSprite = "") : base("ra_idle", "", "", transitionSprite) {
+	public InRideArmor(string transitionSprite = "") : base("ra_idle", transitionSprite) {
 	}
 
 	public override void update() {
@@ -2249,6 +2249,17 @@ public class InRideArmor : CharState {
 			stunAnim = null;
 		}
 
+		if (character.rideArmor2 != null) {
+			if (character.rideArmor2.sprite.name.Contains("attack")) {
+				character.changeSpriteFromName("ra_attack", false);
+			} else if (character.rideArmor2.sprite.name.Contains("run")) {
+				character.changeSpriteFromName("ra_run", false);
+			} else {
+				character.changeSpriteFromName("ra_idle", false);
+			}
+		}
+
+		/*
 		if (!isHiding) {
 			if (character.rideArmor != null && character.rideArmor.isAttacking()) {
 				character.changeSpriteFromName("ra_attack", true);
@@ -2269,7 +2280,7 @@ public class InRideArmor : CharState {
 			if (character is Vile vile && player.input.isPressed(Control.Special1, player)) {
 				tossGrenade(vile);
 			}
-		}
+		} */
 
 		bool ejectInput = character.player.input.isHeld(Control.Up, player) && character.player.input.isPressed(Control.Jump, player);
 		if (ejectInput) {
@@ -2363,6 +2374,7 @@ public class InRideArmor : CharState {
 
 	public override void onExit(CharState? newState) {
 		character.rideArmor = null;
+		character.rideArmor2 = null;
 		character.useGravity = true;
 		character.frameSpeed = 1;
 		character.setGlobalColliderTrigger(false);

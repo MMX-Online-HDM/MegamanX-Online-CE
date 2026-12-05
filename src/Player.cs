@@ -433,6 +433,7 @@ public partial class Player {
 	public static ShaderWrapper XOrangeC = Helpers.cloneGenericPaletteShader("xOrangeCharge");
 	public ShaderWrapper speedBurnerOrange = Helpers.cloneGenericPaletteShader("speedBurnerOrange");
 	public ShaderWrapper speedBurnerGrey = Helpers.cloneGenericPaletteShader("speedBurnerGrey");
+	public ShaderWrapper busterGoliath = Helpers.cloneGenericPaletteShader("busterGoliath");
 
 	// Character specific data populated on RPC request
 	//public ushort? charNetId;
