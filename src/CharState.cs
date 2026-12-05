@@ -831,7 +831,6 @@ public class SwordBlock : CharState {
 }
 
 public class ZeroClang : CharState {
-	public bool once;
 	public int hurtDir;
 
 	public ZeroClang(int dir) : base("") {

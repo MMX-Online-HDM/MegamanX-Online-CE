@@ -3843,6 +3843,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 			isStrikeChainState,
 			charState.pushImmune,
 			charState.stunImmune,
+			charState.disableMelee,
 		]);
 
 		customData.Add(netHP);
@@ -3926,6 +3927,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		isStrikeChainState = boolData[4];
 		charState.pushImmune = boolData[5];
 		charState.stunImmune = boolData[6];
+		charState.disableMelee = boolData[7];
 
 		// Optional statuses.
 		bool[] boolMask = Helpers.byteToBoolArray(data[6]);
