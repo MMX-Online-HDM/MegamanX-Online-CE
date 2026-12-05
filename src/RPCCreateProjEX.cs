@@ -307,23 +307,31 @@ public class RPCCreateProjAttribute : Attribute {
 	}
 
 	public static void populateInvokeList(bool isFirstLoad = false) {
-		FieldInfo[] invokeFields = (Assembly.GetExecutingAssembly()
+		// Local Invoke array.
+		MethodInfo[] invokeFields = (
+			// Get the current exe/dll data.
+			Assembly.GetExecutingAssembly()
+			// Get every single class inside the program.
 			.GetTypes()
-			.SelectMany(t => t.GetFields(BindingFlags.Static))
+			// Select all public static stuff in the program.
+			.SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static))
+			// Select now those marked with [RPCCreateProj].
 			.Where(f => f.IsDefined(typeof(RPCCreateProjAttribute), false))
+			// Put all that thing in a array.
 			.ToArray()
 		);
 
-		foreach (FieldInfo field in invokeFields) {
+		// Work with the function the array now.
+		foreach (MethodInfo data in invokeFields) {
 			// Get main attrib. Usually this should always exist.
 			// We error check anyway in case something very off goes on.
-			RPCCreateProjAttribute? attrib = field.GetCustomAttribute<RPCCreateProjAttribute>();
+			RPCCreateProjAttribute? attrib = data.GetCustomAttribute<RPCCreateProjAttribute>();
 			if (attrib == null) {
-				throw new Exception($"Error parsing CreateProj attrib on {field}");
+				throw new Exception($"Error parsing CreateProj attrib on {data}");
 			}
-			// Get field.
-			// This can be the wrong field so we check that.
-			ProjCreate? value = field.GetValue(null) as ProjCreate;
+			// Get function.
+			// This can be the wrong function so we check that.
+			ProjCreate? value = data.CreateDelegate<ProjCreate>();
 			if (value == null) {
 				throw new Exception($"Error parsing CreateProj function on {attrib.projIds[0]}");
 			}

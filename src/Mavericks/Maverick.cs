@@ -126,7 +126,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	public float maxAICooldown = 75;
 	public int startMoveControl = -1;
 
-	public Weapon weapon;
+	public Weapon weapon = new();
 	public WeaponIds awardWeaponId;
 	public WeaponIds weakWeaponId;
 	public WeaponIds weakMaverickWeaponId;
@@ -169,6 +169,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	public float virusTime;
 	public float slowdownTime;
 	public float lastAssignedDist;
+	public Actor? ownerActor;
 
 	public bool maverickCanControl() {
 		if (this is StingChameleon sc && sc.isCloakTransition()) {
@@ -192,22 +193,30 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	}
 
 	public Maverick(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, MaverickState? overrideState = null
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		"", pos, netId, ownedByLocalPlayer, true
+		"", pos, netId,
+		altPlayer?.ownedByLocalPlayer ?? owner?.ownedByLocalPlayer ??
+		(netId == null || Global.level.getPlayerByIdSafe(netId.Value).ownedByLocalPlayer),
+		addToLevel
 	) {
 		hasStateMachine = true;
 		cleanUpOnPlayerLeave = true;
 		slideOnIce = true;
-		this.player = player;
-		netOwner = player;
+		player = (
+			altPlayer ?? owner?.netOwner ?? Global.level.getPlayerByIdSafe(netId)
+		);
+		netOwner ??= player;
+		this.ownerActor = owner;
 		this.xDir = xDir;
+		rootWeapon = new MaverickWeapon(netOwner, (int)MaverickModeId.TagTeam);
 
 		spriteToCollider["enter"] = null;
 		spriteToCollider["exit"] = null;
 
-		Rect idleRect = Global.sprites[getMaverickPrefix() + "_idle"].frames[0].rect;
+		Rect idleRect = Global.sprites[getSprite("idle")].frames[0].rect;
 		width = Math.Min(idleRect.w() - 20, maxWidth);
 		height = Math.Min(idleRect.h(), BaseSigma.sigmaHeight);
 		if (this is MorphMothCocoon) width = 20;
@@ -230,6 +239,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		maxHealth = player.getMaverickMaxHp(controlMode);
 		health = maxHealth;
 		splashable = true;
+		gravityWellable = true;
 		state = new MLimboState();
 		state.maverick = this;
 		if (ownedByLocalPlayer) {
@@ -258,21 +268,27 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	}
 
 	public void rechargeAmmo(float amountPerSecond) {
-		float ammoRechargeCooldown = 1 / amountPerSecond;
-		ammoRechargeTime -= Global.spf;
-		if (ammoRechargeTime <= 0) {
-			ammoRechargeTime = ammoRechargeCooldown;
+		if (ammo < maxAmmo) {
+			ammoRechargeTime += Global.speedMul * amountPerSecond;
+		} else {
+			ammoRechargeTime = 0;
+		}
+		if (ammoRechargeTime >= 60) {
+			ammoRechargeTime = 0;
 			ammo++;
-			if (ammo > 32) ammo = 32;
+			if (ammo > maxAmmo) { ammo = maxAmmo; }
 		}
 	}
 
 
 	public void drainAmmo(float amountPerSecond) {
-		float ammoDrainCooldown = 1 / amountPerSecond;
-		ammoDrainTime -= Global.spf;
-		if (ammoDrainTime <= 0) {
-			ammoDrainTime = ammoDrainCooldown;
+		if (ammo > 0) {
+			ammoDrainTime += Global.speedMul * amountPerSecond;
+		} else {
+			ammoDrainTime = 0;
+		}
+		if (ammoDrainTime >= 60) {
+			ammoDrainTime = 0;
 			ammo--;
 			if (ammo < 0) ammo = 0;
 		}
@@ -293,9 +309,9 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		weaponHealAmount += amount;
 	}
 
-	public void deductAmmo(int v) {
-		ammo -= v;
-		if (ammo < 0) ammo = 0;
+	public virtual void deductAmmo(float ammount) {
+		ammo -= ammount;
+		if (ammo < 0) { ammo = 0; }
 	}
 
 	
@@ -544,7 +560,9 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		if (state.airMove && !grounded) {
 			int inputDir =  input.getXDir(player);
 			if (inputDir != 0) {
-				xDir = inputDir;
+				if (state.airTurn != false) {
+					xDir = inputDir;
+				}
 				move(new Point(inputDir * getDashOrRunSpeed(), 0));
 			}
 		}
@@ -638,8 +656,11 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 
 	public override void onCollision(CollideData other) {
 		base.onCollision(other);
-		if (other.myCollider?.flag == (int)HitboxFlag.Hitbox || other.myCollider?.flag == (int)HitboxFlag.None) return;
-
+		if (other.myCollider?.flag == (int)HitboxFlag.Hitbox ||
+			other.myCollider?.flag == (int)HitboxFlag.None
+		) {
+			return;
+		}
 		// Move zone movement.
 		if (other.gameObject is MoveZone moveZone) {
 			if (moveZone.moveVel.x != 0) {
@@ -652,7 +673,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 
 		var killZone = other.gameObject as KillZone;
 		if (killZone != null) {
-			if (!killZone.killInvuln && this is StingChameleon sc && sc.isInvisible) return;
+			if (!killZone.killInvuln && isInvulnerable()) return;
 			if (state is not MEnter && state is not MExit) {
 				killZone.applyDamage(this);
 			}
@@ -704,16 +725,16 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 
 		Helpers.decrementFrames(ref aiCooldown);
 
-		bool isSummonerOrStrikerDoppler = (
+		bool isSummonerOrStriker = (
 			controlMode is MaverickModeId.Striker or MaverickModeId.Summoner
-		) && this is DrDoppler;
-		bool isSummonerCocoon = controlMode == MaverickModeId.Summoner && this is MorphMothCocoon;
+		);
 		bool isStrikerCocoon = controlMode == MaverickModeId.Striker && this is MorphMothCocoon;
-		var mmc = this as MorphMothCocoon;
-		var doppler = this as DrDoppler;
-
-		if (isSummonerOrStrikerDoppler) {
-			var hit = Global.level.raycast(getCenterPos(), getCenterPos().addxy(xDir * 100, 0), new List<Type>() { typeof(Character) });
+		
+		if (isSummonerOrStriker && this is DrDoppler doppler) {
+			var hit = Global.level.raycast(
+				getCenterPos(), getCenterPos().addxy(xDir * 100, 0),
+				[typeof(Character)]
+			);
 			if (hit?.gameObject is Character chr && chr.player.alliance == player.alliance) {
 				target = chr;
 				doppler.ballType = 1;
@@ -721,7 +742,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 				target = Global.level.getClosestTarget(getCenterPos(), player.alliance, true, isRequesterAI: true);
 				doppler.ballType = 0;
 			}
-		} else if (isSummonerCocoon) {
+		} else if (controlMode == MaverickModeId.Summoner && this is MorphMothCocoon mmc) {
 			target = mmc.getHealTarget();
 		} else if (controlMode is not MaverickModeId.Puppeteer and not MaverickModeId.TagTeam) {
 			target = Global.level.getClosestTarget(
@@ -744,7 +765,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		) {
 			if (aiCooldown == 0 && isAIState) {
 				MaverickState mState = getRandomAttackState();
-				if (isSummonerOrStrikerDoppler && doppler.ballType == 1) {
+				if (isSummonerOrStriker && this is DrDoppler { ballType: 1 }) {
 					mState = strikerStates()[0];
 				} else if (startMoveControl >= 0) {
 					MaverickState[] aiAttackStateArray = strikerStates();
@@ -760,8 +781,8 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 				}
 			}
 		} else if (aiBehavior == MaverickAIBehavior.Follow && controlMode != MaverickModeId.Striker) {
-			if (player.character != null && state.normalCtrl) {
-				Character chr = player.character;
+			if (ownerChar != null && state.normalCtrl) {
+				Character chr = ownerChar;
 				float dist = chr.pos.x - pos.x;
 				float assignedDist = 40;
 				
@@ -890,7 +911,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual string getMaverickPrefix() {
-		return "";
+		return "mmx";
 	}
 
 	public virtual MaverickState getRandomAttackState() {
@@ -919,7 +940,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	}
 
 	// For terrain collision.
-	public override Collider getTerrainCollider() {
+	public override Collider? getTerrainCollider() {
 		if (physicsCollider == null) {
 			return null;
 		}
@@ -932,19 +953,14 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 			return null;
 		}
 
-		if (reversedGravity && this is MagnaCentipede) {
-			return new Collider(
-				new Rect(0f, 0f, wSize, hSize).getPoints(),
-				false, this, false, false,
-				HitboxFlag.Hurtbox, new Point(0f, -50 + hSize)
-			);
-		}
 		return new Collider(
 			new Rect(0f, 0f, wSize, hSize).getPoints(),
 			false, this, false, false,
 			HitboxFlag.Hurtbox, new Point(0f, 0f)
 		);
 	}
+	
+	public override int yDirOffset() => !reversedGravity ? 0 : -Math.Min((int)height, 28);
 
 	public override Collider getGlobalCollider() {
 		var rect = new Rect(0, 0, width, height);
@@ -1007,25 +1023,23 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		}
 		newState.maverick = this;
 
-		if (Global.sprites.ContainsKey($"{getMaverickPrefix()}_{newState.sprite}")) {
+		if (Global.sprites.ContainsKey(getSprite(newState.sprite))) {
 			changeSpriteFromName(newState.sprite, true);
 		}
 		else if (
 			newState.sprite == newState.transitionSprite &&
-			Global.sprites.ContainsKey($"{getMaverickPrefix()}_{newState.defaultSprite}")
+			Global.sprites.ContainsKey(getSprite(newState.defaultSprite))
 		) {
 			newState.sprite = newState.defaultSprite;
 			changeSpriteFromName(newState.defaultSprite, true);
 		}
 
-		var oldState = state;
-		if (oldState != null) {
-			oldState.onExit(newState);
-			if (oldStateCooldown != null && !oldStateCooldown.startOnEnter) {
-				oldStateCooldown.cooldown = oldStateCooldown.maxCooldown;
-				if (oldStateCooldown.isGlobal) {
-					maxOutGlobalCooldowns(oldStateCooldown.maxCooldown);
-				}
+		MaverickState oldState = state;
+		oldState.onExit(newState);
+		if (oldStateCooldown != null && !oldStateCooldown.startOnEnter) {
+			oldStateCooldown.cooldown = oldStateCooldown.maxCooldown;
+			if (oldStateCooldown.isGlobal) {
+				maxOutGlobalCooldowns(oldStateCooldown.maxCooldown);
 			}
 		}
 		state = newState;
@@ -1039,36 +1053,14 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		return true;
 	}
 
-	public void changeSpriteFromName(string spriteBaseName, bool resetFrame) {
-		string spriteName = getMaverickPrefix() + "_" + spriteBaseName;
-		if (this is BoomerangKuwanger bk && bk.bald) {
-			string newSpriteName = getMaverickPrefix() + "_bald_" + spriteBaseName;
-			if (Global.sprites.ContainsKey(newSpriteName)) {
-				spriteName = newSpriteName;
-			}
-		} else if (this is ArmoredArmadillo aa && aa.noArmor) {
-			string newSpriteName = getMaverickPrefix() + "_na_" + spriteBaseName;
-			if (Global.sprites.ContainsKey(newSpriteName)) {
-				spriteName = newSpriteName;
-			}
-		} else if (this is MagnaCentipede ms && ms.noTail) {
-			string newSpriteName = getMaverickPrefix() + "_notail_" + spriteBaseName;
-			if (Global.sprites.ContainsKey(newSpriteName)) {
-				spriteName = newSpriteName;
-			}
-		} else if (this is CrystalSnail cs && cs.noShell) {
-			string newSpriteName = getMaverickPrefix() + "_noshell_" + spriteBaseName;
-			if (Global.sprites.ContainsKey(newSpriteName)) {
-				spriteName = newSpriteName;
-			}
-		}
-		changeSprite(spriteName, resetFrame);
+	public void changeSpriteFromName(string spriteName, bool resetFrame) {
+		changeSprite(getSprite(spriteName), resetFrame);
 	}
 
 	public void applyDamage(float damage, Player? owner, Actor? actor, int? weaponIndex, int? projId) {
 		if (this is FakeZero fz && fz.state is FakeZeroGuardState && damage > 0) {
 			ammo += MathF.Ceiling(damage * 1.5f);
-			if (ammo > 32) { ammo = 32; }
+			if (ammo > maxAmmo) { ammo = maxAmmo; }
 			damage = MathF.Floor(damage * 0.5f);
 		}
 
@@ -1099,11 +1091,11 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual bool isInvulnerable() {
-		return invulnTime > 0;
+		return invulnTime > 0 || state.invulnerable || state.immortal;
 	}
 
 	public virtual bool isDebuffImmune() {
-		return isStatusImmune() || isNonDamageStatusImmune();
+		return isStatusImmune() || isNonDamageStatusImmune() || state.immortal;
 	}
 
 	public virtual bool isDotImmune() {
@@ -1261,7 +1253,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	}
 
 
-	public void creditMaverickKill(Player killer, Player assister, int? weaponIndex) {
+	public void creditMaverickKill(Player? killer, Player? assister, int? weaponIndex) {
 		if (killer != null && killer != player) {
 			killer.addKill();
 			if (Global.level.gameMode is TeamDeathMatch) {
@@ -1296,8 +1288,8 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		}
 	}
 
-	public void awardXWeapon(Player player) {
-		if (player.character is not MegamanX) {
+	public void awardXWeapon(Player? player) {
+		if (player?.character is not MegamanX) {
 			return;
 		}
 		Weapon? weaponToAdd = awardWeaponId switch {
@@ -1340,36 +1332,50 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		}
 	}
 
-	public bool checkWeakness(WeaponIds weaponId, ProjIds projId, out MaverickState? newState, bool isAttackerMaverick) {
+	// TODO CRITICAL:
+	// This sucks ass.
+	// Fix asap. PS: 
+	// GM19 this can be a freaking virtual function.
+	// Use proper OPP instead of elseif spam like Yanderedev.
+	public virtual bool checkWeakness(
+		WeaponIds weaponId, ProjIds projId,
+		out MaverickState? newState, bool isAttackerMaverick
+	) {
 		newState = null;
 		if (player.maverick1v1 != null && isAttackerMaverick) {
 			return false;
 		}
-
-		if ((weaponId == WeaponIds.FireWave || projId == ProjIds.FlameMFireball || projId == ProjIds.FlameMOilFire) && this is ChillPenguin) {
+		if ((weaponId == WeaponIds.FireWave || projId == ProjIds.FlameMFireball ||
+			projId == ProjIds.FlameMOilFire) && this is ChillPenguin
+		) {
 			newState = new ChillPBurnState();
 			return true;
 		}
-		if ((weaponId == WeaponIds.ShotgunIce || projId == ProjIds.ChillPIceShot || projId == ProjIds.ChillPIceBlow || projId == ProjIds.ChillPIcePenguin) && this is SparkMandrill) {
+		if ((weaponId == WeaponIds.ShotgunIce || projId == ProjIds.ChillPIceShot ||
+			projId == ProjIds.ChillPIceBlow || projId == ProjIds.ChillPIcePenguin) && this is SparkMandrill
+		) {
 			newState = new SparkMFrozenState();
 			return true;
 		}
-		if ((weaponId == WeaponIds.ElectricSpark || projId == ProjIds.SparkMSpark) && this is ArmoredArmadillo aa) {
-			if (!aa.noArmor) {
-				newState = new ArmoredAZappedState();
-			}
+		if ((weaponId == WeaponIds.ElectricSpark || projId == ProjIds.SparkMSpark) &&
+			this is ArmoredArmadillo aa
+		) {
+			newState = new ArmoredAZappedState();
 			return true;
 		}
-		if ((weaponId == WeaponIds.RollingShield || projId == ProjIds.ArmoredARoll) && this is LaunchOctopus lo) {
+		if ((weaponId == WeaponIds.RollingShield || projId == ProjIds.ArmoredARoll) &&
+			this is LaunchOctopus lo
+		) {
 			return true;
 		}
-		if ((weaponId == WeaponIds.HomingTorpedo || projId == ProjIds.LaunchOMissle || projId == ProjIds.LaunchOTorpedo) && this is BoomerangKuwanger bk) {
+		if ((weaponId == WeaponIds.HomingTorpedo || projId == ProjIds.LaunchOMissle ||
+			projId == ProjIds.LaunchOTorpedo) && this is BoomerangKuwanger bk
+		) {
 			return true;
 		}
-		if ((weaponId == WeaponIds.BoomerangCutter || projId == ProjIds.BoomerangKBoomerang) && this is StingChameleon sc) {
-			if (sc.isInvisible && sc.ownedByLocalPlayer) {
-				sc.decloak();
-			}
+		if ((weaponId == WeaponIds.BoomerangCutter || projId == ProjIds.BoomerangKBoomerang) &&
+			this is StingChameleon sc
+		) {
 			return true;
 		}
 		if ((weaponId == WeaponIds.ChameleonSting || projId == ProjIds.StingCSting) && this is StormEagle se) {
@@ -1404,10 +1410,11 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		if ((weaponId == WeaponIds.SpeedBurner || projId == ProjIds.FStagFireball || projId == ProjIds.FStagDash || projId == ProjIds.FStagDashCharge || projId == ProjIds.FStagDashTrail) && this is MorphMoth) {
 			return true;
 		}
-		if ((weaponId == WeaponIds.SilkShot || projId == ProjIds.MorphMCScrap || projId == ProjIds.MorphMBeam) && this is MagnaCentipede ms) {
-			if (ownedByLocalPlayer && !ms.noTail) {
-				ms.removeTail();
-			}
+		if ((weaponId == WeaponIds.SilkShot ||
+			projId == ProjIds.MorphMCScrap ||
+			projId == ProjIds.MorphMBeam
+			) &&
+			this is MagnaCentipede ms) {
 			return true;
 		}
 		if ((weaponId == WeaponIds.MagnetMine || projId == ProjIds.MagnaCMagnetMine) && this is CrystalSnail cs) {
@@ -1481,8 +1488,8 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		return damagerAlliance != player.alliance;
 	}
 
-	public bool isInvincible(Player attacker, int? projId) {
-		return state.invincible || sprite.name.Contains("_shell");
+	public virtual bool isInvincible(Player attacker, int? projId) {
+		return state.invincible;
 	}
 
 	public bool canBeHealed() => health < maxHealth;
@@ -1669,17 +1676,10 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 
 		renderDamageText(35);
 
-		if (showCursor()) {
+		/*if (showCursor()) {
 			cursorSprite.draw(0, pos.x + x, pos.y + y + currentLabelY, 1, 1, null, 1, 1, 1, zIndex + 1);
 			deductLabelY(labelCursorOffY);
-		}
-	}
-
-	public bool showCursor() {
-		if (this is StingChameleon sc && sc.isInvisible && ownedByLocalPlayer) {
-			return true;
-		}
-		return false;
+		}*/
 	}
 
 	public void changeToIdleOrFall(string transitionSprite = "") {

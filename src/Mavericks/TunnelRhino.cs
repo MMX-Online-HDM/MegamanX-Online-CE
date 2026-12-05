@@ -6,17 +6,18 @@ namespace MMXOnline;
 public class TunnelRhino : Maverick {
 	public static Weapon getWeapon() { return new Weapon(WeaponIds.TunnelRGeneric, 153); }
 	public static Weapon getMeleeWeapon(Player player) { return new Weapon(WeaponIds.TunnelRGeneric, 153); }
-
 	public Weapon meleeWeapon;
+
 	public TunnelRhino(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
-			{ typeof(TunnelRShootState), new(45, false, true) },
-			{ typeof(TunnelRShoot2State), new(45, false, true) },
+			{ typeof(TunnelRShootState), new(30, false, true) },
+			{ typeof(TunnelRShoot2State), new(15, false, true) },
 			{ typeof(TunnelRDashState), new(60) }
 		};
 
@@ -30,7 +31,6 @@ public class TunnelRhino : Maverick {
 		weakWeaponId = WeaponIds.AcidBurst;
 		weakMaverickWeaponId = WeaponIds.ToxicSeahorse;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaTunnelRhino;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -41,19 +41,24 @@ public class TunnelRhino : Maverick {
 		gameMavs = GameMavs.X3;
 	}
 
-	public override void update() {
-		base.update();
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new TunnelRShootState(false));
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(new TunnelRShoot2State());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new TunnelRDashState());
-				}
-			}
+	[RpcCreateActor(CActorIds.SigmaTunnelRhino)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new TunnelRhino(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			return changeState(new TunnelRShootState(false));
 		}
+		if (input.isPressed(Control.Special1, player)) {
+			return changeState(new TunnelRShoot2State());
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			return changeState(new TunnelRDashState());
+		}
+		return base.attackCtrl();
 	}
 
 	public override float getRunSpeed() {
@@ -74,24 +79,21 @@ public class TunnelRhino : Maverick {
 
 	public override MaverickState[] aiAttackStates() {
 		float enemyDist = 300;
-		int enemyxDir = 1;
 		if (target != null) {
 			enemyDist = MathF.Abs(target.pos.x - pos.x);
-			enemyxDir = target.xDir * -1;
 		}
 		List<MaverickState> aiStates = [];
 		if (enemyDist > 30) {
 			aiStates.Add(new TunnelRShootState(false));
 			aiStates.Add(new TunnelRShoot2State());
-
-		}
-		if (enemyDist > 30) {
 			aiStates.Add(new TunnelRDashState());
 		}
 		if (enemyDist <= 30) {
 			xDir = -xDir;
 			aiStates.Add(new TunnelRDashState());
-			aiStates.Add(new TunnelRJumpAI());
+			if (grounded) {
+				aiStates.Add(new TunnelRJumpAI());
+			}
 		}
 		return aiStates.ToArray();
 	}
@@ -238,6 +240,7 @@ public class TunnelRShootState : TunnelRMState {
 	bool shotOnce;
 	bool isSecond;
 	public TunnelRShootState(bool isSecond) : base("shoot1") {
+		airMove = true;
 		this.isSecond = isSecond;
 		exitOnAnimEnd = true;
 		canEnterSelf = true;
@@ -304,7 +307,9 @@ public class TunnelRShoot2State : TunnelRMState {
 	bool shotOnce;
 	bool shotOnce2;
 	bool shotOnce3;
+
 	public TunnelRShoot2State() : base("shoot3") {
+		airMove = true;
 		exitOnAnimEnd = true;
 	}
 	public override void update() {
@@ -340,6 +345,7 @@ public class TunnelRShoot2State : TunnelRMState {
 }
 
 public class TunnelRDashState : MaverickState {
+	public bool onceGrounded;
 	float dustTime;
 	public TunnelRDashState() : base("dash", "dash_start") {
 	}
@@ -349,7 +355,7 @@ public class TunnelRDashState : MaverickState {
 		if (inTransition()) return;
 
 		dustTime += Global.spf;
-		if (dustTime > 0.05f) {
+		if (dustTime > 0.05f && maverick.grounded) {
 			dustTime = 0;
 			new Anim(
 				maverick.pos.addxy(-maverick.xDir * 10, 0), "dust", 1,
@@ -358,14 +364,18 @@ public class TunnelRDashState : MaverickState {
 				vel = new Point(0, -50)
 			};
 		}
-
-		var move = new Point(250 * maverick.xDir, 0);
-		var hitGround = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 5, 20);
-		if (hitGround == null) {
-			maverick.changeState(new MIdle());
-			return;
+		if (maverick.grounded) {
+			onceGrounded = true;
 		}
-
+		Point move = new Point(250 * maverick.xDir, 0);
+		
+		if (onceGrounded) {
+			var hitGround = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 5, 20);
+			if (hitGround == null) {
+				maverick.changeToIdleOrFall();
+				return;
+			}
+		}
 		var hitWall = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 2, -5);
 		if (hitWall?.isSideWallHit() == true) {
 			maverick.playSound("crash", sendRpc: true);
@@ -396,5 +406,26 @@ public class TunnelRJumpAI : MaverickState {
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
 		maverick.vel.y = -maverick.getJumpPower() * 1.25f;
+	}
+}
+
+public class TunnelRhinoWeapon : MaverickWeapon {
+	public static TunnelRhinoWeapon netWeapon = new();
+
+	public TunnelRhinoWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.TunnelRhino;
+		weaponSlotIndex = 86;
+		displayName = "Tunnel Rhino";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new TunnelRhino(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

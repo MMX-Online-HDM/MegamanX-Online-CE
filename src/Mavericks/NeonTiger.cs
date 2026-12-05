@@ -10,16 +10,18 @@ public class NeonTiger : Maverick {
 	public int shootNum;
 	public int shootTimes;
 	public float dashAICooldown;
+
 	public NeonTiger(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
-			{ typeof(NeonTClawState), new(20, true) },
+			//{ typeof(NeonTClawState), new(15, true) },
+			//{ typeof(NeonTDashClawState), new(15, true) }
 			//{ typeof(MShoot), new(20, true) },
-			//{ typeof(NeonTDashClawState), new(30, true) }
 		};
 		weapon = getWeapon();
 
@@ -36,33 +38,57 @@ public class NeonTiger : Maverick {
 		}
 		gameMavs = GameMavs.X3;
 		height = 38;
+		subtractTargetDistance = 60;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaNeonTiger)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new NeonTiger(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
 		base.update();
 		Helpers.decrementFrames(ref dashAICooldown);
-		subtractTargetDistance = 60;
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isHeld(Control.Special1, player)) {
-					changeState(new NeonTShootState());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new NeonTDashState());
-				} else if (input.isHeld(Control.Shoot, player)) {
-					changeState(new NeonTClawState(false));
-				}
-			} else if (state is MJump || state is MFall || state is MWallKick || state is NeonTPounceState) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new NeonTAirClawState());
-				}
-			} else if (state is MWallSlide wallSlide) {
-				if (input.isHeld(Control.Shoot, player)) {
-					changeState(new NeonTWallClawState(wallSlide.cloneLeaveOff()));
-				} else if (input.isHeld(Control.Special1, player)) {
-					changeState(new NeonTWallShootState(wallSlide.cloneLeaveOff()));
-				}
+	}
+
+	public override bool normalCtrl() {
+		if (input.isPressed(Control.Dash, player)) {
+			if (grounded) {
+				changeState(new NeonTDashState());
+			} else {
+				changeState(new NeonTAirDashState());
 			}
+			return true;
 		}
+		return base.normalCtrl();
+	}
+
+	public override bool attackCtrl() {
+		 if (state is MWallSlide wallSlide) {
+			if (input.isHeld(Control.Shoot, player)) {
+				changeState(new NeonTWallClawState(wallSlide.cloneLeaveOff()));
+				return true;
+			} else if (input.isHeld(Control.Special1, player)) {
+				changeState(new NeonTWallShootState(wallSlide.cloneLeaveOff()));
+				return true;
+			}
+			return false;
+		}
+		if (input.isPressed(Control.Shoot, player) && state is not NeonTAirDashState and not NeonTDashState) {
+			if (!grounded) {
+				changeState(new NeonTAirClawState());
+			} else {
+				changeState(new NeonTClawState(false));
+			}
+			return true;
+		}
+		if (input.isPressed(Control.Special1, player)) {
+			changeState(new NeonTShootState());
+			return true;
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -168,8 +194,8 @@ public class NeonTRaySplasherProj : Projectile {
 		pos, xDir, owner, "neont_projectile", netId, player
 	) {
 		weapon = NeonTiger.getWeapon();
-		damager.damage = 2;
-		damager.hitCooldown = 1;
+		damager.damage = 1;
+		damager.hitCooldown = 6;
 		this.type = type;
 		projId = (int)ProjIds.NeonTRaySplasher;
 		maxTime = 0.8f;
@@ -210,39 +236,46 @@ public class NeonTMState : MaverickState {
 }
 public class NeonTShootState : NeonTMState {
 	public bool once2;
+	public Anim? sparkAnim;
+	public float shootNum;
+
 	public NeonTShootState() : base("shoot") {
 		
 	}
+
 	public override void update() {
 		base.update();
 		Point? shootPos = maverick.getFirstPOI();
+		
 		if (shootPos != null) {
-			if (stateTime > 4f/60f && !once2) {
+			if (stateFrame >= 4 && !once2 && sparkAnim == null) {
 				once2 = true;
-				new Anim(shootPos.Value, "neont_projectile_start", maverick.xDir,
+				sparkAnim ??= new Anim(shootPos.Value, "neont_projectile_start", maverick.xDir,
 				player.getNextActorNetId(), true, sendRpc: true);
 			}
-			if (!isAI) {
-				if (!once && stateTime > 16f / 60f) {
-					once = true;
-					maverick.playSound("neontRaySplasher", sendRpc: true);
-					shotProj();
-				}
-			}
-			if (isAI && shiningTigerd.shootTimes < 4 && stateTime > 16f / 60f) {
+			if (!once && stateFrame >= 16) {
 				shotProj();
-				maverick.playSound("neontRaySplasher", sendRpc: true);
-				maverick.changeState(new NeonTShootState(), true);
+				once = true;
 				shiningTigerd.shootTimes++;
+				if (shootNum < 8 && (isAI || input.isHeld(Control.Special1, player))) {
+					shiningTigerd.sprite.restart();
+					sparkAnim?.sprite.restart();
+					shiningTigerd.frameIndex = 1;
+					stateFrame = 12;
+					once = false;
+					shootNum++;
+				}
 			}
 		}
 		if (maverick.isAnimOver()) {
 			maverick.changeToIdleOrFall();
 		}
+
 	}
 	public void shotProj() {
 		bool upHeld = player.input.isHeld(Control.Up, player);
 		bool downHeld = player.input.isHeld(Control.Down, player);
+				maverick.playSound("neontRaySplasher", sendRpc: true);
 		if (downHeld) {
 			SplasherProj(2);
 		} else if (upHeld) {
@@ -251,6 +284,7 @@ public class NeonTShootState : NeonTMState {
 			SplasherProj(0);
 		}
 	}
+
 	public void SplasherProj(int type) {
 		Point? shootPos = maverick.getFirstPOI();
 		if (shootPos != null) {
@@ -430,13 +464,51 @@ public class NeonTDashState : NeonTMState {
 
 		var hitGround = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 5, 20);
 		if (hitGround == null) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 
 		var hitWall = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 2, -5);
 		if (hitWall?.isSideWallHit() == true) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
+			return;
+		}
+		maverick.move(move);
+		if (input.isPressed(Control.Shoot, player) || (isAI && enemyDist <= 30)) {
+			maverick.changeState(new NeonTDashClawState());
+		} else if (isHoldStateOver(0.1f, 0.6f, 50f / 60f, Control.Dash)) {
+			maverick.changeToIdleOrFall();
+		}
+	}
+
+}
+
+
+public class NeonTAirDashState : NeonTMState {
+	public NeonTAirDashState() : base("dash") {
+		enterSound = "dashX3";
+		normalCtrl = true;
+		attackCtrl = true;
+		useGravity = false;
+		canBeCanceled = false;
+	}
+
+	public override void update() {
+		base.update();
+		float enemyDist = 300;
+		if (!once) {
+			maverick.stopMoving();
+			once = true;
+		}
+
+		if (maverick.target != null) {
+			enemyDist = MathF.Abs(maverick.target.pos.x - maverick.pos.x);
+		}
+
+		var move = new Point(250 * maverick.xDir, 0);
+		var hitWall = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 2, -5);
+		if (hitWall?.isSideWallHit() == true) {
+			maverick.changeToIdleOrFall();
 			return;
 		}
 		maverick.move(move);
@@ -483,5 +555,26 @@ public class NeonTPounceState : NeonTMState {
 		if (oldState is MWallSlide) {
 			isWallPounce = true;
 		}
+	}
+}
+
+public class NeonTigerWeapon : MaverickWeapon {
+	public static NeonTigerWeapon netWeapon = new();
+
+	public NeonTigerWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.NeonTiger;
+		weaponSlotIndex = 89;
+		displayName = "Neon Tiger";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new NeonTiger(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

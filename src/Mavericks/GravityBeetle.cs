@@ -6,18 +6,21 @@ namespace MMXOnline;
 
 public class GravityBeetle : Maverick {
 	public static Weapon getWeapon() { return new Weapon(WeaponIds.GravityBeetle, 157); }
-	public static Weapon getMeleeWeapon(Player player) { return new Weapon(WeaponIds.GravityBeetle, 157, new Damager(player, 6, Global.defFlinch, 0.5f)); }
+	public static Weapon getMeleeWeapon(Player player) {
+		return new Weapon(WeaponIds.GravityBeetle, 157, new Damager(player, 6, Global.defFlinch, 0.5f));
+	}
 	public Weapon meleeWeapon;
 	public GBeetleGravityWellProj? well;
 	public Sprite wings;
 
 	public GravityBeetle(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
-		/* He does not need these, also why always 1s on everithing?
+		/* He does not need these with his painfull slow anims, also why always 1s on everithing?
 		stateCooldowns = new() {
 			{ typeof(GBeetleShoot), new(60) },
 			{ typeof(GBeetleGravityWellState), new(60) },
@@ -38,7 +41,7 @@ public class GravityBeetle : Maverick {
 		}
 
 		armorClass = ArmorClass.Heavy;
-		//canStomp = true;
+		canStomp = true;
 		gameMavs = GameMavs.X3;
 		height = 40;
 		canFly = true;
@@ -46,6 +49,14 @@ public class GravityBeetle : Maverick {
 		flyBarIndexes = (68, 57);
 		maxFlyBar = 480;
 		flyBar = 480;
+		subtractTargetDistance = 20;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaGravityBeetle)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new GravityBeetle(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
@@ -57,7 +68,6 @@ public class GravityBeetle : Maverick {
 		if (well?.destroyed == true) {
 			well = null;
 		}
-		subtractTargetDistance = 20;
 	}
 
 	// Regular stuff.
@@ -68,13 +78,13 @@ public class GravityBeetle : Maverick {
 	// Attack states.
 	public override bool attackCtrl() {
 		if (input.isPressed(Control.Shoot, player)) {
-			return changeState(new GBeetleShoot(false));
+			if (changeState(new GBeetleShoot(false))) return true;
 		}
 		if (input.isPressed(Control.Special1, player) && well == null) {
-			return changeState(new GBeetleGravityWellState());
+			if (changeState(new GBeetleGravityWellState())) return true;
 		}
 		if (input.isPressed(Control.Dash, player)) {
-			return changeState(new GBeetleDashState());
+			if (changeState(new GBeetleDashState())) return true;
 		}
 		return base.attackCtrl();
 	}
@@ -381,7 +391,7 @@ public class GBeetleLiftState : BeetleMState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -608,5 +618,26 @@ public class GBeetleGravityWellState : BeetleMState {
 				maverick.changeToIdleOrFall();
 			}
 		}
+	}
+}
+
+public class GravityBeetleWeapon : MaverickWeapon {
+	public static GravityBeetleWeapon netWeapon = new();
+
+	public GravityBeetleWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.GravityBeetle;
+		weaponSlotIndex = 90;
+		displayName = "Gravity Beetle";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new GravityBeetle(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

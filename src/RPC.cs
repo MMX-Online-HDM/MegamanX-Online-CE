@@ -1813,7 +1813,7 @@ public class RPCCreditPlayerKillMaverick : RPC {
 		victim?.creditMaverickKill(killer, assister, weaponIndex);
 	}
 
-	public void sendRpc(Player killer, Player assister, Maverick victim, int? weaponIndex) {
+	public void sendRpc(Player? killer, Player? assister, Maverick victim, int? weaponIndex) {
 		if (killer == null) return;
 		if (victim?.netId == null) return;
 
@@ -1917,7 +1917,7 @@ public class RPCCheckRAEnter : RPC {
 
 	public override void invoke(params byte[] arguments) {
 		int playerId = arguments[0];
-		ushort raNetId = BitConverter.ToUInt16(new byte[] { arguments[1], arguments[2] }, 0);
+		ushort raNetId = BitConverter.ToUInt16([arguments[1], arguments[2]]);
 		int neutralId = arguments[3];
 		int raNum = arguments[4];
 
@@ -1929,17 +1929,25 @@ public class RPCCheckRAEnter : RPC {
 		if (ra == null) {
 			return;
 		}
-		if (ra.isNeutral && ra.ownedByLocalPlayer && !ra.claimed && ra.character == null) {
-			ra.claimed = true;
-			RPC.raEnter.sendRpc(player.id, ra.netId, neutralId, raNum);
+		if (ra.neutralId == null && ra.ownedByLocalPlayer &&
+			!ra.neutralClaimed && ra.character == null
+		) {
+			ra.neutralClaimed = true;
+			RPC.raEnter.sendRpc(player, ra);
 		}
 	}
 
-	public void sendRpc(int playerId, ushort? raNetId, int? neutralId, int raNum) {
-		if (raNetId == null) return;
-		if (neutralId == null) return;
-		byte[] netIdBytes = BitConverter.GetBytes(raNetId.Value);
-		Global.serverClient?.rpc(this, (byte)playerId, netIdBytes[0], netIdBytes[1], (byte)neutralId, (byte)raNum);
+	public void sendRpc(Player player, RideArmor rideArmor) {
+		if (rideArmor.netId == null || rideArmor.neutralId == null) {
+			return;
+		}
+		byte[] netIdBytes = BitConverter.GetBytes(rideArmor.netId.Value);
+		Global.serverClient?.rpc(
+			this, (byte)player.id,
+			netIdBytes[0], netIdBytes[1],
+			(byte)rideArmor.neutralId,
+			(byte)rideArmor.raNum
+		);
 	}
 }
 
@@ -1950,34 +1958,42 @@ public class RPCRAEnter : RPC {
 
 	public override void invoke(params byte[] arguments) {
 		int playerId = arguments[0];
-
-		Player player = Global.level.getPlayerById(playerId);
-		if (player == null) return;
-
-		ushort oldRaNetId = BitConverter.ToUInt16(new byte[] { arguments[1], arguments[2] }, 0);
-		int neutralId = arguments[3];
+		Player? player = Global.level.getPlayerById(playerId);
+		if (player == null) {
+			return;
+		}
+		ushort oldRaNetId = BitConverter.ToUInt16(arguments[1..3]);
+		byte neutralId = arguments[3];
 		int raNum = arguments[4];
 
-		if (player.ownedByLocalPlayer && player.character != null) {
-			RideArmor? oldRa = Global.level.getActorByNetId(oldRaNetId) as RideArmor;
-			Point pos = player.character.pos;
-			RideArmor ra = new RideArmor(player, pos, raNum, neutralId, player.getNextActorNetId(), true, sendRpc: true);
-
-			float oldRaHealth = ra.health;
-			if (oldRa != null) {
-				pos = oldRa.pos;
-				oldRaHealth = oldRa.health;
-				oldRa.destroySelf(doRpcEvenIfNotOwned: true);
-			}
-			ra.health = oldRaHealth;
-			ra.putCharInRideArmor(player.character);
+		if (!player.ownedByLocalPlayer || player.character == null) {
+			return;
 		}
+		RideArmor? oldRa = Global.level.getActorByNetId(oldRaNetId) as RideArmor;
+		Point pos = player.character.pos;
+		RideArmor ra = RideArmor.createFromType(
+			raNum, pos, player, false, player.getNextActorNetId(), neutralId, sendRpc: true
+		);
+		float oldRaHealth = ra.health;
+		if (oldRa != null) {
+			pos = oldRa.pos;
+			oldRaHealth = oldRa.health;
+			oldRa.destroySelf(doRpcEvenIfNotOwned: true);
+		}
+		ra.health = oldRaHealth;
+		ra.setPilot(player.character);
 	}
 
-	public void sendRpc(int playerId, ushort? oldRaNetId, int neutralId, int raNum) {
-		if (oldRaNetId == null) return;
-		byte[] netIdBytes = BitConverter.GetBytes(oldRaNetId.Value);
-		Global.serverClient?.rpc(this, (byte)playerId, netIdBytes[0], netIdBytes[1], (byte)neutralId, (byte)raNum);
+	public void sendRpc(Player player, RideArmor rideArmor) {
+		if (rideArmor.netId != null || rideArmor.neutralId == null) {
+			return;
+		}
+		byte[] netIdBytes = BitConverter.GetBytes(rideArmor.netId ?? throw new NullReferenceException());
+		Global.serverClient?.rpc(
+			this, (byte)player.id,
+			netIdBytes[0], netIdBytes[1],
+			(byte)rideArmor.neutralId
+		);
 	}
 }
 

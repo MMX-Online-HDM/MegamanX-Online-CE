@@ -14,10 +14,11 @@ public class BlastHornet : Maverick {
 	public Sprite wings;
 
 	public BlastHornet(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(BHornetShootState), new(2 * 60) },
@@ -34,7 +35,6 @@ public class BlastHornet : Maverick {
 		weakWeaponId = WeaponIds.GravityWell;
 		weakMaverickWeaponId = WeaponIds.GravityBeetle;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaBlastHornet;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -47,6 +47,13 @@ public class BlastHornet : Maverick {
 		flyBarIndexes = (68, 57);
 		gameMavs = GameMavs.X3;
 		subtractTargetDistance = 50;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaBlastHornet)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new BlastHornet(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
@@ -672,5 +679,26 @@ public class BHornetStingState : HornetMState {
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
 		maverick.stopMoving();
+	}
+}
+
+public class BlastHornetWeapon : MaverickWeapon {
+	public static BlastHornetWeapon netWeapon = new();
+
+	public BlastHornetWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.BlastHornet;
+		weaponSlotIndex = 91;
+		displayName = "Blast Hornet";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new BlastHornet(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

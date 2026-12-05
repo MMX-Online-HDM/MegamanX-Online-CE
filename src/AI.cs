@@ -394,10 +394,13 @@ public class AI {
 		}
 	}
 	public float getMaxDist() {
-		var maxDist = Global.screenW / 4;
-		int? raNum = player.character?.rideArmor?.raNum;
-		if (raNum != null && raNum != 2) maxDist = 60;
-		if (character is Zero or BaseSigma or PunchyZero) return 60;
+		uint maxDist = Global.screenW / 4;
+		if (character.rideArmor is not null and not RArmorHawk) {
+			maxDist = 60;
+		}
+		if (character is Zero or BaseSigma or PunchyZero) {
+			return 60;
+		}
 		return maxDist;
 	}
 

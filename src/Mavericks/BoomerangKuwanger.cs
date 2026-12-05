@@ -14,10 +14,11 @@ public class BoomerangKuwanger : Maverick {
 	public float aiAproachCooldown;
 
 	public BoomerangKuwanger(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(45, true) },
@@ -32,7 +33,6 @@ public class BoomerangKuwanger : Maverick {
 		weakWeaponId = WeaponIds.HomingTorpedo;
 		weakMaverickWeaponId = WeaponIds.LaunchOctopus;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaBoomerangKuwanger;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -45,6 +45,13 @@ public class BoomerangKuwanger : Maverick {
 		grayAmmoLevel = 8;
 		barIndexes = (58, 47);
 		height = 40;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaBoomerangKuwanger)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new BoomerangKuwanger(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void preUpdate() {
@@ -104,9 +111,13 @@ public class BoomerangKuwanger : Maverick {
 		return 5 * 60 * getRunDebuffs();
 	}
 
-	public override string getMaverickPrefix() {
-		return "boomerk";
+	public override string getSprite(string spriteName) {
+		if (bald && Global.sprites.ContainsKey("boomerk_bald_" + spriteName)) {
+			return "boomerk_bald_" + spriteName;
+		}
+		return "boomerk_" + spriteName;
 	}
+	public override string getMaverickPrefix() => "boomerk";
 
 	public MaverickState getShootState() {
 		return new MShoot((Point pos, int xDir) => {
@@ -566,7 +577,7 @@ public class BoomerKDeadLiftState : BoomerMState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 
@@ -623,3 +634,24 @@ public class DeadLiftGrabbed : GenericGrabbedState {
 	}
 }
 #endregion
+
+public class BoomerangKuwangerWeapon : MaverickWeapon {
+	public static BoomerangKuwangerWeapon netWeapon = new();
+
+	public BoomerangKuwangerWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.BoomerangKuwanger;
+		weaponSlotIndex = 70;
+		displayName = "Boomerang Kuwanger";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new BoomerangKuwanger(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

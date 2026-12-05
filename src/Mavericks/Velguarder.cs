@@ -7,10 +7,11 @@ public class Velguarder : Maverick {
 	public VelGMeleeWeapon meleeWeapon = new();
 
 	public Velguarder(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(45, true) }
@@ -23,7 +24,6 @@ public class Velguarder : Maverick {
 
 		weapon = new Weapon(WeaponIds.VelGGeneric, 101);
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaVelguarder;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -33,20 +33,28 @@ public class Velguarder : Maverick {
 		height = 24;
 	}
 
-	public override void update() {
-		base.update();
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (shootPressed()) {
-					changeState(getShootState());
-				} else if (specialPressed()) {
-					changeState(getShootState2());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new VelGPounceStartState());
-				}
-			} else if (state is MJump || state is MFall) {
-			}
+	[RpcCreateActor(CActorIds.SigmaVelguarder)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new Velguarder(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
+	//public override void update() {
+		//base.update();
+	//}
+
+	public override bool attackCtrl() {
+		if (shootPressed()) {
+			return changeState(getShootState());
 		}
+		if (specialPressed()) {
+			return changeState(getShootState2());
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			return changeState(new VelGPounceStartState());
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -226,7 +234,10 @@ public class VelguarderMState : MaverickState {
 public class VelGShootFireState : VelguarderMState {
 	float shootTime;
 	public VelGShootFireState() : base("shoot2") {
-
+		canJump = true;
+		airMove = true;
+		airSprite = "shoot2_air";
+		landSprite = "shoot2";
 	}
 
 	public override void update() {
@@ -247,7 +258,7 @@ public class VelGShootFireState : VelguarderMState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -255,8 +266,10 @@ public class VelGShootFireState : VelguarderMState {
 public class VelGShootIceState : VelguarderMState {
 	bool shot;
 	int index = 0;
+
 	public VelGShootIceState() : base("shoot") {
 	}
+
 	public override void update() {
 		base.update();
 		if (velguader == null) return;
@@ -269,7 +282,8 @@ public class VelGShootIceState : VelguarderMState {
 				index++;
 				if (player.input.isHeld(Control.Up, player))
 					Proj(0);
-				else if (player.input.isHeld(Control.Right, player) || player.input.isHeld(Control.Left, player)) 
+				else if (player.input.isHeld(Control.Right, player) ||
+					player.input.isHeld(Control.Left, player)) 
 					Proj(2);
 				else
 				 	Proj(1);
@@ -279,7 +293,7 @@ public class VelGShootIceState : VelguarderMState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 	public void Proj(int type) {
@@ -293,13 +307,18 @@ public class VelGShootIceState : VelguarderMState {
 
 public class VelGPounceStartState : MaverickState {
 	public VelGPounceStartState() : base("jump_start") {
+		airMove = true;
 	}
 
 	public override void update() {
 		base.update();
 
 		if (maverick.isAnimOver()) {
-			maverick.vel.y = -maverick.getJumpPower() * 0.75f;
+			if (maverick.grounded) {
+				maverick.vel.y = -maverick.getJumpPower() * 0.75f;
+			} else {
+				maverick.vel.y = -maverick.getJumpPower() * 0.6f;
+			}
 			maverick.changeState(new VelGPounceState());
 		}
 	}
@@ -381,5 +400,25 @@ public class VelGDeathAnim : Anim {
 		);
 	}
 }
-
 #endregion
+
+public class VelguarderWeapon : MaverickWeapon {
+	public static VelguarderWeapon netWeapon = new();
+
+	public VelguarderWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.Velguarder;
+		weaponSlotIndex = 74;
+		displayName = "Velguarder";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new Velguarder(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

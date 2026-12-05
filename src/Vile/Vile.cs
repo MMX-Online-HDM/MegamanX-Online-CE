@@ -18,7 +18,6 @@ public class Vile : Character {
 	public bool isShootingVulcan => vulcanLingerTime > 0;
 	public bool hasFrozenCastle;
 	public bool hasSpeedDevil;
-	public bool summonedGoliath;
 	public int vileForm;
 	public bool isVileMK1 { get { return vileForm == 0; } }
 	public bool isVileMK2 { get { return vileForm == 1; } }
@@ -228,28 +227,14 @@ public class Vile : Character {
 	}
 
 	public bool rideArmorAttacks() {
-		bool goliath = rideArmor?.raNum == 4;
 		bool stunShotPressed = player.input.isPressed(Control.Special1, player);
-		bool HeldDown = player.input.isHeld(Control.Down, player);
-		bool goliathShotPressed = (
-			player.input.isPressed(Control.WeaponLeft, player) ||
-			player.input.isPressed(Control.WeaponRight, player)
-		);
-		bool raStates = rideArmor?.rideArmorState is RAIdle or RAJump or RAFall or RADash;
+		bool heldDown = player.input.isHeld(Control.Down, player);
+		bool raStates = rideArmor?.state.attackCtrl ?? false;
 		if (rideArmor != null && charState is InRideArmor raState && !raState.isHiding) {
 			if (raStates) {
-				if (goliath && Options.main.swapGoliathInputs) {
-					(goliathShotPressed, stunShotPressed) = (stunShotPressed, goliathShotPressed);
-				}
 				Weapon rideWeapon = weaponSystem.rideWeapon;
-				if (stunShotPressed && !HeldDown && rideWeapon.shootCooldown <= 0) {
+				if (stunShotPressed && !heldDown && rideWeapon.shootCooldown <= 0) {
 					rideWeapon.vileShoot(this);
-				}
-				if (goliathShotPressed) {
-					if (goliath && !rideArmor.isAttacking() && mechBusterCooldown <= 0) {
-						rideArmor.changeState(new RAGoliathShoot(rideArmor.grounded), true);
-						mechBusterCooldown = 60;
-					}
 				}
 			}
 			player.gridModeHeld = false;
@@ -327,12 +312,10 @@ public class Vile : Character {
 			player.input.isPressed(Control.Special2, player) &&
 			player.input.isHeld(Control.Down, player)
 		) {
-			if (linkedRideArmor.rideArmorState is RADeactive) {
-				linkedRideArmor.manualDisabled = false;
-				linkedRideArmor.changeState(new RAIdle("ridearmor_activating"), true);
+			if (linkedRideArmor.state is RADeactive) {
+				linkedRideArmor.manualShutdown = false;
 			} else {
-				linkedRideArmor.manualDisabled = true;
-				linkedRideArmor.changeState(new RADeactive(), true);
+				linkedRideArmor.manualShutdown = true;
 				Global.level.gameMode.setHUDErrorMessage(
 					player, "Deactivated Ride Armor.",
 					playSound: false, resetCooldown: true
@@ -368,20 +351,23 @@ public class Vile : Character {
 		if (isVileMK5 && linkedRideArmor != null) {
 			if (canLinkMK5()) {
 				if (linkedRideArmor.character == null) {
-					linkedRideArmor.linkMK5(this);
+					linkedRideArmor.setRemote(this);
 				}
 			} else {
 				if (linkedRideArmor.character != null) {
-					linkedRideArmor.unlinkMK5();
+					linkedRideArmor.disableRemote();
 				}
 			}
 		}
 	}
 	public bool canLinkMK5() {
 		if (linkedRideArmor == null) return false;
-		if (linkedRideArmor.rideArmorState is RADeactive && linkedRideArmor.manualDisabled) return false;
-		if (linkedRideArmor.pos.distanceTo(pos) > Global.screenW * 0.75f) return false;
-		return charState is not Die && charState is not VileRevive && charState is not CallDownMech && charState is not HexaInvoluteState;
+		if (linkedRideArmor.state is RADeactive && linkedRideArmor.manualShutdown) return false;
+		if (linkedRideArmor.pos.distanceTo(pos) > 256) {
+			return false;
+		}
+		return charState is not Die && charState is not VileRevive &&
+			charState is not CallDownMech && charState is not HexaInvoluteState;
 	}
 
 	public bool isVileMK5Linked() {
@@ -494,10 +480,9 @@ public class Vile : Character {
 		if (isVileMK5 && raIndex == 4) {
 			raIndex++;
 		}
-		linkedRideArmor = new RideArmor(
-			player, pos, raIndex, 0, player.getNextActorNetId(), true, sendRpc: true
+		linkedRideArmor = RideArmor.createFromType(
+			raIndex, pos, player, isVileMK5, player.getNextActorNetId(), sendRpc: true
 		);
-		if (linkedRideArmor.raNum == 4) summonedGoliath = true;
 		if (isVileMK5) {
 			linkedRideArmor.ownedByMK5 = true;
 			linkedRideArmor.zIndex = zIndex - 1;

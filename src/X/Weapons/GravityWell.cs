@@ -332,7 +332,7 @@ public class GravityWellProjCharged : Projectile, IDamagable {
 			var rc = other.gameObject as RideChaser;
 			var maverick = other.gameObject as Maverick;
 
-			if (actor != null && actor.ownedByLocalPlayer) {
+			if (actor != null && actor.ownedByLocalPlayer && actor.gravityWellable) {
 				if (chr != null && chr.player.alliance == damager.owner.alliance) continue;
 				if (chr != null && chr.isPushImmune()) continue;
 				if (ra != null && ra.character == null) continue;
@@ -340,8 +340,6 @@ public class GravityWellProjCharged : Projectile, IDamagable {
 				if (rc != null && rc.character == null) continue;
 				if (rc != null && rc.player != null && rc.player.alliance == damager.owner.alliance) continue;
 				if (maverick != null && maverick.player.alliance == damager.owner.alliance) continue;
-				if (!actor.gravityWellable) continue;
-
 				if (chr != null) chr.lastGravityWellDamager = owner;
 
 				if (yDir == 1) {

@@ -8,7 +8,10 @@ public class MegamanX : Character {
 	// Shoot variables.
 	public float shootCooldown;
 	public float lastShootPressed;
-	public bool bufferedShotPressed => lastShootPressed <= 3 || player.input.isPressed(Control.Shoot, player);
+	public bool bufferedShotPressed => (
+		lastShootPressed <= 12 || player.input.isPressed(Control.Shoot, player)
+		// || !player.input.isHeld(Control.Special1, player) && player == Global.level.mainPlayer
+	);
 	public float specialSaberCooldown;
 	public XBuster specialBuster;
 	public int specialButtonMode;
@@ -270,6 +273,13 @@ public class MegamanX : Character {
 				}
 			}
 		}
+
+		if (player.input.isPressed(Control.Shoot, player) ||
+			(specialButtonMode == 0 &&
+			player.input.isPressed(Control.Special1, player))
+		) {
+			lastShootPressed = 6;
+		}
 	}
 
 	// General update.
@@ -278,12 +288,6 @@ public class MegamanX : Character {
 
 		if (!ownedByLocalPlayer) {
 			return;
-		}
-		if (player.input.isPressed(Control.Shoot, player) ||
-			(specialButtonMode == 0 &&
-			player.input.isPressed(Control.Special1, player))
-		) {
-			lastShootPressed = 6;
 		}
 		chargedParasiticBomb?.update();
 		gigaWeapon?.update();
@@ -306,9 +310,9 @@ public class MegamanX : Character {
 		if (!ownedByLocalPlayer) {
 			return;
 		}
-		if (!charState.normalCtrl) {
+		/*if (!charState.normalCtrl) {
 			lastShootPressed = 100;
-		}
+		}*/
 		hyperChargeActive = currentWeapon is HyperCharge;
 	}
 
@@ -361,10 +365,10 @@ public class MegamanX : Character {
 
 	public override bool attackCtrl() {
 		if (player.input.isPressed(Control.Special1, player) && helmetArmor == ArmorId.Giga &&
-			itemTracer.shootCooldown == 0
+			itemTracer.isOffCooldown()
 		) {
 			itemTracer.shoot(this, [0, hyperHelmetArmor == ArmorId.Giga ? 1 : 0]);
-			itemTracer.shootCooldown = itemTracer.fireRate;
+			itemTracer.triggerCooldown();
 		}
 		if (stockedSaber && player.input.isPressed(Control.Special1, player)) {
 			changeState(new XMaxWaveSaberState(), true);
@@ -377,7 +381,7 @@ public class MegamanX : Character {
 				changeState(new X6SaberState(grounded), true);
 				specialSaberCooldown = 60;
 				return true;
-			} else if (specialButtonMode == 0 && specialBuster.shootCooldown <= 0 && !isCharging()) {
+			} else if (specialButtonMode == 0 && specialBuster.isOffCooldown() && !isCharging()) {
 				shoot(0, specialBuster, false);
 				return true;
 			}
@@ -397,12 +401,12 @@ public class MegamanX : Character {
 			return true;
 		}
 		if (currentWeapon != null && canShoot() && (
-				player.input.isPressed(Control.Shoot, player) && !isCharging() ||
+				bufferedShotPressed && !isCharging() ||
 				currentWeapon.isStream && getChargeLevel() < 2 &&
 				player.input.isHeld(Control.Shoot, player)
 			)
 		) {
-			if (currentWeapon.shootCooldown <= 0) {
+			if (currentWeapon.isOffCooldown()) {
 				shoot(0);
 				return true;
 			}
@@ -529,9 +533,9 @@ public class MegamanX : Character {
 		// Sets up global shoot cooldown to the weapon shootCooldown.
 		float baseCooldown = weapon.getFireRate(this, chargeLevel, [busterStock ? 1 : 0]);
 		if (stockedBusterLv == 0 || busterStock || weapon.fireRate <= 10) {
-			weapon.shootCooldown = baseCooldown;
+			weapon.triggerCooldown(baseCooldown);
 		} else {
-			weapon.shootCooldown = 10;
+			weapon.triggerCooldown(10);
 		}
 		if (weapon.switchCooldown < weapon.shootCooldown) {
 			shootCooldown = weapon.switchCooldown;
@@ -731,7 +735,7 @@ public class MegamanX : Character {
 		if (isInvulnerableAttack() ||
 			hasLastingProj() && !hasStockCharge ||
 			hasLockingProj() ||
-			currentWeapon?.shootCooldown > 0 && !hasStockCharge ||
+			currentWeapon?.isOffCooldown() != true && !hasStockCharge ||
 			linkedTriadThunder != null
 		) {
 			return false;

@@ -26,7 +26,13 @@ public class Weapon {
 	public Damager? damager;
 	/// <summary> For "swappable category" weapons, like techniques, vile weapon sections, etc. </summary>
 	public int type;
-	
+	/// <summary> Cooldown for each stream shot. </summary>
+	public int streamFireRate = 60;
+	/// <summary> Max ammount of stream cooldowns. </summary>
+	public int maxStreams = 0;
+	/// <summary> Arrays of streamCooldowns, deleted when 0. </summary>
+	public List<float> streamCooldowns = [];
+
 	// Hud display stuff.
 	public string displayName = "";
 	public string[] description = [""];
@@ -273,10 +279,10 @@ public class Weapon {
 	// As a lot of X's projectiles have state changes and other thing that this legacy funtion
 	// cannot use at all. Better to NOT use this at all.
 	// ToDo: Eventually remove this.
-	public virtual void getProjectile(
-		Point pos, int xDir, Player player, float chargeLevel, ushort netProjId
-	) {
-	}
+	//public virtual void getProjectile(
+	//	Point pos, int xDir, Player player, float chargeLevel, ushort netProjId
+	//) {
+	//}
 
 	public virtual void vileShoot(Vile vile) {
 	}
@@ -369,15 +375,22 @@ public class Weapon {
 	}
 	
 	public virtual void update() {
+		// Regular cooldowns.
 		Helpers.decrementFrames(ref shootCooldown);
 		Helpers.decrementFrames(ref altShotCooldown);
-
 		Helpers.decrementFrames(ref rechargeAmmoCustomSettingAxl);
 		Helpers.decrementFrames(ref rechargeAmmoCustomSettingAxl2);
-		
-		if (timeSinceLastShoot != null) {
-				timeSinceLastShoot += Global.speedMul;
+		// Stream system.
+		if (streamCooldowns.Count > 0) {
+			for (int i = streamCooldowns.Count - 1; i >= 0; i--) {
+				streamCooldowns[i] -= Global.speedMul;
+				if (streamCooldowns[i] <= 0) { streamCooldowns.RemoveAt(i); }
 			}
+		}
+		// Unused for now, previously used for stream on old versions.
+		if (timeSinceLastShoot != null) {
+			timeSinceLastShoot += Global.speedMul;
+		}
 	}
 
 	public virtual void charLinkedUpdate(Character character, bool isAlwaysOn) {
@@ -399,6 +412,28 @@ public class Weapon {
 				}
 			}
 		}
+	}
+
+	// To easily trigger cooldowns acounting for streams.
+	public virtual void triggerCooldown(float? altCd = null) {
+		// Avoid going over max stream at all cost.
+		if (streamCooldowns.Count < maxStreams) {
+			streamCooldowns.Add(streamFireRate);
+		}
+		// Trigger regular cooldown if under it.
+		altCd ??= fireRate;
+		if (shootCooldown < altCd) {
+			shootCooldown = altCd.Value;
+		}
+	}
+	
+	public bool isOffCooldown() {
+		// Check streams.
+		if (maxStreams > 0 && streamCooldowns.Count >= maxStreams) {
+			return false;
+		}
+		// Check regular cooldown.
+		return shootCooldown <= 0;
 	}
 
 	public void addAmmoHeal(float ammoAdd) {

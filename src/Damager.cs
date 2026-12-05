@@ -131,7 +131,9 @@ public class Damager {
 		Actor? damagingActor, int projId, bool sendRpc = true
 	) {
 		if (owner == null) {
-			throw new Exception("Null damage player source. Use stage or self if not from another player.");
+			throw new Exception(
+				"Null damage player source. Use stage or self if not from another player."
+			);
 		}
 		if (victim is Character chr && chr.invulnTime > 0) {
 			return false;
@@ -170,7 +172,8 @@ public class Damager {
 		}
 		damagable.projectileCooldown[key] = hitCooldown;
 
-		// Run the RPC on all clients first, before it can modify the parameters, so clients can act accordingly
+		// Run the RPC on all clients first, before it can modify the parameters,
+		// so clients can act accordingly
 		if (sendRpc && victim.netId != null && Global.serverClient?.isLagging() == false) {
 			byte[] damageBytes = BitConverter.GetBytes(damage);
 			byte[] hitCooldownBytes = BitConverter.GetBytes(hitCooldown);
@@ -241,7 +244,9 @@ public class Damager {
 			return true;
 		}
 
-		if (damagable != null && damagable is not CrackedWall && owner.ownedByLocalPlayer && !isDot(projId)) {
+		if (damagable != null && damagable is not CrackedWall &&
+			owner.ownedByLocalPlayer && !isDot(projId)
+		) {
 			if (owner.isMainPlayer) {
 				owner.delaySubtank();
 			}
@@ -253,7 +258,9 @@ public class Damager {
 		}
 
 		if (damagable is CrackedWall cw) {
-			float? overrideDamage = CrackedWall.canDamageCrackedWall(damage, cw, damagingActor, projId);
+			float? overrideDamage = CrackedWall.canDamageCrackedWall(
+				damage, cw, damagingActor, projId
+			);
 			if (overrideDamage != null && overrideDamage == 0 && damage > 0) {
 				cw.playSound("m10ding");
 				return true;
@@ -320,7 +327,10 @@ public class Damager {
 				flinch = 0;
 				victim.playSound("weakness");
 			}
-			if (projId == (int)ProjIds.CSnailMelee && preCharacter != null && preCharacter.isCrystalized) {
+			if (projId == (int)ProjIds.CSnailMelee &&
+				preCharacter != null &&
+				preCharacter.isCrystalized
+			) {
 				damage += 1;
 			}
 		}
@@ -347,8 +357,10 @@ public class Damager {
 				weakness = false;
 			}
 
-			if (character.isAlwaysHeadshot() && (projId == (int)ProjIds.RevolverBarrel || projId == (int)ProjIds.AncientGun)) {
-				damage *= 1.5f;
+			if (character.isAlwaysHeadshot() &&
+				(projId == (int)ProjIds.RevolverBarrel || projId == (int)ProjIds.AncientGun)
+			) {
+				damage += 1;
 			}
 			if (character.ownedByLocalPlayer && character.isFlinchImmune()) {
 				flinch = 0;
@@ -371,7 +383,9 @@ public class Damager {
 
 			// MK2 Grab Fix
 			if (owner.character is Vile vile && !character.isGrabImmune()) {
-				if (vile.sprite.name.Contains("dash_grab") && projId == (int)ProjIds.VileMK2GrabStart){
+				if (vile.sprite.name.Contains("dash_grab") &&
+					projId == (int)ProjIds.VileMK2GrabStart
+				){
 					character.changeState(new VileMK2Grabbed(vile), true);
 					vile.changeState(new VileMK2GrabState(character));
 				}
@@ -866,6 +880,8 @@ public class Damager {
 					maverick.flinchCooldown[flinchKey] = flinchCooldownTime;
 				}
 			}
+			// Save the OG damage for later use.
+			float originalDamage = damage;
 			// For backshield and similar stuff.
 			if (!weakness) {
 				// Flinch reduction.
@@ -896,40 +912,96 @@ public class Damager {
 						}
 					}
 				}
-				if (maverick is ArmoredArmadillo aa) {
-					if ((hitFromBehind(maverick, damagingActor, owner, projId) ||
-						maverick.sprite.name == "armoreda_roll"
-						) && !aa.hasNoArmor() && !isArmorPiercing(projId)
-					) {
-						damage = MathF.Floor(damage * 0.5f);
-						if (damage == 0) {
+				if (maverick is ArmoredArmadillo aa && !isDot(projId)) {
+					bool hitBehind = hitFromBehind(maverick, damagingActor, owner, projId);
+					bool isRoll = maverick.sprite.name == "armoreda_roll";
+					if (!aa.armorless && !isArmorPiercing(projId) && (hitBehind || isRoll)) {
+						float shieldDamage = damage;
+						// Roll offers less defense.
+						if (hitBehind) {
+							damage = MathF.Min(MathF.Ceiling(damage * 0.5f), damage - 1);
+						} else {
+							damage = MathF.Min(MathF.Ceiling(damage * 0.75f), damage - 1);
+						}
+						// The diference divided by 4 then is reduced from the armor.
+						shieldDamage -= damage;
+						shieldDamage = MathF.Floor(shieldDamage / 4f);
+						if (damage <= 0) {
+							damage = 0;
 							flinch = 0;
+							maverick.playSound("m10ding");
+						}
+						if (shieldDamage >= 1 && aa.ownedByLocalPlayer) {
+							maverick.deductAmmo(shieldDamage);
+						}
+					}
+				}
+				if (maverick is CrystalSnail cs) {
+					if (!cs.noShell && !isArmorPiercing(projId) &&
+						hitFromBehind(maverick, damagingActor, owner, projId)
+					) {
+						damage = MathF.Floor(damage - 1);
+						if (damage <= 0) {
+							flinch = 0;
+							damage = 0;
 							maverick.playSound("m10ding");
 						}
 					}
 				}
-				/*
-				if (maverick is CrystalSnail cs) {
-					if ((hitFromBehind(maverick, damagingActor, owner)) && !cs.noShell) {
-						damage = 0;
-						maverick.playSound("m10ding");
-					}
-				}
-				*/
-				if (maverick.sprite.name == "armoreda_block" && damage > 0 && !isArmorPiercing(projId)) {
-					if (hitFromFront(maverick, damagingActor, owner, projId)) {
-						if (maverick.ownedByLocalPlayer && damage > 2 &&
-							damagingActor is Projectile proj && proj.shouldVortexSuck && proj.destroyOnHit
-						) {
-							maverick.changeState(new ArmoredAGuardChargeState(damage * 2));
+				if (maverick is ArmoredArmadillo dillo && !isDot(projId) &&
+					(damage > 0 || originalDamage > 0) && (
+					maverick.sprite.name == "armoreda_block" ||
+					maverick.sprite.name == "armoreda_charge"
+				)) {
+					float highDamage = originalDamage > damage ? originalDamage : damage;
+					float lowDamage = originalDamage > damage ? damage : originalDamage;
+					bool isPierce = isArmorPiercing(projId) ;
+					bool isGuard = maverick.state is ArmoredAGuardState;
+					bool isCharge = maverick.state is ArmoredAGuardChargeState;
+					bool hitFront = hitFromFront(maverick, damagingActor, owner, projId);
+
+					if (maverick.ownedByLocalPlayer &&
+						(isGuard || isCharge) && !dillo.armorless
+					) {
+						// Remove ammo.
+						if (isGuard && hitFront || isCharge && !hitFront) {
+							dillo.deductAmmo(MathInt.Floor(lowDamage / 2));
 						}
+						// Add absorbtion, even in charge if from front.
+						if (hitFront) {
+							if (isGuard && hitFront) { dillo.frameIndex = 0; }
+							dillo.absorbedDamage += highDamage;
+						}
+						// Go into charge if enough damage was eaten.
+						if (dillo.absorbedDamage >= 6 && isGuard) {
+							dillo.changeState(new ArmoredAGuardChargeState(1));
+							isCharge = true;
+						}
+						// If reached charge on last hit. Prevent losing armor.
+						if (isCharge && dillo.ammo <= 0) {
+							dillo.ammo = 1;
+						}
+					}
+					if (isCharge || !dillo.armorless && hitFront && !isPierce) {
 						flinch = 0;
 						damage = 0;
 						maverick.playSound("m10ding");
-						//What in the.
-						if (owner.ownedByLocalPlayer == true) {
-							if (damagingActor is Projectile proj1 && proj1.clashTier == ClashTier.Weak) {
-								proj1.startClash();
+						// What in the.
+						if (hitFront && owner.ownedByLocalPlayer == true) {
+							if (damagingActor is Projectile proj &&
+								proj.clashTier > 0 && proj.clashTier <= ClashTier.Weak
+							) {
+								proj.startClash(maverick);
+							}
+						}
+					}
+					if (dillo.armorless && hitFront && isGuard) {
+						dillo.frameIndex = 0;
+						if (!isPierce) {
+							damage = MathF.Floor(damage * 0.5f);
+							if (damage == 0) {
+								flinch = 0;
+								maverick.playSound("m10ding");
 							}
 						}
 					}
@@ -1076,7 +1148,10 @@ public class Damager {
 	}
 
 	private static int getFlinchKeyFromProjId(int projId) {
-		if (projId == (int)ProjIds.TriadThunder || projId == (int)ProjIds.TriadThunderBall || projId == (int)ProjIds.TriadThunderBeam) {
+		if (projId == (int)ProjIds.TriadThunder ||
+			projId == (int)ProjIds.TriadThunderBall ||
+			projId == (int)ProjIds.TriadThunderBeam
+		) {
 			projId = (int)ProjIds.TriadThunder;
 		}
 		return projId;

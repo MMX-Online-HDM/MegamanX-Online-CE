@@ -256,6 +256,7 @@ public class CircleBlazeProj : Projectile {
 
 	public override void onDestroy() {
 		base.onDestroy();
+		explode();
 	}
 
 	public void explode() {

@@ -375,7 +375,7 @@ public class SplashLaserProj : Projectile {
 		vel.x = bulletDir.x * speed;
 		vel.y = bulletDir.y * speed;
 		destroyOnHit = true;
-		shouldShieldBlock = false;
+		shouldShieldBlock = true;
 		updateAngle();
 		if (sendRpc) {
 			rpcCreateByteAngle(pos, player, netProjId, bulletDir.byteAngle);

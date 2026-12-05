@@ -10,20 +10,23 @@ public class WheelGator : Maverick {
 	public WheelGatorGrabWeapon GatorGrabWeapon = new WheelGatorGrabWeapon();
 
 	public static Weapon getWeapon() { return new Weapon(WeaponIds.WheelGGeneric, 142); }
-	public static Weapon getUpBiteWeapon(Player player) { return new Weapon(WeaponIds.WheelGGeneric, 142, new Damager(player, 4, Global.defFlinch, 0.25f)); }
+	public static Weapon getUpBiteWeapon(Player player) {
+		return new Weapon(WeaponIds.WheelGGeneric, 142, new Damager(player, 4, Global.defFlinch, 0.25f));
+	}
 	public Weapon upBiteWeapon;
 
 	public float damageEaten;
 	//public ShaderWrapper eatenShader;
 
 	public WheelGator(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
-			{ typeof(WheelGShootState), new MaverickStateCooldown(75) },
+			{ typeof(WheelGShootState), new MaverickStateCooldown(75, true) },
 			{ typeof(WheelGSpinState), new MaverickStateCooldown(2 * 60) }
 		};
 
@@ -37,11 +40,17 @@ public class WheelGator : Maverick {
 		//eatenShader = Helpers.cloneShaderSafe("wheelgEaten");
 		player.gatorArmorShader?.SetUniform("paletteTexture", Global.textures["paletteWheelGator"]);
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaWheelGator;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
+
+		
+		usesAmmo = true;
+		canHealAmmo = true;
+		ammo = 4;
+		maxAmmo = 12;
+		barIndexes = (3, 17);
 
 		armorClass = ArmorClass.Heavy;
 		canStomp = true;
@@ -49,36 +58,55 @@ public class WheelGator : Maverick {
 		height = 40;
 	}
 
+	[RpcCreateActor(CActorIds.SigmaWheelGator)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new WheelGator(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 	public override void update() {
 		base.update();
-		if (!ownedByLocalPlayer) return;
-
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					if (input.isHeld(Control.Up, player)) {
-						changeState(new WheelGUpBiteState());
-					} else {
-						if (damageEaten > 0) {
-							changeState(new WheelGSpitState(damageEaten));
-							damageEaten = 0;
-						} else {
-							changeState(new WheelGBiteState());
-						}
-					}
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(new WheelGShootState());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new WheelGSpinState());
-				}
-			} else if (state is MJump || state is MFall) {
-			}
+		if (!ownedByLocalPlayer) {
+			return;
+		}
+		if (damageEaten > 0) {
+			Helpers.decrementFrames(ref damageEaten);
+			ammo = MathF.Round((damageEaten / (4 * 60f)) * 12);
 		}
 	}
 
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			if (input.isHeld(Control.Up, player)) {
+				return changeState(new WheelGUpBiteState());
+			} 
+			if (ammo >= 1 && damageEaten <= 0 && input.isHeld(Control.Down, player)) {
+				changeState(new WheelGSpitState());
+				return true;
+			}
+			return changeState(new WheelGBiteState());
+		}
+		if (input.isPressed(Control.Special1, player)) {
+			if (ammo >= 12 && input.isHeld(Control.Down, player)) {
+				changeState(new WheelGEatState());
+				return true;
+			}
+			return changeState(new WheelGShootState());
+		}
+		if (grounded && input.isPressed(Control.Dash, player)) {
+			return changeState(new WheelGSpinState());
+		}
+		return base.attackCtrl();
+	}
+
 	public void feedWheelGator(float damage) {
-		damageEaten = damage;
-		changeState(new WheelGEatState());
+		ammo += damage;
+		if (ammo >= maxAmmo) { ammo = 12; }
+	}
+
+	public override bool isInvincible(Player attacker, int? projId) {
+		return base.isInvincible(attacker, projId) || damageEaten > 0;
 	}
 
 	public override string getMaverickPrefix() {
@@ -103,6 +131,7 @@ public class WheelGator : Maverick {
 		None = -1,
 		Drill,
 		Eat,
+		Bite,
 		Fall,
 		Grab,
 
@@ -112,7 +141,8 @@ public class WheelGator : Maverick {
 	public override int getHitboxMeleeId(Collider hitbox) {
 		return (int)(sprite.name switch {
 			"wheelg_drill_loop" => MeleeIds.Drill,
-			"wheelg_eat_start" => MeleeIds.Eat,
+			"wheelg_eat_start" when hitbox.name == "eat" => MeleeIds.Eat,
+			"wheelg_eat_start" => MeleeIds.Bite,
 			"wheelg_fall" => MeleeIds.Fall,
 			"wheelg_grab_start" => MeleeIds.Grab,
 			_ => MeleeIds.None
@@ -127,6 +157,10 @@ public class WheelGator : Maverick {
 				1, Global.defFlinch, 6, addToLevel: addToLevel
 			),
 			MeleeIds.Eat => new GenericMeleeProj(
+				GatorEatWeapon, pos, ProjIds.WheelGEat, player,
+				0, 0, addToLevel: addToLevel
+			),
+			MeleeIds.Bite => new GenericMeleeProj(
 				GatorEatWeapon, pos, ProjIds.WheelGEat, player,
 				6, Global.defFlinch, addToLevel: addToLevel
 			),
@@ -186,7 +220,7 @@ public class WheelGator : Maverick {
 
 	public override void updateCustomActorNetData(byte[] data) {
 		base.updateCustomActorNetData(data);
-		data = data[Maverick.CustomNetDataLength..];
+		data = data[CustomNetDataLength..];
 
 		damageEaten = data[0];
 	}
@@ -372,6 +406,8 @@ public class WheelGShootState : WheelGMState {
 public class WheelGBiteState : MaverickState {
 	int state;
 	public WheelGBiteState() : base("eat_start") {
+		airMove = true;
+		canJump = true;
 	}
 
 	public override void update() {
@@ -408,7 +444,7 @@ public class WheelGBiteState : MaverickState {
 	}
 }
 
-public class WheelGEatState : MaverickState {
+public class WheelGEatState : WheelGMState {
 	float soundTime;
 	public WheelGEatState() : base("eat_loop") {
 		invincible = true;
@@ -416,7 +452,7 @@ public class WheelGEatState : MaverickState {
 
 	public override void update() {
 		base.update();
-
+		wheelAlligates.damageEaten = 4 * 60;
 		Helpers.decrementTime(ref soundTime);
 		if (soundTime == 0) {
 			maverick.playSound("wheelgBite", sendRpc: true);
@@ -463,63 +499,49 @@ public class WheelGSpitProj : Projectile {
 }
 
 public class WheelGSpitState : WheelGMState {
-	bool shotOnce;
-	float damageEaten;
-	public int UPorDown;
-	public WheelGSpitState(float damageEaten) : base("eat_spit") {
-		this.damageEaten = damageEaten;
+	public bool shotOnce;
+
+	public WheelGSpitState() : base("eat_spit") {
 	}
 
 	public override void update() {
 		base.update();
-		bool upHeld = player.input.isHeld(Control.Up, player);
-		bool downHeld = player.input.isHeld(Control.Down, player);
-		bool LeftOrRightHeld = player.input.isHeld(Control.Left, player) || 
-							   player.input.isHeld(Control.Right, player);
-		bool SpecialPressed = player.input.isHeld(Control.Special1, player);
-		//if (!SpecialPressed) {
-		//	maverick.frameIndex = 5;
-		//}
-		if (!shotOnce && SpecialPressed) {
+		Point idir = input.getInputDir(player);
+		if (!shotOnce && maverick.getFirstPOI() != null) {
 			shotOnce = true;
-			maverick.frameIndex = 4;
 			wheelAlligates.playSound("wheelgSpit", sendRpc: true);
 
-			if (downHeld && LeftOrRightHeld) {
-				Proj(3);
-			} else if (downHeld) {
-				Proj(4);
-			} else if (upHeld && LeftOrRightHeld) {
-				Proj(1);
-			} else if (upHeld) {
-				Proj(2);
-			} else 
-				Proj(0);
-			
-			damageEaten--;
+			if (idir.y == 1 && idir.x != 0) {
+				shootProj(3);
+			} else if (idir.y == 1) {
+				shootProj(4);
+			} else if (idir.y == -1 && idir.x != 0) {
+				shootProj(1);
+			} else if (idir.y == -1) {
+				shootProj(2);
+			} else {
+				shootProj(0);
+			}
+			maverick.deductAmmo(1);
 		}
 
 		if (maverick.isAnimOver()) {
-			if (damageEaten > 0) {
-				//maverick.frameIndex = maverick.sprite.totalFrameNum - 2;
+			if (maverick.ammo >= 1 && (isAI || input.isHeld(Control.Shoot, player))) {
+				maverick.sprite.restart();
+				maverick.frameIndex = maverick.sprite.totalFrameNum - 2;
 				shotOnce = false;
 			} else {
 				maverick.changeToIdleOrFall();
 			}
 		}
 	}
-	public void Proj(int type) {
+
+	public void shootProj(int type) {
 		int xDir = maverick.xDir;
 		new WheelGSpitProj(
-			wheelAlligates.getCenterPos().addxy(32 * xDir, 1), xDir,
+			wheelAlligates.getFirstPOIOrDefault(), xDir,
 			type, wheelAlligates, player, player.getNextActorNetId(), rpc: true
 		);
-	}
-
-	public override void onEnter(MaverickState oldState) {
-		base.onEnter(oldState);
-		maverick.frameSpeed = 1;
-		maverick.frameIndex = 0;
 	}
 }
 
@@ -577,6 +599,7 @@ public class WheelGUpBiteState : WheelGMState {
 	int shootFramesHeld;
 	bool shootReleased;
 	public WheelGUpBiteState() : base("grab_start", "jump_start") {
+		airMove = true;
 	}
 
 	public override void update() {
@@ -662,5 +685,26 @@ public class WheelGGrabbed : GenericGrabbedState {
 		if (grabTime <= 0) {
 			character.changeToIdleOrFall();
 		}
+	}
+}
+
+public class WheelGatorWeapon : MaverickWeapon {
+	public static WheelGatorWeapon netWeapon = new();
+
+	public WheelGatorWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.WheelGator;
+		weaponSlotIndex = 76;
+		displayName = "Wheel Gator";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new WheelGator(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

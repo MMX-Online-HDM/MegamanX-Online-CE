@@ -18,15 +18,16 @@ public class FakeZero : Maverick {
 
 	// Main creation function.
 	public FakeZero(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(FakeZeroMeleeState), new(30) },
 			{ typeof(FakeZeroGroundPunchState), new(60) },
-			{ typeof(FakeZeroShootState), new(30, true) },
+			//{ typeof(FakeZeroShootState), new(30, true) },
 		};
 
 		weapon = getWeapon();
@@ -57,6 +58,14 @@ public class FakeZero : Maverick {
 		gameMavs = GameMavs.X2;
 		height = 36;
 	}
+
+	[RpcCreateActor(CActorIds.SigmaDarkZero)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new FakeZero(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 
 	public override void preUpdate() {
 		base.preUpdate();
@@ -219,5 +228,26 @@ public class FakeZero : Maverick {
 	public override void onDestroy() {
 		base.onDestroy();
 		exhaust?.destroySelf();
+	}
+}
+
+public class FakeZeroWeapon : MaverickWeapon {
+	public static FakeZeroWeapon netWeapon = new();
+
+	public FakeZeroWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.FakeZero;
+		weaponSlotIndex = 83;
+		displayName = "Fake Zero";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new FakeZero(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

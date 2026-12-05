@@ -9,17 +9,17 @@ public class VoltCatfish : Maverick {
 	public static Weapon mainWeapon = new Weapon(WeaponIds.VoltCatfish, 154);
 	public static Weapon getMeleeWeapon(Player player) { return new Weapon(WeaponIds.VoltCatfish, 154); }
 	public static Weapon netWeapon = new Weapon(WeaponIds.VoltCatfish, 154);
-
 	public Weapon meleeWeapon;
 	public List<VoltCTriadThunderProj> mines = new List<VoltCTriadThunderProj>();
 	//public ShaderWrapper chargeShader;
 	public bool bouncedOnce;
 
 	public VoltCatfish(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(60) },
@@ -34,7 +34,6 @@ public class VoltCatfish : Maverick {
 		weakMaverickWeaponId = WeaponIds.TunnelRhino;
 		bouncedOnce = true;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaVoltCatfish;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -43,41 +42,50 @@ public class VoltCatfish : Maverick {
 		usesAmmo = true;
 		canHealAmmo = true;
 		ammo = 0;
-		maxAmmo = 32;
-		grayAmmoLevel = 8;
+		maxAmmo = 28;
+		grayAmmoLevel = 5;
 		barIndexes = (65, 54);
 		gameMavs = GameMavs.X3;
 		height = 32;
+		subtractTargetDistance = 60;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaVoltCatfish)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new VoltCatfish(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
-		if (input.isPressed(Control.Special1, player)) {
-			foreach (var mine in mines) {
-				//	mine.stopMoving();
-			}
-		}
 		base.update();
-		subtractTargetDistance = 60;
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(getShootState(false));
-				} else if (input.isPressed(Control.Special1, player)) {
-					if (!mines.Any(m => m.electrified)) {
-						changeState(new VoltCTriadThunderState());
-					} else {
-						changeState(new VoltCSuckState());
-					}
-				} else if (input.isPressed(Control.Dash, player)) {
-					if (ammo >= 32) {
-						changeState(new VoltCSpecialState());
-					} else if (ammo >= 8) {
-						changeState(new VoltCUpBeamState());
-					}
-				}
-			} else if (state is MJump || state is MFall) {
+		/*if (input.isPressed(Control.Special1, player)) {
+			foreach (var mine in mines) {
+				mine.stopMoving();
+			}
+		}*/
+	}
+
+
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			if (changeState(getShootState(false))) return true;
+		}
+		if (input.isPressed(Control.Special1, player)) {
+			if (!mines.Any(m => m.electrified)) {
+				if (changeState(new VoltCTriadThunderState())) return true;
+			} else {
+				if (changeState(new VoltCSuckState())) return true;
 			}
 		}
+		if (input.isPressed(Control.Dash, player)) {
+			if (ammo >= maxAmmo) {
+				if (changeState(new VoltCSpecialState())) return true;
+			} else if (ammo >= grayAmmoLevel) {
+				if (changeState(new VoltCUpBeamState())) return true;
+			}
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -101,7 +109,7 @@ public class VoltCatfish : Maverick {
 			enemyDist = MathF.Abs(target.pos.x - pos.x);
 			enemyDistY = MathF.Abs(target.pos.y - pos.y);
 		}
-		if (ammo >= 32f && enemyDist <= 20) {
+		if (ammo >= maxAmmo && enemyDist <= 20) {
 			aiStates.Add(new VoltCSpecialState());
 		}
 		if (enemyDist <= 20 && enemyDistY >= 15) {
@@ -129,9 +137,9 @@ public class VoltCatfish : Maverick {
 	}
 
 	public MaverickState? getDashState() {
-		if (ammo >= 32) {
+		if (ammo >= maxAmmo) {
 			return new VoltCSpecialState();
-		} else if (ammo >= 8) {
+		} else if (ammo >= grayAmmoLevel) {
 			return new VoltCUpBeamState();
 		} else {
 			return null;
@@ -495,15 +503,15 @@ public class VoltCUpBeamState : VoltCMState {
 		if (!once && shootPos != null && shootPos2 != null) {
 			once = true;
 			maverick.playSound("voltcWeakBolt", sendRpc: true);
-			if (isAI || maverick.ammo >= 8) {
-				if (!isAI) electroNamazuros.deductAmmo(8);
+			if (isAI || maverick.ammo >= maverick.grayAmmoLevel) {
+				if (!isAI) electroNamazuros.deductAmmo(maverick.grayAmmoLevel);
 				new VoltCUpBeamProj(
 					shootPos.Value, maverick.xDir, 0, electroNamazuros,
 					player, player.getNextActorNetId(), rpc: true
 				);
 			}
-			if (isAI || maverick.ammo >= 8) {
-				if (!isAI) electroNamazuros.deductAmmo(8);
+			if (isAI || maverick.ammo >= maverick.grayAmmoLevel) {
+				if (!isAI) electroNamazuros.deductAmmo(maverick.grayAmmoLevel);
 				new VoltCUpBeamProj(
 					shootPos2.Value, maverick.xDir, 0, electroNamazuros,
 					player, player.getNextActorNetId(), rpc: true
@@ -606,7 +614,7 @@ public class VoltCSpecialState : VoltCMState {
 	public override void update() {
 		base.update();
 		if (state == 0) {
-			maverick.ammo -= 8;
+			maverick.deductAmmo(4);
 			var beamPos = maverick.pos.addxy(0, -150);
 			upBeamProj = new VoltCUpBeamProj(
 				beamPos, maverick.xDir, 1, electroNamazuros,
@@ -711,7 +719,7 @@ public class VoltCBounce : MaverickState {
 	public override void update() {
 		base.update();
 
-		if (maverick.vel.y * maverick.getYMod() > 0) {
+		if (maverick.vel.y * maverick.gravitySign() > 0) {
 			maverick.changeState(new MFall());
 			return;
 		}

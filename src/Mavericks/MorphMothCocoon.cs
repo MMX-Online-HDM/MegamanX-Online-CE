@@ -14,11 +14,14 @@ public class MorphMothCocoon : Maverick {
 	public int scrapAbsorbed;
 	public bool isBurned { get { return sprite.name.Contains("_burn"); } }
 	public float smokeTime;
+	public float selfDestructTime;
+
 	public MorphMothCocoon(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(45, true) },
@@ -49,7 +52,13 @@ public class MorphMothCocoon : Maverick {
 		gameMavs = GameMavs.X2;
 	}
 
-	public float selfDestructTime;
+	[RpcCreateActor(CActorIds.SigmaMorphMothCocoon)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new MorphMothCocoon(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 	public override void update() {
 		base.update();
 
@@ -121,7 +130,7 @@ public class MorphMothCocoon : Maverick {
 					mmw.isMoth = true;
 					//Point spawnPos = getCenterPos().addxy(0, 27 * yScale);
 					Point spawnPos = getCenterPos().addxy(0, 0);
-					mmw.summon(player, spawnPos, xDir, isMothHatch: true);
+					mmw.summon(ownerChar, spawnPos, xDir, isMothHatch: true);
 					mmw.maverick!.invulnTime = 0.5f;
 					mmw.maverick.health = health;
 

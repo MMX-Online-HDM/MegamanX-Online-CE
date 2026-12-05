@@ -12,10 +12,11 @@ public class FlameStag : Maverick {
 	public Sprite antlerSide;
 
 	public FlameStag(
-		Player player, Point pos, int xDir, ushort? netId, bool ownedByLocalPlayer,
-		bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		weapon = getWeapon();
 		uppercutWeapon = new Weapon(WeaponIds.FStagGeneric, 144, new Damager(player, 0, 0, 0));
@@ -37,13 +38,20 @@ public class FlameStag : Maverick {
 		weakWeaponId = WeaponIds.BubbleSplash;
 		weakMaverickWeaponId = WeaponIds.BubbleCrab;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaFlameStag;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 		gameMavs = GameMavs.X2;
 		height = 44;
+		subtractTargetDistance = 60;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaFlameStag)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new FlameStag(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
@@ -63,34 +71,52 @@ public class FlameStag : Maverick {
 		antlerDown.update();
 		antlerSide.update();
 
-		if (!ownedByLocalPlayer) return;
-		subtractTargetDistance = 60;
+	}
 
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new FStagShoot(false));
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(new FStagGrabState(false));
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new FStagDashChargeState());
+	public override void postUpdate() {
+		base.postUpdate();
+		if (!ownedByLocalPlayer) {
+			return;
+		}
+		// Animation stuff.
+		if (state is MWallKick mwk) {
+			var inputDir = input.getInputDir(player);
+			if (inputDir.x != 0 && inputDir.x == mwk.kickDir) {
+				if (!sprite.name.EndsWith("wall_dash")) {
+					changeSpriteFromName("wall_dash", true);
 				}
-			} else if (state is MJump || state is MFall) {
-				var inputDir = input.getInputDir(player);
-				if (inputDir.x != 0) {
-					if (!sprite.name.EndsWith("wall_dash")) changeSpriteFromName("wall_dash", true);
-				} else {
-					if (sprite.name.EndsWith("wall_dash")) changeSpriteFromName("fall", true);
-				}
-			} else if (state is MWallKick mwk) {
-				var inputDir = input.getInputDir(player);
-				if (inputDir.x != 0 && inputDir.x == mwk.kickDir) {
-					if (!sprite.name.EndsWith("wall_dash")) changeSpriteFromName("wall_dash", true);
-				} else {
-					if (sprite.name.EndsWith("wall_dash")) changeSpriteFromName("fall", true);
+			} else {
+				if (sprite.name.EndsWith("wall_dash")) {
+					changeSpriteFromName("fall", true);
 				}
 			}
 		}
+		// Air variants.
+		else if (state is MJump or MFall) {
+			int ixDir = input.getXDir(player);
+			if (ixDir != 0) {
+				if (!sprite.name.EndsWith("wall_dash")) {
+					changeSpriteFromName("wall_dash", true);
+				}
+			} else {
+				if (sprite.name.EndsWith("wall_dash")) {
+					changeSpriteFromName("fall", true);
+				}
+			}
+		} 
+	}
+
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			if (changeState(new FStagShoot(false))) { return true; }
+		}
+		if (input.isPressed(Control.Special1, player)) {
+			if (changeState(new FStagGrabState(false))) { return true; }
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			if (changeState(new FStagDashChargeState())) { return true; }
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -248,6 +274,8 @@ public class FStagShoot : StagMState {
 	bool isSecond;
 	public FStagShoot(bool isSecond) : base(isSecond ? "punch2" : "punch") {
 		this.isSecond = isSecond;
+		airMove = true;
+		canJump = true;
 	}
 
 	public override void update() {
@@ -495,7 +523,6 @@ public class FStagGrabState : StagMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		xVel = Helpers.lerp(xVel, 0, Global.spf * 2);
 		maverick.move(new Point(maverick.xDir * xVel, 0));
@@ -709,5 +736,26 @@ public class FStagWallDashState : StagMState {
 			maverick.vel.y = 0;
 		}
 		maverick.move(new Point(maverick.xDir * 350, 0));
+	}
+}
+
+public class FlameStagWeapon : MaverickWeapon {
+	public static FlameStagWeapon netWeapon = new();
+
+	public FlameStagWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.FlameStag;
+		weaponSlotIndex = 78;
+		displayName = "Flame Stag";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new FlameStag(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

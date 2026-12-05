@@ -100,13 +100,13 @@ public partial class Actor : GameObject {
 	public bool useGravity;
 	public bool? gravityOverride;
 	public bool movedUp;
-	public bool gravityWellable { get { return this is Character || this is RideArmor || this is Maverick || this is RideChaser; } }
+	public bool gravityWellable;
 	public float gravityWellTime;
 	public bool canBeGrounded = true;
 	public bool grounded;
 	public bool groundedIce;
 	public string name { get; set; }
-	public Dictionary<RenderEffectType, RenderEffect> renderEffects = new Dictionary<RenderEffectType, RenderEffect>();
+	public Dictionary<RenderEffectType, RenderEffect> renderEffects = new();
 	public long zIndex;
 	public bool visible = true;
 	public bool timeSlow;
@@ -353,7 +353,8 @@ public partial class Actor : GameObject {
 		cachedUndewater = false;
 		return false;
 		//if (Global.level.levelData.waterY == null) return false;
-		//if (Global.level.levelData.name == "forest2" && pos.x > 1415 && pos.x < 1888 && pos.y < 527) return false;
+		//if (Global.level.levelData.name == "forest2" && pos.x > 1415 && pos.x < 1888 && pos.y < 527)
+		//return false;
 	}
 
 	public (int hit, float? mul, float? velX, float? velY) getGravityZoneData() {
@@ -408,7 +409,9 @@ public partial class Actor : GameObject {
 
 	public bool isWading() {
 		foreach (var waterRect in Global.level.waterRects) {
-			if (pos.x > waterRect.x1 && pos.x < waterRect.x2 && pos.y > waterRect.y1 && pos.y < waterRect.y2) {
+			if (pos.x > waterRect.x1 && pos.x < waterRect.x2 &&
+				pos.y > waterRect.y1 && pos.y < waterRect.y2
+			) {
 				lastWaterY = waterRect.y1;
 				return true;
 			}
@@ -503,7 +506,10 @@ public partial class Actor : GameObject {
 				Global.level.delayedActions.Add(new DelayedAction(() => {
 					playOverrideVoice(spriteName);
 				}, Player.maxReadyTime));
-			} else if ((spriteName != "sigma_die" && spriteName != "sigma2_die" && spriteName != "sigma3_die") || visible) {
+			} else if (
+				(spriteName != "sigma_die" && spriteName != "sigma2_die" && spriteName != "sigma3_die") ||
+				visible
+			) {
 				playOverrideVoice(spriteName);
 			}
 		}
@@ -958,9 +964,6 @@ public partial class Actor : GameObject {
 		if ((this as Character)?.isSpawning() == true) {
 			return;
 		}
-		if ((this as RideArmor)?.isSpawning() == true) {
-			return;
-		}
 		bool wading = isWading();
 		bool underwater = isUnderwater();
 
@@ -1030,16 +1033,11 @@ public partial class Actor : GameObject {
 		return pos.y - cy;
 	}
 
-	public float getYMod() {
-		if (reversedGravity) return -1;
-		return 1;
-	}
 
 	public void reverseGravity() {
 		vel = new Point(0, 0);
 		gravityModifier *= -1;
 		reversedGravity = !reversedGravity;
-		yScale *= -1;
 	}
 
 	// The code here needs to work for non-owners too. So all variables in it needs to be synced.
@@ -1834,7 +1832,9 @@ public partial class Actor : GameObject {
 	}
 
 	public Point getPoiOrigin() {
-		if (this is MagnaCentipede ms) return pos.addxy(0, -ms.height);
+		if (this is MagnaCentipede ms && ms.reversedGravity) {
+			return pos.addxy(0, ms.height);
+		}
 		return pos.addxy(0, yDirOffset());
 	}
 
@@ -1880,6 +1880,18 @@ public partial class Actor : GameObject {
 		}
 		return null;
 	}
+
+	
+	public Point? getFirstPOIOffset(string tag) {
+		if (sprite.getCurrentFrame().POIs.Length > 0) {
+			int poiIndex = sprite.getCurrentFrame().POITags.FindIndex(t => t == tag);
+			if (poiIndex >= 0) {
+				return sprite.getCurrentFrame().POIs[poiIndex];
+			}
+		}
+		return null;
+	}
+
 
 	public Point? getFirstPOIOffsetOnly(int index = 0) {
 		if (sprite.getCurrentFrame().POIs.Length > 0) {
@@ -1983,8 +1995,14 @@ public partial class Actor : GameObject {
 		else if (healthPct <= 0.66 && healthPct >= 0.33) color = Color.Yellow;
 		else if (healthPct < 0.33) color = Color.Red;
 
-		DrawWrappers.DrawRect(pos.x - 47 + sx, pos.y - 16 + sy, pos.x - 42 + sx, pos.y + 16 + sy, true, Color.Black, 0, ZIndex.HUD - 1, outlineColor: Color.White);
-		DrawWrappers.DrawRect(pos.x - 46 + sx, pos.y + 15 - width + sy, pos.x - 43 + sx, pos.y + 15 + sy, true, color, 0, ZIndex.HUD - 1);
+		DrawWrappers.DrawRect(
+			pos.x - 47 + sx, pos.y - 16 + sy, pos.x - 42 + sx,
+			pos.y + 16 + sy, true, Color.Black, 0, ZIndex.HUD - 1, outlineColor: Color.White
+		);
+		DrawWrappers.DrawRect(
+			pos.x - 46 + sx, pos.y + 15 - width + sy, pos.x - 43 + sx,
+			pos.y + 15 + sy, true, color, 0, ZIndex.HUD - 1
+		);
 	}
 
 	public void drawBarV(decimal length, decimal maxLength, int colorIndex, Point barPos, bool drawFullBar = true) {

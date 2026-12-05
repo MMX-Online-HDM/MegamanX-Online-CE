@@ -238,7 +238,7 @@ public class NeoSigma : BaseSigma {
 			if (mw.maverick != null) {
 				changeState(new CallDownMaverick(mw.maverick, true, false), true);
 			}
-			mw.summon(player, pos, xDir);
+			mw.summon(this, pos, xDir);
 			player.changeToSigmaSlot();
 		}
 		if (!isTargetClose) {

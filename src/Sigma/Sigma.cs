@@ -192,10 +192,10 @@ public class BaseSigma : Character {
 			foreach (Weapon weapon in weapons) {
 				if (weapon is MaverickWeapon mw && mw.maverick == null) {
 					if (mw.summonedOnce) {
-						mw.summon(player, pos, xDir);
+						mw.summon(this, pos, xDir);
 					} else if (canAffordMaverick(mw)) {
 						buyMaverick(mw);
-						mw.summon(player, pos, xDir);
+						mw.summon(this, pos, xDir);
 						mw.summonedOnce = true;
 					}
 				}
@@ -325,7 +325,7 @@ public class BaseSigma : Character {
 						return;
 					}
 					buyMaverick(mWeapon);
-					Maverick maverick = mWeapon.summon(player, pos, xDir);
+					Maverick maverick = mWeapon.summon(this, pos, xDir);
 					if (mWeapon.controlMode == MaverickModeId.Striker) {
 						Point inputDir = player.input.getInputDir(player);
 						if (inputDir.y == -1) {
@@ -444,7 +444,7 @@ public class BaseSigma : Character {
 							currentMaverick.changeState(new MExit(currentPos, true));
 						}
 
-						mw.summon(player, currentPos, xDir);
+						mw.summon(this, currentPos, xDir);
 						mw.maverick!.health = mw.lastHealth;
 						becomeMaverick(mw.maverick);
 					}
@@ -466,7 +466,7 @@ public class BaseSigma : Character {
 			player.maverick1v1Spawned = true;
 			var mw = weapons[0] as MaverickWeapon;
 			if (mw != null) {
-				mw.summon(player, pos, xDir);
+				mw.summon(this, pos, xDir);
 				mw.maverick!.health = mw.lastHealth;
 				becomeMaverick(mw.maverick);
 			}
@@ -614,12 +614,11 @@ public class BaseSigma : Character {
 		if (isATrans) {
 			return mw.trueControlMode switch {
 				MaverickModeId.Striker => 0,
-				_ => 5
+				_ => 3
 			};
 		}
 		// Regular prices for humans.
 		return mw.trueControlMode switch {
-			MaverickModeId.TagTeam => 5,
 			MaverickModeId.Striker => 0,
 			_ => 3
 		};

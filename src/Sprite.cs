@@ -20,6 +20,7 @@ public class Sprite {
 	public static Texture[] xArmorArmBitmap = new Texture[4];
 	public static Texture[] xSaberBitmap = new Texture[2];
 	public static Texture axlArmBitmap = new Texture((32, 32));
+	public static Texture armorlessDillo = new Texture((32, 32));
 
 	public float time;
 	public int frameIndex;
@@ -89,7 +90,7 @@ public class Sprite {
 		if (currentFrame == null || frameSpeed == 0) {
 			return false;
 		}
-		if (frameTime >= currentFrame.duration) {
+		if (frameSpeed > 0 && frameTime >= currentFrame.duration) {
 			bool onceEnd = !animData.loop && frameIndex == animData.frames.Length - 1;
 			if (!onceEnd) {
 				frameTime = 0;

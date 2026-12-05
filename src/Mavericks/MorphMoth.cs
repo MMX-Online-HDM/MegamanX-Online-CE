@@ -9,15 +9,15 @@ public class MorphMoth : Maverick {
 	public static Weapon getWeapon() { return new Weapon(WeaponIds.MorphMGeneric, 146); }
 
 	public MorphMoth(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool isHatch, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer,
-		overrideState: isHatch ? new MorphMHatchState() : null
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MorphMShoot), new(30, false, true) },
-			{ typeof(MorphMShootAir), new(30, false, true) }
+			{ typeof(MorphMShootAi), new(30, false, true) }
 		};
 
 		weapon = getWeapon();
@@ -41,6 +41,13 @@ public class MorphMoth : Maverick {
 		gameMavs = GameMavs.X2;
 	}
 
+	[RpcCreateActor(CActorIds.SigmaMorphMoth)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new MorphMoth(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 	public override void update() {
 		base.update();
 
@@ -58,17 +65,7 @@ public class MorphMoth : Maverick {
 		if (!ownedByLocalPlayer) return;
 
 		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new MorphMShoot());
-				}
-			} else if (state is MFly) {
-				if (input.isPressed(Control.Dash, player)) {
-					changeState(new MorphMSweepState(isStriker: false));
-				} else if (input.isPressed(Control.Shoot, player)) {
-					changeState(new MorphMShootAir());
-				}
-			}
+			
 		}
 		if (controlMode == MaverickModeId.Striker) {
 			if (player.input.isHeld(Control.Shoot, player)) {
@@ -79,6 +76,20 @@ public class MorphMoth : Maverick {
 				}
 			}
 		}
+	}
+
+	public override bool normalCtrl() {
+		if (!grounded && input.isPressed(Control.Dash, player)) {
+			changeState(new MorphMSweepState(isStriker: false));
+		}
+		return base.normalCtrl();
+	}
+
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			changeState(new MorphMShoot());
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -110,10 +121,10 @@ public class MorphMoth : Maverick {
 		} else if (!grounded) {
 			aiStates.Add(new MorphMSweepState(isStriker: false));
 			if (enemyDist <= 30) {
-				aiStates.Add(new MorphMShootAir(3));
+				aiStates.Add(new MorphMShootAi(3));
 			}
 			if (enemyDist > 140) {
-				aiStates.Add(new MorphMShootAir(2));
+				aiStates.Add(new MorphMShootAi(2));
 			}
 		}
 		return aiStates.ToArray();
@@ -209,11 +220,12 @@ public class MorphMBeamProj : Projectile {
 public class MorphMShoot : MaverickState {
 	bool shotOnce;
 	public MorphMShoot() : base("shoot_ground", "shoot_ground_start") {
+		airSprite = "shoot";
+		landSprite = "shoot_ground";
 	}
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (!shotOnce) maverick.turnToInput(input, player);
 		Point? shootPos = maverick.getFirstPOI();
@@ -223,21 +235,22 @@ public class MorphMShoot : MaverickState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleFallOrFly();
 		}
 	}
 }
 
-public class MorphMShootAir : MaverickState {
+public class MorphMShootAi : MaverickState {
 	bool shotOnce;
 	public int stateAI;
-	public MorphMShootAir(int stateAI = 1) : base("shoot", "shoot_start") {
+	public MorphMShootAi(int stateAI = 1) : base("shoot", "shoot_start") {
+		airSprite = "shoot";
+		landSprite = "shoot_ground";
 		this.stateAI = stateAI;
 	}
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (!shotOnce) maverick.turnToInput(input, player);
 		Point? shootPos = maverick.getFirstPOI();
@@ -441,16 +454,51 @@ public class MorphMAIJump : MaverickState {
 		if (stateAI == 1 && stateTime > 24f / 60f) {
 			maverick.changeState(new MorphMSweepState(isStriker: false));
 		} else if (stateAI == 2 && stateTime > 8f / 60f) {
-			maverick.changeState(new MorphMShootAir(2));			
+			maverick.changeState(new MorphMShootAi(2));			
 		} else if (stateAI == 3 && stateTime > 8f / 60f) {
-			maverick.changeState(new MorphMShootAir(3));			
+			maverick.changeState(new MorphMShootAi(3));			
 		} else if (stateAI == 4 && stateTime > 8f / 60f) {
-			maverick.changeState(new MorphMShootAir(4));			
+			maverick.changeState(new MorphMShootAi(4));			
 		}
 	}
 
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
 		maverick.vel.y = -maverick.getJumpPower() * 1.25f;
+	}
+}
+
+public class MorphMothWeapon : MaverickWeapon {
+	public static MorphMothWeapon netWeapon = new();
+
+	public MorphMothWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.MorphMoth;
+		weaponSlotIndex = 79;
+		displayName = "Morph Moth";
+	}
+
+	public override void update() {
+		base.update();
+		if (!isMoth) {
+			weaponSlotIndex = 109;
+		} else {
+			weaponSlotIndex = 79;
+		}
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		if (extraArgs?[0] != 0) {
+			return new MorphMothCocoon(
+				owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+			);
+		}
+		return new MorphMoth(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

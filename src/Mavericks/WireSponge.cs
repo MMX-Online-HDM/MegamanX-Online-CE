@@ -7,17 +7,20 @@ namespace MMXOnline;
 public class WireSponge : Maverick {
 	public static Weapon netWeapon = new Weapon(WeaponIds.WSpongeGeneric, 141);
 	public static Weapon getWeapon() => netWeapon;
-
-	public static Weapon getChainWeapon(Player player) { return new Weapon(WeaponIds.WSpongeStrikeChain, 141, new Damager(player, 4, Global.defFlinch, 0.5f)); }
+	public static Weapon getChainWeapon(Player player) {
+		return new Weapon(WeaponIds.WSpongeStrikeChain, 141, new Damager(player, 4, Global.defFlinch, 0.5f));
+	}
 	public Weapon chainWeapon;
 
 	//public ShaderWrapper chargeShader;
 	public float chargeTime;
 
-	public WireSponge(Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+	public WireSponge(
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(WSpongeSeedThrowState), new MaverickStateCooldown(45, true) },
@@ -25,7 +28,6 @@ public class WireSponge : Maverick {
 			{ typeof(WSpongeLightningState), new MaverickStateCooldown(45, true) },
 			{ typeof(WSpongeChainSpinState), new MaverickStateCooldown(45, true) },
 			{ typeof(WSpongeChargeState), new MaverickStateCooldown(isAI ? 60 : 0, true) }
-
 		};
 
 		weapon = getWeapon();
@@ -37,7 +39,6 @@ public class WireSponge : Maverick {
 
 		//chargeShader = Helpers.cloneShaderSafe("wspongeCharge");
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaWireSponge;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -45,36 +46,43 @@ public class WireSponge : Maverick {
 		gameMavs = GameMavs.X2;
 	}
 
-	public override void update() {
-		base.update();
-		if (!ownedByLocalPlayer) return;
+	[RpcCreateActor(CActorIds.SigmaWireSponge)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new WireSponge(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
 
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					if (input.isHeld(Control.Up, player)) {
-						changeState(new WSpongeUpChainStartState());
-					} else {
-						changeState(new WSpongeChainSpinState());
-					}
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(new WSpongeSeedThrowState(Control.Special1));
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new WSpongeChargeState());
-				}
-			}
-			//else if ((state is MJump mJump && !mJump.fromCling) || state is MFall)
-			else if (state is MFall) {
-				var inputDir = input.getInputDir(player);
-				if (MathF.Sign(inputDir.x) == xDir) {
-					var hitWall = getHitWall(xDir, 0);
-					if (hitWall != null && hitWall.isSideWallHit()) {
-						changeState(new WSpongeClingState(), true);
-					}
+	public override bool normalCtrl() {
+		if (state is MFall) {
+			int inputDir = input.getXDir(player);
+			if (Math.Sign(inputDir) == xDir) {
+				CollideData? hitWall = getHitWall(xDir, 0);
+				if (hitWall != null && hitWall.isSideWallHit()) {
+					return changeState(new WSpongeClingState(), true);
 				}
 			}
 		}
+		return base.normalCtrl();
 	}
+
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			if (grounded && input.isHeld(Control.Up, player)) {
+				return changeState(new WSpongeUpChainStartState());
+			} else {
+				return changeState(new WSpongeChainSpinState());
+			}
+		}
+		if (input.isPressed(Control.Special1, player)) {
+			return changeState(new WSpongeSeedThrowState(Control.Special1));
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			return changeState(new WSpongeChargeState());
+		}
+		return base.attackCtrl();
+	}
+
 
 	public override List<ShaderWrapper>? getShaders() {
 		if (sprite.name.EndsWith("angry_start") && player.spongeChargeShader != null) {
@@ -1059,7 +1067,9 @@ public class WSpongeSeedThrowState : WSpongeMState {
 	int framesShootHeld;
 	bool frameStopHeld;
 	bool inputDirUpOnce;
+
 	public WSpongeSeedThrowState(string shootControl) : base("seedthrow") {
+		airMove = true;
 		this.shootControl = shootControl;
 		consecutiveData = new MaverickStateConsecutiveData(0, 4, 0.25f);
 	}
@@ -1250,7 +1260,6 @@ public class WSpongeLightningState : MaverickState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (state == 0 && maverick.getFirstPOI() != null) {
 			state++;
@@ -1460,5 +1469,26 @@ public class WSpongeSeedProjAIStriker : Projectile {
 			owner.seeds[0].destroySelf();
 		}
 		destroySelf();
+	}
+}
+
+public class WireSpongeWeapon : MaverickWeapon {
+	public static WireSpongeWeapon netWeapon = new();
+
+	public WireSpongeWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.WireSponge;
+		weaponSlotIndex = 75;
+		displayName = "Wire Sponge";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new WireSponge(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

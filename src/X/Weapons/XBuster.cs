@@ -15,8 +15,10 @@ public class XBuster : Weapon {
 		weaponBarBaseIndex = 0;
 		weaponBarIndex = weaponBarBaseIndex;
 		weaponSlotIndex = 0;
-		shootSounds = new string[] { "", "", "", "" };
+		shootSounds = ["", "", "", ""];
 		fireRate = 9;
+		maxStreams = 3;
+		streamFireRate = 30;
 		canHealAmmo = false;
 		drawAmmo = false;
 		drawCooldown = false;
@@ -57,18 +59,9 @@ public class XBuster : Weapon {
 	}
 
 	public override bool canShoot(int chargeLevel, Player player) {
+		if (chargeLevel > 1) { return true; }
 		if (!base.canShoot(chargeLevel, player)) return false;
-		if (chargeLevel > 1) {
-			return true;
-		}
-		for (int i = lemonsOnField.Count - 1; i >= 0; i--) {
-			if (lemonsOnField[i].destroyed) {
-				lemonsOnField.RemoveAt(i);
-				continue;
-			}
-		}
-		
-		return lemonsOnField.Count < 3;
+		return true;
 	}
 
 	public override float getAmmoUsage(int chargeLevel) {

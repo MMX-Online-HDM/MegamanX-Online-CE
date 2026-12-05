@@ -5,7 +5,7 @@ namespace MMXOnline;
 
 public class StingChameleon : Maverick {
 	public StingCStingWeapon stingWeapon = new StingCStingWeapon();
-	public StingCTongueWeapon tongueWeapon;
+	public StingCTongueWeapon tongueWeapon = new StingCTongueWeapon();
 	public StingCSpikeWeapon specialWeapon = new StingCSpikeWeapon();
 	public bool uncloakSoundPlayed;
 	public float invisibleCooldown;
@@ -15,12 +15,12 @@ public class StingChameleon : Maverick {
 	public float uncloakTransitionTime;
 
 	public StingChameleon(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
-		tongueWeapon = new StingCTongueWeapon();
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(45, true) },
 			{ typeof(StingCTongueState), new(60, true) },
@@ -46,11 +46,19 @@ public class StingChameleon : Maverick {
 
 		usesAmmo = true;
 		canHealAmmo = true;
-		ammo = 32;
-		maxAmmo = 32;
+		ammo = 28;
+		maxAmmo = 28;
 		grayAmmoLevel = 8;
 		barIndexes = (57, 46);
 		height = 32;
+		subtractTargetDistance = 90;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaStingChameleon)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new StingChameleon(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public bool isCloakTransition() {
@@ -60,8 +68,10 @@ public class StingChameleon : Maverick {
 	public override void update() {
 		base.update();
 
+		if (!ownedByLocalPlayer) {
+			return;
+		}
 		Helpers.decrementTime(ref invisibleCooldown);
-		subtractTargetDistance = 90;
 
 		if (!isCloakTransition()) {
 			if (isInvisible) {
@@ -77,46 +87,53 @@ public class StingChameleon : Maverick {
 
 		if (uncloakTransitionTime > 0) {
 			Helpers.decrementTime(ref uncloakTransitionTime);
-			alpha = Helpers.clamp01(1 - uncloakTransitionTime);
+			alpha = (Helpers.clamp01(1 - uncloakTransitionTime) / 2) + 0.5f;
 			if (uncloakTransitionTime == 0) {
 				isInvisible = false;
 			}
 		} else if (cloakTransitionTime > 0) {
 			Helpers.decrementTime(ref cloakTransitionTime);
-			alpha = Helpers.clamp01(cloakTransitionTime);
+			alpha = Helpers.clamp01(cloakTransitionTime) / 2 + 0.5f;
 		}
+	}
 
-		if (aiBehavior == MaverickAIBehavior.Control && !isCloakTransition()) {
-			if (state is MIdle or MRun or MLand) {
-				if (shootPressed() && !isInvisible) {
-					var inputDir = input.getInputDir(player);
-					int type = 0;
-					if (inputDir.y == -1 && inputDir.x == 0) type = 2;
-					if (inputDir.y == -1 && inputDir.x != 0) type = 1;
-					changeState(new StingCTongueState(type));
-				} else if (specialPressed() && !isInvisible) {
-					changeState(getShootState(false));
-				} else if (input.isPressed(Control.Dash, player)) {
-					cloakOrUncloak();
-				}
-			} else if (state is MJump || state is MFall) {
-				if (input.isHeld(Control.Special1, player) && !isInvisible) {
-					var hit = Global.level.raycast(pos, pos.addxy(0, -105), new List<Type>() { typeof(Wall) });
-					if (vel.y < 100 && hit?.gameObject is Wall wall && !wall.topWall) {
-						changeState(new StingCHangState(hit.getHitPointSafe().y));
-					}
-				}
-			} else if (state is StingCClimb) {
-				if (input.isPressed(Control.Shoot, player) && !isInvisible) {
-					var inputDir = input.getInputDir(player);
-					changeState(new StingCClimbTongueState(inputDir));
-				} else if (input.isPressed(Control.Special1, player) && !isInvisible) {
-					changeState(new StingCClingShootState());
-				} else if (input.isPressed(Control.Dash, player)) {
-					cloakOrUncloak();
-				}
+	public override bool normalCtrl() {
+		return base.normalCtrl();
+	}
+
+	public override bool attackCtrl() {
+		if (state is StingCClimb) {
+			if (input.isPressed(Control.Shoot, player) && !isInvisible) {
+				Point inputDir = input.getInputDir(player);
+				return changeState(new StingCClimbTongueState(inputDir));
+			} else if (input.isPressed(Control.Special1, player) && !isInvisible) {
+				return changeState(new StingCClingShootState());
+			} else if (input.isPressed(Control.Dash, player)) {
+				cloakOrUncloak();
+				return true;
+			}
+			return false;
+		}
+		if (!grounded && input.isHeld(Control.Special1, player) && !isInvisible) {
+			var hit = Global.level.raycast(pos, pos.addxy(0, -105), new List<Type>() { typeof(Wall) });
+			if (vel.y < 100 && hit?.gameObject is Wall wall && !wall.topWall) {
+				changeState(new StingCHangState(hit.getHitPointSafe().y));
 			}
 		}
+		if (shootPressed() && !isInvisible) {
+			var inputDir = input.getInputDir(player);
+			int type = 0;
+			if (inputDir.y == -1 && inputDir.x == 0) type = 2;
+			if (inputDir.y == -1 && inputDir.x != 0) type = 1;
+			changeState(new StingCTongueState(type));
+		}
+		if (specialPressed() && !isInvisible) {
+			changeState(getShootState(false));
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			cloakOrUncloak();
+		}
+		return base.attackCtrl();
 	}
 
 	public void decloak() {
@@ -238,6 +255,10 @@ public class StingChameleon : Maverick {
 		data = data[Maverick.CustomNetDataLength..];
 
 		isInvisible = (data[0] == 1);
+	}
+
+	public override bool isInvulnerable() {
+		return base.isInvulnerable() || isInvisible;
 	}
 }
 
@@ -361,6 +382,7 @@ public class StingCClimb : MaverickState {
 	public StingCClimb() : base("climb") {
 		aiAttackCtrl = true;
 		canBeCanceled = false;
+		attackCtrl = true;
 	}
 
 	public override void onEnter(MaverickState oldState) {
@@ -415,7 +437,7 @@ public class StingCClimb : MaverickState {
 		}
 
 		if (maverick.grounded) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -452,10 +474,9 @@ public class StingCTongueState : MaverickState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -478,7 +499,6 @@ public class StingCClimbTongueState : MaverickState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (maverick.isAnimOver()) {
 			maverick.changeState(oldState ?? new MIdle());
@@ -613,5 +633,25 @@ public class StingCHangState : StingCMState {
 		}
 	}
 }
-
 #endregion
+
+public class StingChameleonWeapon : MaverickWeapon {
+	public static StingChameleonWeapon netWeapon = new();
+
+	public StingChameleonWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.StingChameleon;
+		weaponSlotIndex = 71;
+		displayName = "Sting Chameleon";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new StingChameleon(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

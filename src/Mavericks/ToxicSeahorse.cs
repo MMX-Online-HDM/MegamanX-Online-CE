@@ -6,13 +6,13 @@ namespace MMXOnline;
 public class ToxicSeahorse : Maverick {
 	public static Weapon netWeapon = new Weapon(WeaponIds.TSeahorseGeneric, 152);
 	public static Weapon getWeapon() { return new Weapon(WeaponIds.TSeahorseGeneric, 152); }
-	public float teleportCooldown;
 
 	public ToxicSeahorse(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(60, true, true) },
@@ -28,7 +28,6 @@ public class ToxicSeahorse : Maverick {
 
 		spriteToCollider["teleport"] = getDashCollider(1, 0.25f);
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaToxicSeahorse;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -36,37 +35,48 @@ public class ToxicSeahorse : Maverick {
 
 		usesAmmo = true;
 		canHealAmmo = true;
-		ammo = 32;
-		maxAmmo = 32;
-		grayAmmoLevel = 8;
+		ammo = 28;
+		maxAmmo = 28;
+		grayAmmoLevel = 2;
 		barIndexes = (67, 56);
 		gameMavs = GameMavs.X3;
 		height = 40;
 	}
 
+	[RpcCreateActor(CActorIds.SigmaToxicSeahorse)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new ToxicSeahorse(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 	public override void update() {
 		base.update();
-		Helpers.decrementTime(ref teleportCooldown);
-		if (state is not TSeahorseTeleportState) {
-			rechargeAmmo(4);
-		} else {
-			drainAmmo(3);
-		}
+		if (!ownedByLocalPlayer) { return; }
 
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(getShootState(false));
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(new TSeahorseShoot2State());
-				} else if (input.isPressed(Control.Dash, player) && teleportCooldown == 0) {
-					if (ammo >= 8) {
-						deductAmmo(8);
-						changeState(new TSeahorseTeleportState());
-					}
-				}
-			}
+		if (state is not TSeahorseTeleportState) {
+			rechargeAmmo(3);
+		} else {
+			drainAmmo(4);
 		}
+	}
+
+	public override bool normalCtrl() {
+		if (grounded && input.isPressed(Control.Dash, player) && ammo >= 2) {
+			deductAmmo(1);
+			changeState(new TSeahorseTeleportState());
+		}
+		return base.normalCtrl();
+	}
+
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			if (changeState(getShootState(false))) return true;
+		}
+		if (input.isPressed(Control.Special1, player)) {
+			if (changeState(new TSeahorseShoot2State())) return true;
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -429,8 +439,26 @@ public class TSeahorseTeleportState : MaverickState {
 		base.onExit(newState);
 		maverick.useGravity = true;
 		maverick.angle = 0;
-		if (maverick is ToxicSeahorse seaforce) {
-			seaforce.teleportCooldown = 0.25f;
-		}
+	}
+}
+
+public class ToxicSeahorseWeapon : MaverickWeapon {
+	public static ToxicSeahorseWeapon netWeapon = new();
+
+	public ToxicSeahorseWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.ToxicSeahorse;
+		weaponSlotIndex = 85;
+		displayName = "Toxic Seahorse";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new ToxicSeahorse(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

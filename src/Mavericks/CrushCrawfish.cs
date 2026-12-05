@@ -4,14 +4,17 @@ namespace MMXOnline;
 
 public class CrushCrawfish : Maverick {
 	public static Weapon getWeapon() { return new Weapon(WeaponIds.CrushCGeneric, 155); }
-	public static Weapon getMeleeWeapon(Player player) { return new Weapon(WeaponIds.CrushCGeneric, 155, new Damager(player, 1, 0, 0)); }
-
+	public static Weapon getMeleeWeapon(Player player) {
+		return new Weapon(WeaponIds.CrushCGeneric, 155, new Damager(player, 1, 0, 0));
+	}
 	public Weapon meleeWeapon;
+
 	public CrushCrawfish(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(45, true) },
@@ -26,7 +29,6 @@ public class CrushCrawfish : Maverick {
 		weakWeaponId = WeaponIds.TriadThunder;
 		weakMaverickWeaponId = WeaponIds.VoltCatfish;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaCrushCrawfish;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -36,6 +38,13 @@ public class CrushCrawfish : Maverick {
 		canSwim = true;
 		height = 32;
 		subtractTargetDistance = 50;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaCrushCrawfish)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new CrushCrawfish(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	//public override void update() {
@@ -52,8 +61,10 @@ public class CrushCrawfish : Maverick {
 			return true;
 		}
 		if (input.isPressed(Control.Dash, player)) {
-			changeState(new CrushCDashState());
-			return true;
+			if (input.isHeld(Control.Down, player)) {
+				return changeState(new CrushCBackdashState());
+			}
+			return changeState(new CrushCDashState());
 		}
 		return base.attackCtrl();
 	}
@@ -134,10 +145,10 @@ public class CrushCProj : Projectile {
 	) {
 		weapon = CrushCrawfish.getWeapon();
 		damager.damage = 3;
-		damager.hitCooldown = 1;
 		vel = new Point(200 * xDir, 0);
 		projId = (int)ProjIds.CrushCProj;
-		maxDistance = 150f;
+		maxDistance = 150;
+		maxTime = 10;
 
 		if (rpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
@@ -185,6 +196,7 @@ public class CrushCArmProj : Projectile {
 	public float Speed = 200;
 	public int type = 0;
 	CrushCrawfish cc;
+
 	public CrushCArmProj(
 		Point pos, int xDir, int type, CrushCrawfish cc,
 		Actor owner, Player player, ushort? netId, bool rpc = false
@@ -199,12 +211,13 @@ public class CrushCArmProj : Projectile {
 		this.type = type;
 		this.cc = cc;
 		setIndestructableProperties();
-		//AAAAAAAAA WHY YOU DON'T WORK
+		// GSU: AAAAAAAAA WHY YOU DON'T WORK
 		canBeLocal = false;
 		if (rpc) {
 			byte[] ccbNetIdBytes = BitConverter.GetBytes(cc.netId ?? 0);
-			byte[] ccTypeBytes = new byte[] { (byte)type };
-			rpcCreate(pos, owner, ownerPlayer, netId, xDir, new byte[] {ccTypeBytes[0], ccbNetIdBytes[0], ccbNetIdBytes[1]});
+			rpcCreate(
+				pos, owner, ownerPlayer, netId, xDir, [(byte)type, ccbNetIdBytes[0], ccbNetIdBytes[1]
+			]);
 		}
 	}
 	public static Projectile rpcInvoke(ProjParameters args) {
@@ -217,10 +230,9 @@ public class CrushCArmProj : Projectile {
 	}
 
 	public static string getSprite(int type) {
-		if (type == 1) return "crushc_proj_claw2";
-		else if (type == 2) return "crushc_proj_claw3";
-		else if (type == 0) return "crushc_proj_claw";
-		return "crushc_proj_claw";
+		return type switch {
+			_ => "crushc_proj_claw",
+		};
 	}
 
 	public override void update() {
@@ -228,20 +240,41 @@ public class CrushCArmProj : Projectile {
 		if (!ownedByLocalPlayer) return;
 
 		if (state == 0) {
-			if (type == 0) move(new Point(200 * xDir, 0));
-			if (type == 1) move(new Point(200 * xDir, -145));
-			if (type == 2) move(new Point(0, -200));
-			moveDistance2 += Speed * Global.spf;
+			if (type == 0) {
+				move(new Point(4 * 60 * xDir, 0));
+			}
+			if (type == 1) {
+				move(new Point(200 * xDir, -145));
+				byteAngle = -32 * xDir;
+			}
+			if (type == 2) {
+				move(new Point(0, -4 * 60));
+				byteAngle = -64 * xDir;
+			}
+			moveDistance2 += 4 * speedMul;
 			if (moveDistance2 > maxDistance2 || (cc.input.isPressed(Control.Shoot, cc.player) && time > 0.25f)) {
 				state = 1;
 			}
 		} else if (state == 1) {
-			if (type == 0) move(new Point(-200 * xDir, 0));
-			if (type == 1) move(new Point(-200 * xDir, 145));
-			if (type == 2) move(new Point(0, 200));
+			if (cc == null) {
+				if (type == 0) move(new Point(-200 * xDir, 0));
+				if (type == 1) move(new Point(-200 * xDir, 145));
+				if (type == 2) move(new Point(0, 200));
+			} else {
+				Point newVel = (cc.getFirstPOIOrDefault() - pos).normalize() * 4 * 60;
+				move(newVel);
+				if (sprite.name != "crushc_proj_claw") {
+					changeSprite("crushc_proj_claw", true);
+				}
+				float newAngle = newVel.byteAngle;
+				if (xDir == 1) {
+					newAngle += 128;
+				}
+				byteAngle = Helpers.lerpBAngle(byteAngle, newAngle, speedMul * 2);
+			}
 
-			moveDistance2 += Speed * Global.spf;
-			if (moveDistance2 > maxDistance2 * 2 || pos.distanceTo(cc.getFirstPOIOrDefault()) < 10) {
+			moveDistance2 += 4 * speedMul;
+			if (moveDistance2 >= maxDistance2 * 3 || pos.distanceTo(cc.getFirstPOIOrDefault()) <= 4) {
 				state = 2;
 				destroySelf();
 			}
@@ -274,13 +307,16 @@ public class CrushCShootArmState : CrawfishMState {
 	CrushCArmProj? proj;
 	public CrushCShootArmState() : base("attack_claw") {
 		superArmor = true;
+		airMove = true;
+		airTurn = false;
+		canJump = true;
 	}
 
 	public override void update() {
 		base.update();
-		bool upHeld = player.input.isHeld(Control.Up, player);
-		bool LeftOrRightHeld = player.input.isHeld(Control.Right, player) || 
-							   player.input.isHeld(Control.Left, player);
+		bool upHeld = input.isHeld(Control.Up, player);
+		bool LeftOrRightHeld = input.isHeld(Control.Right, player) || 
+							   input.isHeld(Control.Left, player);
 		Point? shootPos = maverick.getFirstPOI();
 		if (!once && shootPos != null) {
 			once = true;
@@ -338,7 +374,7 @@ public class CrushCDashState : CrawfishMState {
 
 		if (!player.ownedByLocalPlayer) return;
 
-		var move = new Point(150 * maverick.xDir, 0);
+		var move = new Point(3.5f * 60 * maverick.xDir, 0);
 
 		var hitGround = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 5, 20);
 		if (hitGround == null) {
@@ -365,6 +401,31 @@ public class CrushCDashState : CrawfishMState {
 	public override bool trySetGrabVictim(Character grabbed) {
 		maverick.changeState(new CrushCGrabState(grabbed));
 		return true;
+	}
+}
+
+
+public class CrushCBackdashState : CrawfishMState {
+	public bool jumped;
+
+	public CrushCBackdashState() : base("backdash") {
+	}
+
+	public override void update() {
+		base.update();
+		if (!jumped) {
+			if (maverick.frameIndex <= 1) {
+				return;
+			}
+			maverick.playSound("jumpX3", sendRpc: true);
+			jumped = true;
+			maverick.vel.y = -2 * 60;
+		}
+		maverick.moveXY(-4 * maverick.xDir, 0);
+
+		if (maverick.grounded && maverick.vel.y >= 0) {
+			maverick.changeToIdleOrFall();
+		}
 	}
 }
 
@@ -420,5 +481,47 @@ public class CrushCGrabState : CrawfishMState {
 public class CrushCGrabbed : GenericGrabbedState {
 	public const float maxGrabTime = 4;
 	public CrushCGrabbed(CrushCrawfish grabber) : base(grabber, maxGrabTime, "grab_attack", maxNotGrabbedTime: 1f) {
+	}
+}
+
+public class VoltCatfishWeapon : MaverickWeapon {
+	public static VoltCatfishWeapon netWeapon = new();
+
+	public VoltCatfishWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.VoltCatfish;
+		weaponSlotIndex = 87;
+		displayName = "Volt Catfish";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new VoltCatfish(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}
+
+public class CrushCrawfishWeapon : MaverickWeapon {
+	public static CrushCrawfishWeapon netWeapon = new();
+
+	public CrushCrawfishWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.CrushCrawfish;
+		weaponSlotIndex = 88;
+		displayName = "Crush Crawfish";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new CrushCrawfish(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

@@ -6,17 +6,16 @@
 	"configurations": [
 		{
 			"name": "Launch",
-			"type": "coreclr",
+			"type": "dotnet",
 			"request": "launch",
-			"preLaunchTask": "dotnet: build",
-			"program": "${workspaceFolder}/bin/anycpu/MMXOD.dll",
+			"projectPath": "${workspaceFolder}/MMXOD.csproj",
 			"cwd": "${workspaceFolder}/bin/runenv",
 			"args": [],
 			"stopAtEntry": false
 		},
 		{
 			"name": "Attach",
-			"type": "coreclr",
+			"type": "dotnet",
 			"request": "attach"
 		}
 	]

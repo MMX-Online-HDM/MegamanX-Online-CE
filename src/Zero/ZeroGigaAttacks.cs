@@ -205,7 +205,7 @@ public class RakuhouhaProj : Projectile {
 		vel.y = 300 * Helpers.sinb(byteAngle);
 		zIndex = ZIndex.Character;
 		this.isCFlasher = isCFlasher;
-		reflectable = true;
+		shouldShieldBlock = false;
 		fadeOnAutoDestroy = true;
 		maxTime = 0.5f;
 		if (!isCFlasher) {
@@ -849,6 +849,7 @@ public class DarkHoldState : CharState {
 	public float lastArmAngle = 0;
 
 	public DarkHoldState(Character character, float time) : base(character.sprite.name) {
+		disableMelee = true;
 		pushImmune = true;
 		stunTime = time;
 

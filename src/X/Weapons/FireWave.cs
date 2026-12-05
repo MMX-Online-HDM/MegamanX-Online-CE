@@ -66,8 +66,9 @@ public class FireWaveProj : Projectile {
 		vel = new Point(400 * xDir, 0);
 		projId = (int)ProjIds.FireWave;
 		fadeSprite = "fire_wave_fade";
-		maxTime = 0.1f;
+		maxTime = 10 / 60f;
 		destroyOnHit = false;
+		shouldShieldBlock = true;
 
 		if (rpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir);

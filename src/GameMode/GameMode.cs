@@ -904,7 +904,7 @@ public class GameMode {
 		} else {
 			x = isHealth ? Global.screenW - 17 : Global.screenW - 33;
 		}
-		return new Point(x, 96 + 8 * 3);
+		return new Point(x, 96 + 16);
 	}
 
 	public static Point getHUDBuffPosition(HUDHealthPosition position) {
@@ -1431,7 +1431,7 @@ public class GameMode {
 
 	public void drawWeaponSlot(Weapon weapon, float x, float y, bool selected = false) {
 		if (weapon is MechMenuWeapon && !mainPlayer.isSpectator && level.mainPlayer.character?.linkedRideArmor != null) {
-			int index = 37 + level.mainPlayer.character.linkedRideArmor.raNum;
+			int index = level.mainPlayer.character.linkedRideArmor.menuIcon;
 			if (index == 42) index = 119;
 			Global.sprites["hud_weapon_icon"].drawToHUD(index, x, y);
 		} else if (weapon is MechMenuWeapon && level.mainPlayer.isSelectingRA()) {
@@ -2315,7 +2315,7 @@ public class GameMode {
 	public void drawDpsIfSet(int yPos) {
 		if (!string.IsNullOrEmpty(dpsString)) {
 			Fonts.drawText(
-				FontType.Blue, dpsString, 44, yPos
+				FontType.Blue, dpsString, 8, yPos
 			);
 		}
 	}

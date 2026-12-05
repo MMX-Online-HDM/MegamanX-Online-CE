@@ -37,20 +37,9 @@ public class CallDownMech : VileState {
 			return;
 		}
 
-		if (rideArmor.rideArmorState is not RACalldown) {
-			/*
-			if (character.isVileMK5)
-			{
-				if (stateTime > 0.75f)
-				{
-					character.changeToIdleOrFall();
-				}
-				return;
-			}
-			*/
-
+		if (rideArmor.state is not RACalldown) {
 			if (vile.isVileMK5 != true && MathF.Abs(character.pos.x - rideArmor.pos.x) < 10) {
-				rideArmor.putCharInRideArmor(character);
+				rideArmor.setPilot(character);
 			} else {
 				character.changeToIdleOrFall();
 			}
@@ -59,7 +48,7 @@ public class CallDownMech : VileState {
 
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
-		rideArmor.changeState(new RACalldown(character.pos, isNew), true);
+		rideArmor.changeState(new RACalldown(character.pos, isNew));
 		rideArmor.xDir = character.xDir;
 	}
 }
@@ -174,7 +163,6 @@ public class VileHover : VileState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (character.flag != null) {
 			character.changeToIdleOrFall();
@@ -189,7 +177,9 @@ public class VileHover : VileState {
 
 		if (character.charState is not VileHover) return;
 
-		if (Global.level.checkTerrainCollisionOnce(character, 0, -character.getYMod()) != null && character.vel.y * character.getYMod() < 0) {
+		if (Global.level.checkTerrainCollisionOnce(character, 0, -character.gravitySign()) != null &&
+			character.vel.y * character.gravitySign() < 0
+		) {
 			character.vel.y = 0;
 		}
 

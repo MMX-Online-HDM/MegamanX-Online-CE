@@ -151,6 +151,8 @@ public class Mechaniloid : Actor, IDamagable {
 
 		useFrameProjs = true;
 		cleanUpOnPlayerLeave = true;
+		splashable = true;
+		gravityWellable = true;
 
 		if (type == MechaniloidType.Tank) {
 			speed = 100;

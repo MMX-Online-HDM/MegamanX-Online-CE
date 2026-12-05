@@ -1,11 +1,12 @@
-﻿using System;
+﻿/*
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SFML.Graphics;
 
 namespace MMXOnline;
 
-public class RideArmor : Actor, IDamagable, IHudDrawable {
+public class RideArmor : BaseRideArmor, IDamagable, IHudDrawable {
 	public float health = 32;
 	public float maxHealth = 32;
 	public float goliathHealth = 0;
@@ -68,7 +69,7 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 		Player owner, Point pos, int raNum, int neutralId,
 		ushort? netId, bool ownedByLocalPlayer, bool sendRpc = false
 	) : base(
-		"", pos, netId, ownedByLocalPlayer, true
+		pos, owner, netId
 	) {
 		netOwner = owner;
 		setRaNum(raNum);
@@ -162,7 +163,7 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 
 		renderDamageText(35);
 		bool isVileMk5 = ownedByMK5 && character != null && character is Vile vile && vile.isVileMK5;
-		/*
+		
 		if (player != null && player.isMainPlayer) {
 			if (flyTime > 0) {
 				float healthPct = Helpers.clamp01((6 - flyTime) / 6);
@@ -191,7 +192,7 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 			DrawWrappers.DrawRect(pos.x - 16, botY - 5, pos.x + 16, botY, true, Color.Black, 0, ZIndex.HUD - 1, outlineColor: Color.White);
 			DrawWrappers.DrawRect(pos.x - 15, botY - 4, pos.x - 15 + width, botY - 1, true, color, 0, ZIndex.HUD - 1);
 		}
-		*/
+		
 		// Tether
 		if (isVileMk5 && character != null) {
 			Point charPos = character.getCenterPos().addxy(0, -10);
@@ -340,7 +341,6 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 			return;
 		}
 
-		/*
 		if (!(rideArmorState is RADropIn) && character != null)
 		{
 			var cds = Global.level.checkCollisionsActor(this, 0, -1);
@@ -349,7 +349,6 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 				globalCollider = getLowCollider();
 			}
 		}
-		*/
 
 		if (pos.y > Global.level.killY) {
 			incPos(new Point(0, 50));
@@ -615,7 +614,7 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 					}
 				}
 
-				putCharInRideArmor(chr);
+				setPilot(chr);
 			}
 		}
 	}
@@ -728,7 +727,7 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 	
 
-	public void putCharInRideArmor(Character chr) {
+	public void setPilot(Character chr) {
 		if (chr.rideArmor == this || character == chr) {
 			return;
 		}
@@ -1069,7 +1068,6 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	public void creditKill(Player? killer, Player? assister, int? weaponIndex) {
 		if (killer != null && killer != player) {
-			/*
 			killer.addKill();
 			if (Global.level.gameMode is TeamDeathMatch)
 			{
@@ -1080,8 +1078,6 @@ public class RideArmor : Actor, IDamagable, IHudDrawable {
 					Global.level.gameMode.syncTeamScores();
 				}
 			}
-			*/
-
 			killer.awardCurrency();
 		}
 
@@ -1174,7 +1170,7 @@ public class RideArmorState {
 	public string? carrySprite;
 	public string? transitionSprite;
 	public Point? busterOffset;
-	public RideArmor rideArmor = null!;
+	public BaseRideArmor rideArmor = null!;
 	public Character? character { get { return rideArmor?.character; } }
 	public Collider? lastLeftWall;
 	public Collider? lastRightWall;
@@ -2170,7 +2166,7 @@ public class RAGoliathShoot : RideArmorState {
 		}
 	}
 }
-/*
+
 public class RASample : RideArmorState
 {
 	public RASample() : base("ridearmor_sample", "", "")
@@ -2194,7 +2190,6 @@ public class RASample : RideArmorState
 		airCode();
 	}
 }
-*/
 
 public class InRideArmor : CharState {
 	public bool isHiding;
@@ -2305,7 +2300,7 @@ public class InRideArmor : CharState {
 				character.player, character.player.getNextActorNetId(), rpc: true
 			);
 		}
-		/*
+		
 		else if (player.vileNapalmWeapon.type == (int)NapalmType.NoneBall)
 		{
 			if (player.vileBallWeapon.type == (int)VileBallType.ExplosiveRound)
@@ -2344,7 +2339,6 @@ public class InRideArmor : CharState {
 				grenade.gravityModifier = 1;
 			}
 		}
-		*/
 
 		if (grenade != null) {
 			grenade.vel.x = 75 * (character.xDir);
@@ -2424,3 +2418,4 @@ public class InRideArmor : CharState {
 		}
 	}
 }
+*/

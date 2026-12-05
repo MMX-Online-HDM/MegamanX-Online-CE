@@ -94,14 +94,18 @@ public class FakeZeroShootState : FakeZeroMState {
 
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
-		maverick.sprite.frameSpeed = 0.5f;
+		if (maverick.grounded) {
+			maverick.sprite.frameSpeed = 0.5f;
+		} else if (oldState is MFall) {
+			maverick.frameIndex = 1;
+		}
 	}
 
 	public override void onExit(MaverickState newState) {
 		base.onExit(newState);
-		if (busterType == 0) {
-			maverick.stateCooldowns[typeof(FakeZeroShootState)].cooldown = 0;
-		}
+		//if (busterType == 0) {
+		//	maverick.stateCooldowns[typeof(FakeZeroShootState)].cooldown = 0;
+		//}
 	}
 }
 

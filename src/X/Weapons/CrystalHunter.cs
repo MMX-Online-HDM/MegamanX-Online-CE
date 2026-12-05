@@ -64,7 +64,7 @@ public class CrystalHunterProj : Projectile {
 		maxTime = 0.6f;
 		useGravity = true;
 		destroyOnHit = true;
-		reflectable = true;
+		//reflectable = true;
 		gravityModifier = 0.4f;
 		projId = (int)ProjIds.CrystalHunter;
 

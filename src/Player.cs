@@ -1813,7 +1813,7 @@ public partial class Player {
 		retChar.flinchCooldown = oldChar.flinchCooldown;
 
 		if (weapon != null && oldATrans) {
-			weapon.shootCooldown = 0.25f;
+			weapon.triggerCooldown(2);
 		}
 		if (retChar is MegamanX mmx) {
 			if (dnaCore.hyperMode == DNACoreHyperMode.UltimateArmor) {
@@ -2132,9 +2132,6 @@ public partial class Player {
 				if (character.charState is SniperAimAxl) {
 					return false;
 				}
-				if (character.rideArmor?.rideArmorState is RADropIn) {
-					return false;
-				}
 			}
 			if (character is BaseSigma sigma && sigma.tagTeamSwapProgress > 0) {
 				return false;
@@ -2177,9 +2174,6 @@ public partial class Player {
 			return;
 		}
 		if (character is RagingChargeX or KaiserSigma or ViralSigma or WolfSigma) {
-			return;
-		}
-		if (character?.rideArmor?.raNum == 4 && character.charState is InRideArmor) {
 			return;
 		}
 		if (character is MegamanX mmx && mmx.hasUltimateArmor) {

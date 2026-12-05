@@ -254,6 +254,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		this.xDir = xDir;
 
 		splashable = true;
+		gravityWellable = true;
 		// Intialize state as soon as posible.
 		charState = new NetLimbo();
 		charState.character = this;
@@ -403,7 +404,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		if (burnTime == 0) {
 			burnHurtCooldown = 0;
 		}
-		// Apply time if we do not go over 8.
+		// Apply time if we do not go over Max HP.
 		if (burnTime + time <= 8) {
 			burnTime += time;
 		}
@@ -521,6 +522,9 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual bool canTurn() {
+		if (this is KaiserSigma ks && ks.beamState != 0) {
+			return false;
+		} 
 		if (rideArmorPlatform != null) {
 			return false;
 		}
@@ -568,6 +572,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual bool canWallClimb() {
+		if (this is KaiserSigma) return false;
 		if (rideArmorPlatform != null) return false;
 		if (isSoftLocked()) return false;
 		return true;
@@ -719,7 +724,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		};
 		// Skip square root if 1 or 0.
 		if (jp == 1) {
-			return gravitySign();;
+			return gravitySign();
 		}
 		return MathF.Sqrt(jp) * gravitySign();
 	}
@@ -1012,7 +1017,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		}
 		// Summon if maverick is not spawned.
 		else if (player.input.isPressed(Control.Shoot, player)) {
-			mw.summon(player, pos, xDir);
+			mw.summon(this, pos, xDir);
 		}
 
 	}
@@ -1883,9 +1888,6 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 			return rideArmorPlatform.pos.round().addxy(0, -70);
 		}
 		if (rideArmor != null) {
-			if (ownedByLocalPlayer && rideArmor.rideArmorState is RADropIn rADropInState) {
-				return rADropInState.spawnPos.addxy(0, -24);
-			}
 			return rideArmor.pos.round().addxy(camOffsetX, -24);
 		}
 		return pos.round().addxy(camOffsetX, -30);
@@ -2361,7 +2363,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				deductLabelY(labelCooldownOffY);
 			}
 		}
-		if (this is KaiserSigma { isVirusTest: false }) {
+		if (this is KaiserSigma { isVirus: false }) {
 			renderDamageText(100);
 		} else {
 			renderDamageText(35);
@@ -2426,10 +2428,13 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 			}
 		}
 
-		if (Global.showHitboxes) {
+		if (visible && Global.showHitboxes) {
 			Point? headPos = getHeadPos();
 			if (headPos != null) {
-				//DrawWrappers.DrawCircle(headPos.Value.x, headPos.Value.y, headshotRadius, true, new Color(255, 0, 255, 128), 1, ZIndex.HUD);
+				//DrawWrappers.DrawCircle(
+				// headPos.Value.x, headPos.Value.y, headshotRadius,
+				// true, new Color(255, 0, 255, 128), 1, ZIndex.HUD
+				// );
 				var headRect = getHeadRect();
 				DrawWrappers.DrawRect(
 					headRect.x1 + 1,
@@ -3471,10 +3476,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 
 	public void getOffMK5Platform() {
 		if (rideArmorPlatform != null) {
-			if (rideArmorPlatform != linkedRideArmor) {
-				rideArmorPlatform.character = null;
-				rideArmorPlatform.changeState(new RADeactive(), true);
-			}
+			rideArmorPlatform.leavePlatform(this);
 			rideArmorPlatform = null;
 		}
 	}
@@ -3508,16 +3510,19 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 			} else if (canAffordRideArmor()) {
 				if (!(charState is Idle || charState is Run || charState is Crouch)) return;
 				alreadySummonedNewMech = true;
-				if (linkedRideArmor != null) linkedRideArmor.selfDestructTime = 1000;
+				if (linkedRideArmor != null) {
+					linkedRideArmor.selfDestructTime = 1000;
+				}
 				buyRideArmor();
 				mmw.isMenuOpened = false;
 				int raIndex = player.selectedRAIndex;
-				linkedRideArmor = new RideArmor(
-					player, pos, raIndex, 0, player.getNextActorNetId(), true, sendRpc: true
+				linkedRideArmor = RideArmor.createFromType(
+					raIndex, pos, player, this is Vile { isVileMK5: true },
+					player.getNextActorNetId(), sendRpc: true
 				);
 			}
 		} else {
-			rideArmor?.changeState(new RACalldown(pos, false), true);
+			rideArmor?.changeState(new RACalldown(pos, false));
 		}
 	}
 
@@ -3768,8 +3773,9 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		float hp = (float)health;
 		float rHp = (float)Math.Floor(damageSavings);
 		float mHp = (float)maxHealth;
-		float sp = (currentWeapon?.ammo / currentWeapon?.ammoDisplayScale) ?? 0;
-		float mSp = (currentWeapon?.maxAmmo / currentWeapon?.ammoDisplayScale) ?? 0;
+		Weapon? wp = getHudWeapon();
+		float sp = (wp?.ammo / wp?.ammoDisplayScale) ?? 0;
+		float mSp = (wp?.maxAmmo / wp?.ammoDisplayScale) ?? 0;
 		float tmSp = getMiniHudWeaponLength();
 		// Actual render.
 		return HudDraw.renderMiniHUD(

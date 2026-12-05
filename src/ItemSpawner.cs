@@ -9,7 +9,6 @@ public class ItemSpawner {
 	public Type itemType;
 	public GameObject currentItem;
 	public int id;
-	public static int autoIncId = 1;
 	public int rideArmorType;
 	public int xDir;
 	public bool isStacked;
@@ -23,7 +22,7 @@ public class ItemSpawner {
 		this.respawnTime = respawnTime;
 		this.rideArmorType = rideArmorType;
 		this.xDir = xDir;
-		id = autoIncId++;
+		id = ActorSpawner.globalNeutralId++;
 		time = respawnTime + 0.1f;
 	}
 
@@ -47,13 +46,12 @@ public class ItemSpawner {
 		if (Global.level.levelData.isTraining()) respawnTime = 1;
 		if (time > respawnTime) {
 			time = 0;
-			var ra = new RideArmor(
-				Global.level.mainPlayer, pos,
-				rideArmorType, id, Global.level.mainPlayer.getNextActorNetId(),
-				true, sendRpc: true
+			var ra = RideArmor.createFromType(
+				rideArmorType, pos, Global.level.mainPlayer,
+				isPlat, Global.level.mainPlayer.getNextActorNetId(), 
+				neutralId: (byte)id, sendRpc: true
 			);
 			ra.xDir = xDir;
-			ra.altSprite = altRide;
 			ra.ownedByMK5 = isPlat;
 		}
 	}

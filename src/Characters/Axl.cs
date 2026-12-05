@@ -439,9 +439,9 @@ public class Axl : Character {
 		if (linkedRideArmor != null &&
 			player.input.isHeld(Control.Down, player) &&
 			player.input.isHeld(Control.Special2, player) &&
-			linkedRideArmor.rideArmorState is not RACalldown
+			linkedRideArmor.state is not RACalldown
 		) {
-			linkedRideArmor.changeState(new RACalldown(pos, false), true);
+			linkedRideArmor.changeState(new RACalldown(pos, false));
 			linkedRideArmor.xDir = xDir;
 		}
 

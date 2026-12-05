@@ -9,12 +9,14 @@ public class LaunchOctopus : Maverick {
 	public LaunchOHomingTorpedoWeapon homingTorpedoWeapon = new();
 	public bool lastFrameWasUnderwater;
 	public float jumpTime;
+	public float timeBeforeRecharge;
 
 	public LaunchOctopus(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(60, true) },
@@ -43,7 +45,13 @@ public class LaunchOctopus : Maverick {
 		height = 46;
 	}
 
-	float timeBeforeRecharge;
+	[RpcCreateActor(CActorIds.SigmaLaunchOctopus)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new LaunchOctopus(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 	public override void update() {
 		base.update();
 		subtractTargetDistance = 50;
@@ -60,40 +68,39 @@ public class LaunchOctopus : Maverick {
 		} else {
 			Helpers.decrementFrames(ref jumpTime);
 		}
+		lastFrameWasUnderwater = isUnderwater();
 
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (shootPressed()) {
-					if (ammo > 0) {
-						changeState(new LaunchOShoot(grounded));
-					}
-				} else if (specialPressed()) {
-					changeState(new LaunchOHomingTorpedoState());
+		// Swim stuff.
+		if (!grounded && (state.airMove || state.normalCtrl)) {
+			if (isUnderwater()) {
+				if (input.isHeld(Control.Jump, player) && vel.y > -106) {
+					vel.y = -106;
 				}
-			} else if (state is MJump || state is MFall) {
-				if (input.isPressed(Control.Shoot, player)) {
-					if (ammo > 0) {
-						changeState(new LaunchOShoot(grounded));
-					}
-				} else if (jumpTime > 16 && input.isPressed(Control.Dash, player)) {
-					changeState(new LaunchOWhirlpoolState());
-				}
-			}
-
-			if ((state is MJump || state is MFall) && !grounded) {
-				if (isUnderwater()) {
-					if (input.isHeld(Control.Jump, player) && vel.y > -106) {
-						vel.y = -106;
-					}
-				} else {
-					if (lastFrameWasUnderwater && input.isHeld(Control.Jump, player) && input.isHeld(Control.Up, player)) {
-						vel.y = -425;
-					}
+			} else {
+				if (lastFrameWasUnderwater && input.isHeld(Control.Jump, player) &&
+					input.isHeld(Control.Up, player)
+				) {
+					vel.y = -425;
 				}
 			}
 		}
+	}
 
-		lastFrameWasUnderwater = isUnderwater();
+	public override bool normalCtrl() {
+		return base.normalCtrl();
+	}
+
+	public override bool attackCtrl() {
+		if (shootPressed() && ammo > 0) {
+			if (changeState(new LaunchOShoot(grounded))) return true;
+		}
+		if (specialPressed()) {
+			if (changeState(new LaunchOHomingTorpedoState())) return true;
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			if (changeState(new LaunchOWhirlpoolState())) return true;
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -367,7 +374,9 @@ public class TorpedoProjChargedOcto : Projectile, IDamagable {
 				}
 			}
 			if (time >= 0.15) {
-				target = Global.level.getClosestTarget(pos, damager.owner.alliance, true, aMaxDist: Global.screenW * 0.75f);
+				target = Global.level.getClosestTarget(
+					pos, damager.owner.alliance, true, aMaxDist: 224
+				);
 			} else if (time < 0.15) {
 				//this.vel.x += this.xDir * Global.spf * 300;
 			}
@@ -460,7 +469,7 @@ public class LaunchOShoot : OctopusMState {
 			maverick.changeSpriteFromName(sprite, true);
 			isGrounded = false;
 		} else if (!isGrounded && maverick.grounded) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 
@@ -518,7 +527,7 @@ public class LaunchOShoot : OctopusMState {
 		}
 
 		if (maverick.ammo == 0 || launcherOctopuld.isAnimOver()) {
-			if (maverick.grounded) launcherOctopuld.changeState(new MIdle());
+			if (maverick.grounded) launcherOctopuld.changeToIdleOrFall();
 			else launcherOctopuld.changeState(new MFall());
 		}
 	}
@@ -560,7 +569,7 @@ public class LaunchOHomingTorpedoState : OctopusMState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -629,7 +638,6 @@ public class LaunchODrainState : OctopusMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 		leechTime += Global.spf;
 
 		if (victimWasGrabbedSpriteOnce && !victim.sprite.name.EndsWith("_grabbed")) {
@@ -691,5 +699,25 @@ public class WhirlpoolGrabbed : GenericGrabbedState {
 	public WhirlpoolGrabbed(LaunchOctopus grabber) : base(grabber, maxGrabTime, "_drain") {
 	}
 }
-
 #endregion
+
+public class LaunchOctopusWeapon : MaverickWeapon {
+	public static LaunchOctopusWeapon netWeapon = new();
+
+	public LaunchOctopusWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.LaunchOctopus;
+		weaponSlotIndex = 69;
+		displayName = "Launch Octopus";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new LaunchOctopus(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

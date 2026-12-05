@@ -1330,6 +1330,8 @@ class Program {
 	// TODO: Search how to call this on hot reload.
 	public static void parseAttribs(bool isFirstLoad = false) {
 		RPCCreateProjAttribute.populateInvokeList(isFirstLoad);
+		CreateLocalActorAttribute.populateInvokeList(isFirstLoad);
+		RpcCreateActorAttribute.populateInvokeList(isFirstLoad);
 	}
 
 	// Main loop stuff.

@@ -301,6 +301,7 @@ public class MechBusterProj2 : Projectile {
 		changePos(new Point(pos.x, startY + offsetY));
 	}
 }
+
 public class TorpedoProjMech : Projectile, IDamagable {
 	public Actor? target;
 	public float smokeTime = 0;
@@ -374,7 +375,9 @@ public class TorpedoProjMech : Projectile, IDamagable {
 				}
 			}
 			if (time >= 0.15) {
-				target = Global.level.getClosestTarget(pos, damager.owner.alliance, true, aMaxDist: Global.screenW * 0.75f);
+				target = Global.level.getClosestTarget(
+					pos, damager.owner.alliance, true, aMaxDist: 224
+				);
 			} else if (time < 0.15) {
 				//this.vel.x += this.xDir * Global.spf * 300;
 			}

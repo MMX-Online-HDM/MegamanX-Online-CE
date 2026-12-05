@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using SFML.Graphics;
 
@@ -18,15 +19,16 @@ public class MagnaCentipede : Maverick {
 	public float shootHeldTime;
 
 	public MagnaCentipede(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
-			{ typeof(MagnaCShootState), new(30, true) },
-			{ typeof(MagnaCMagnetPullState), new(60, false, true) },
-			{ typeof(MagnaCDrainState), new(60, false, true) }
+			{ typeof(MagnaCShootState), new(15, true) },
+			{ typeof(MagnaCMagnetPullState), new(30, false, true) },
+			//{ typeof(MagnaCDrainState), new(60, false, true) }
 		};
 
 		weapon = getWeapon();
@@ -42,12 +44,19 @@ public class MagnaCentipede : Maverick {
 
 		usesAmmo = true;
 		canHealAmmo = true;
-		ammo = 32;
-		maxAmmo = 32;
-		grayAmmoLevel = 8;
+		ammo = 16;
+		maxAmmo = 16;
+		grayAmmoLevel = 4;
 		barIndexes = (59, 48);
 		gameMavs = GameMavs.X2;
 		height = 38;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaMagnaCentipede)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new MagnaCentipede(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void preUpdate() {
@@ -67,7 +76,7 @@ public class MagnaCentipede : Maverick {
 			rechargeAmmo(4);
 		}
 		if (reversedGravity) {
-			drainAmmo(1);
+			drainAmmo(0.5f);
 			if (ammo <= 0) {
 				changeState(new MagnaCCeilingStartState());
 				return;
@@ -77,45 +86,10 @@ public class MagnaCentipede : Maverick {
 			changeState(new MagnaCCeilingStartState());
 			return;
 		}
-		if (aiBehavior == MaverickAIBehavior.Control && state.normalCtrl) {
-			if (grounded) {
-				if (shootHeldTime > 0.2f && magnetMineParent == null && !noTail) {
-					shootHeldTime = 0;
-					changeState(new MagnaCMagnetMineState());
-				} else if (shootHeldLastFrame && !input.isHeld(Control.Shoot, player)) {
-					changeState(new MagnaCShootState());
-				} else if (input.isPressed(Control.Special1, player) && !noTail) {
-					changeState(new MagnaCMagnetPullState());
-				} else if (input.isPressed(Control.Dash, player) && ammo >= 8 && teleportCooldown == 0) {
-					deductAmmo(8);
-					changeState(new MagnaCTeleportState());
-				}
-			} else {
-				if (input.isPressed(Control.Special1, player)) {
-					if (reversedGravity) {
-						changeState(new MagnaCCeilingStartState());
-						return;
-					}
-
-					for (int i = 1; i <= 4; i++) {
-						CollideData? collideData = Global.level.checkTerrainCollisionOnce(
-							this, 0, -15 * i * getYMod(), autoVel: true
-						);
-						if (collideData != null && collideData.gameObject is Wall wall &&
-							!wall.isMoving && !wall.topWall && collideData.isCeilingHit()
-						) {
-							changeState(new MagnaCCeilingStartState());
-							return;
-						}
-					}
-				}
-			}
-		}
-
 		if (state.attackCtrl) {
 			shootHeldLastFrame = input.isHeld(Control.Shoot, player);
 			if (shootHeldLastFrame) {
-				shootHeldTime += Global.spf;
+				shootHeldTime += speedMul;
 			} else {
 				shootHeldTime = 0;
 			}
@@ -125,13 +99,58 @@ public class MagnaCentipede : Maverick {
 		}
 	}
 
+	public override bool normalCtrl() {
+		if (!grounded && input.isPressed(Control.Special1, player)) {
+			if (reversedGravity) {
+				changeState(new MagnaCCeilingStartState());
+				return true;
+			}
+			for (int i = 1; i <= 4; i++) {
+				CollideData? collideData = Global.level.checkTerrainCollisionOnce(
+					this, 0, -30 * i * yDirMod(), autoVel: true
+				);
+				if (collideData != null && collideData.gameObject is Wall wall &&
+					!wall.isMoving && !wall.topWall && collideData.isCeilingHit()
+				) {
+					changeState(new MagnaCCeilingStartState());
+					return true;
+				}
+			}
+		}
+		return base.normalCtrl();
+	}
+
+	public override bool attackCtrl() {
+		if (shootHeldTime >= 12 && magnetMineParent == null && !noTail) {
+			shootHeldTime = 0;
+			if (changeState(new MagnaCMagnetMineState())) return true;
+		}
+		if (shootHeldLastFrame && !input.isHeld(Control.Shoot, player)) {
+			if (changeState(new MagnaCShootState())) return true;
+		}
+		if (grounded && input.isPressed(Control.Special1, player) && !noTail) {
+			if (changeState(new MagnaCMagnetPullState())) return true;
+		}
+		if (input.isPressed(Control.Dash, player) && ammo >= 4 && teleportCooldown == 0) {
+			deductAmmo(4);
+			changeState(new MagnaCTeleportState());
+			return true;
+		}
+		
+		return base.attackCtrl();
+	}
+
 	public override float getRunSpeed() {
 		return 200 * getRunDebuffs();
 	}
 
-	public override string getMaverickPrefix() {
-		return "magnac";
+	public override string getSprite(string spriteName) {
+		if (noTail && Global.sprites.ContainsKey("magnac_notail_" + spriteName)) {
+			return "magnac_notail_" + spriteName;
+		}
+		return "magnac_" + spriteName;
 	}
+	public override string getMaverickPrefix() => "magnac";
 
 	public override MaverickState[] strikerStates() {
 		return [
@@ -296,6 +315,8 @@ public class MagnaCShurikenProj : Projectile {
 public class MagnaCShootState : MaverickState {
 	bool shotOnce;
 	public MagnaCShootState() : base("shuriken_throw") {
+		airMove = true;
+		canJump = true;
 	}
 
 	public override void update() {
@@ -304,17 +325,17 @@ public class MagnaCShootState : MaverickState {
 		Point? shootPos = maverick.getFirstPOI(0);
 		Point? shootPos2 = maverick.getFirstPOI(1);
 		Point? shootPos3 = maverick.getFirstPOI(2);
-		if (!shotOnce && shootPos != null && shootPos2 != null&& shootPos3 != null) {
+		if (!shotOnce && shootPos != null && shootPos2 != null && shootPos3 != null) {
 			shotOnce = true;
 			maverick.playSound("magnacShoot", sendRpc: true);
 			new MagnaCShurikenProj(
 				maverick.weapon, shootPos.Value, maverick.xDir,
-				new Point(0, -maverick.getYMod()),
+				new Point(0, -maverick.yDirMod()),
 				player, player.getNextActorNetId(), sendRpc: true
 			);
 			new MagnaCShurikenProj(
 				maverick.weapon, shootPos2.Value, maverick.xDir,
-				new Point(maverick.xDir, -maverick.getYMod()),
+				new Point(maverick.xDir, -maverick.yDirMod()),
 				player, player.getNextActorNetId(), sendRpc: true
 			);
 			new MagnaCShurikenProj(
@@ -325,7 +346,7 @@ public class MagnaCShootState : MaverickState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -532,7 +553,7 @@ public class MagnaCMagnetMineState : CentipedeMState {
 		if (!shotOnce && shootPos != null) {
 			shotOnce = true;
 			centipede.magnetMineParent = new MagnaCMagnetMineParent(
-				shootPos.Value.addxy(0, 36), centipede, true
+				shootPos.Value.addxy(0, centipede.reversedGravity ? 20 : 0), centipede, true
 			);
 			sound = maverick.playSound("magnacMagnetMine", sendRpc: true);
 		}
@@ -597,9 +618,13 @@ public class MagnaCTeleportState : CentipedeMState {
 	bool inverted;
 	public int aiPosOffset = Helpers.randomRange(-24, 48);
 	public float altframes;
+	public Collider? cloneCollider;
+	public Collider? reverseCollider;
 
 	public MagnaCTeleportState() : base("teleport_out") {
 		enterSound = "magnacTeleportOut";
+		useGravity = false;
+		stopMoving = true;
 		aiAttackCtrl = true;
 	}
 
@@ -658,25 +683,27 @@ public class MagnaCTeleportState : CentipedeMState {
 		}
 		if (dir.y == -1 && !inverted) {
 			List<CollideData> hits = Global.level.raycastAllSorted(
-				clone.getCenterPos(), clone.getCenterPos().addxy(0, -200), [typeof(Wall)]
+				tpCenter(clone), tpCenter(clone).addxy(0, -200), [typeof(Wall)]
 			);
 			CollideData? hit = hits.FirstOrDefault();
 			if (hit != null && hit.gameObject is Wall wall && !wall.topWall) {
 				clone.visible = true;
 				inverted = true;
 				clone.yScale = -1;
-				clone.changePos(hit.getHitPointSafe().addxy(0, MagnaCentipede.constHeight));
+				clone.globalCollider = reverseCollider;
+				clone.changePos(hit.getHitPointSafe().addxy(0, 48));
 			}
 		}
 		if (dir.y == 1 && inverted) {
 			var hits = Global.level.raycastAllSorted(
-				clone.getCenterPos(), clone.getCenterPos().addxy(0, 200), [typeof(Wall)]
+				tpCenter(clone), tpCenter(clone).addxy(0, 200), [typeof(Wall)]
 			);
 			var hit = hits.FirstOrDefault();
 			if (hit != null && hit.gameObject is Wall wall && !wall.topWall) {
 				clone.visible = true;
 				inverted = false;
 				clone.yScale = 1;
+				clone.globalCollider = cloneCollider;
 				clone.changePos(hit.getHitPointSafe());
 			}
 		}
@@ -688,16 +715,16 @@ public class MagnaCTeleportState : CentipedeMState {
 
 		if (!canChangePos()) {
 			if (inverted) {
-				var hits = Global.level.raycastAllSorted(
-					clone.getCenterPos(), clone.getCenterPos().addxy(0, -200), [typeof(Wall)]
+				List<CollideData> hits = Global.level.raycastAllSorted(
+					tpCenter(clone), tpCenter(clone).addxy(0, -200), [typeof(Wall)]
 				);
 				var hit = hits.FirstOrDefault();
 				if (hit != null && hit.gameObject is Wall wall && !wall.topWall) {
-					clone.changePos(hit.getHitPointSafe().addxy(0, MagnaCentipede.constHeight));
+					clone.changePos(hit.getHitPointSafe().addxy(0, 0));
 				}
 			} else {
-				var hits = Global.level.raycastAllSorted(
-					clone.getCenterPos(), clone.getCenterPos().addxy(0, 200), [typeof(Wall)]
+				List<CollideData> hits = Global.level.raycastAllSorted(
+					tpCenter(clone), tpCenter(clone).addxy(0, 200), [typeof(Wall)]
 				);
 				var hit = hits.FirstOrDefault();
 				if (hit != null && hit.gameObject is Wall wall && !wall.topWall) {
@@ -707,7 +734,7 @@ public class MagnaCTeleportState : CentipedeMState {
 		}
 
 		if (!canChangePos()) {
-			var redXPos = clone.getCenterPos();
+			var redXPos = tpCenter(clone);
 			DrawWrappers.DrawLine(
 				redXPos.x - 10, redXPos.y - 10, redXPos.x + 10, redXPos.y + 10, Color.Red, 2, ZIndex.HUD
 			);
@@ -724,48 +751,57 @@ public class MagnaCTeleportState : CentipedeMState {
 				if ((inverted && !maverick.reversedGravity) || (!inverted && maverick.reversedGravity)) {
 					maverick.reverseGravity();
 				}
-				var prevCamPos = player!.character!.getCamCenterPos();
-				player.character.stopCamUpdate = true;
 				maverick.changePos(clone.pos);
 				maverick.xDir = clone.xDir;
+				if (clone.yScale == -1) {
+					maverick.moveXY(0, -20, false);
+				}
 			}
 			maverick.playSound("magnacTeleportIn", sendRpc: true);
 		}
 	}
 
+	public Point tpCenter(Actor anchor) {
+		return anchor.pos.addxy(0, -24);
+	}
+
 	public bool canChangePos() {
 		float yDir = inverted ? -5 : 5;
-		if (clone != null)
-			if (Global.level.checkTerrainCollisionOnce(clone, 0, yDir) == null) return false;
-		if (clone != null) {
-			var hits = Global.level.getTerrainTriggerList(clone, new Point(0, yDir), typeof(KillZone));
-			if (hits.Count > 0) return false;
+		if (clone == null) {
+			return false;
+		}
+		if (Global.level.checkTerrainCollisionOnce(clone, 0, yDir) == null) {
+			return false;
+		}
+		List<CollideData> hits = Global.level.getTerrainTriggerList(
+			clone, new Point(0, yDir), typeof(KillZone)
+		);
+		if (hits.Count > 0) {
+			return false;
 		}
 		return true;
 	}
 
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
-		clone = new Actor("empty", maverick.pos, null, true, false);
-		var rect = new Rect(0, 0, maverick.width, maverick.height);
-		clone.spriteToCollider["teleport_out"] = new Collider(
-			rect.getPoints(), false, clone, false, false, 0, new Point(0, 0)
+		clone = new Actor("magnac_teleport_out", maverick.pos, null, true, false);
+		Rect rect = new Rect(0, 0, maverick.width, 48);
+		cloneCollider = new Collider(
+			rect.getPoints(), false, clone, false, false, HitboxFlag.None, new Point(0, 0)
 		);
-		clone.spriteToCollider["notail_teleport_out"] = new Collider(
-			rect.getPoints(), false, clone, false, false, 0, new Point(0, 0)
+		reverseCollider = new Collider(
+			rect.getPoints(), false, clone, false, false, HitboxFlag.None, new Point(0, 0)
 		);
-		clone.changeSprite(
-			centipede.noTail ? "magnac_notail_teleport_out" : "magnac_teleport_out", false
-		);
+		clone.globalCollider = cloneCollider;
 		clone.frameSpeed = 0;
 		clone.alpha = 0.5f;
 		clone.xDir = maverick.xDir;
 		clone.visible = false;
 		clone.useGravity = false;
-		maverick.useGravity = false;
 		if (maverick.reversedGravity) {
 			inverted = true;
 			clone.yScale = -1;
+			clone.globalCollider = reverseCollider;
 		}
 	}
 
@@ -828,6 +864,7 @@ public class MagnaCMagnetPullState : CentipedeMState {
 	SoundWrapper? pullSound;
 	public MagnaCMagnetPullProj? proj;
 	public MagnaCMagnetPullState() : base("drain_start") {
+		exitOnAirborne = true;
 	}
 
 	public override void update() {
@@ -948,27 +985,22 @@ public class MagnaCDrainGrabbed : GenericGrabbedState {
 public class MagnaCCeilingStartState : MaverickState {
 	public MagnaCCeilingStartState() : base("gravity_shift") {
 		aiAttackCtrl = true;
+		exitOnLanding = true;
+		airMove = true;
 	}
 
 	public override void update() {
 		base.update();
-
-		if (!maverick.reversedGravity && maverick.isAnimOver()) {
-			maverick.changeToIdleOrFall();
-		} else {
-			if (maverick.deltaPos.isCloseToZero()) {
-				maverick.changeToIdleOrFall();
-			}
-		}
+		maverick.sprite.frameSpeed = 2;
 	}
 
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
+		maverick.vel.y = 0;
 		maverick.reverseGravity();
 	}
 
 	public override void onExit(MaverickState newState) {
-		maverick.useGravity = true;
 		base.onExit(newState);
 	}
 }
@@ -983,5 +1015,26 @@ public class MagnaCCeilingState : MaverickState {
 		if (input.isPressed(Control.Jump, player)) {
 			maverick.changeToIdleOrFall();
 		}
+	}
+}
+
+public class MagnaCentipedeWeapon : MaverickWeapon {
+	public static MagnaCentipedeWeapon netWeapon = new();
+
+	public MagnaCentipedeWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.MagnaCentipede;
+		weaponSlotIndex = 80;
+		displayName = "Magna Centipede";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new MagnaCentipede(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

@@ -13,16 +13,17 @@ public class ChillPenguin : Maverick {
 	public ChillPSlideWeapon slideWeapon = new();
 
 	public ChillPenguin(
-		Player player, Point destPos, int xDir,
-		ushort? netId, bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, destPos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
-			{ typeof(ChillPIceBlowState), new(2 * 60, false, true) },
+			{ typeof(ChillPIceBlowState), new(60, false, true) },
 			{ typeof(ChillPSlideState), new(30, false, true) },
 			{ typeof(ChillPBlizzardState), new(3 * 60) },
-			{ typeof(MShoot), new(45, true) }
+			{ typeof(MShoot), new(30, true) }
 		};
 		spriteToCollider["slide"] = getDashCollider();
 
@@ -32,13 +33,19 @@ public class ChillPenguin : Maverick {
 		weakWeaponId = WeaponIds.FireWave;
 		weakMaverickWeaponId = WeaponIds.FlameMammoth;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaChillPenguin;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
 		armorClass = ArmorClass.Light;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaChillPenguin)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new ChillPenguin(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	//public override void update() {
@@ -101,7 +108,7 @@ public class ChillPenguin : Maverick {
 				pos, xDir, this, player,
 				input.isHeld(Control.Down, player) ? 1 : 0, player.getNextActorNetId(), rpc: true
 			);
-		}, "");
+		}, "shotgunIce");
 		if (isAI) {
 			mshoot.consecutiveData = new MaverickStateConsecutiveData(0, 4, 0.5f);
 		}
@@ -507,7 +514,7 @@ public class ChillPIceBlowState : PenguinMState {
 		}
 
 		if (maverick.sprite.loopCount > 12) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 
@@ -621,9 +628,9 @@ public class ChillPSlideState : PenguinMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
-		if (!maverick.isAnimOver()) return;
-
+		if (!maverick.isAnimOver()) {
+			return;
+		}
 		if (!soundOnce) {
 			soundOnce = true;
 			maverick.playSound("chillpSlide", sendRpc: true);
@@ -657,7 +664,7 @@ public class ChillPSlideState : PenguinMState {
 			float perc = 1 - ((slideTime - timeBeforeSlow) / slowTime);
 			slideSpeed = 300 * perc;
 			if (slideSpeed <= 1) {
-				maverick.changeState(new MIdle());
+				maverick.changeToIdleOrFall();
 			}
 		}
 	}
@@ -676,12 +683,11 @@ public class ChillPBurnState : PenguinMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		maverick.move(pushDir);
 
 		if (stateTime > 0.5f) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 
@@ -694,3 +700,24 @@ public class ChillPBurnState : PenguinMState {
 }
 
 #endregion
+
+public class ChillPenguinWeapon : MaverickWeapon {
+	public static ChillPenguinWeapon netWeapon = new();
+
+	public ChillPenguinWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.ChillPenguin;
+		weaponSlotIndex = 66;
+		displayName = "Chill Penguin";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new ChillPenguin(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

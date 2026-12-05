@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using Lidgren.Network;
 
 namespace MMXOnline;
@@ -13,6 +15,16 @@ public enum CActorIds {
 	LargeAmmoPickup,
 	SmallAmmoPickup,
 	// Vehicles.
+	RideArmorEG01,
+	RideArmorBlackBear,
+	RideArmorRabbit,
+	RideArmorChimera,
+	RideArmorKangaroo,
+	RideArmorHawk,
+	RideArmorFrog,
+	RideArmorGoliath,
+	RideArmorCyclops,
+	RideArmorDevilsBear,
 	RideArmor,
 	RideChaser,
 	// Turrets.
@@ -57,7 +69,7 @@ public enum CActorIds {
 	SigmaNeonTiger,
 	SigmaGravityBeetle,
 	SigmaBlastHornet,
-	SigmaPuppetDoppler,
+	SigmaDrDoppler,
 	// Enemies.
 	Met,
 }
@@ -238,11 +250,68 @@ public struct ActorLocalParameters {
 	public float byteAngle;
 	public Player player;
 	public ushort netId;
-	public int[] extraData;
+	public byte[] extraData;
+	public Actor owner;
+	public byte? neutralId;
 }
 
+// For creating stuff structures.
 public delegate Actor ActorRpcCreate(ActorRpcParameters arg);
-public delegate Actor ActorLocalCreate(ActorLocalParameters arg, bool sendRpc);
+
+[AttributeUsage(AttributeTargets.Method)]
+public class RpcCreateActorAttribute : Attribute {
+	public int[] actorIds;
+
+	public RpcCreateActorAttribute(params int[] actorIds) {
+		this.actorIds = actorIds;
+	}
+	public RpcCreateActorAttribute(params CActorIds[] actorIds) {
+		this.actorIds = actorIds.Cast<int>().ToArray();
+	}
+
+	public static void populateInvokeList(bool isFirstLoad = false) {
+		// Local Invoke array.
+		MethodInfo[] invokeFields = (
+			// Get the current exe/dll data.
+			Assembly.GetExecutingAssembly()
+			// Get every single class inside the program.
+			.GetTypes()
+			// Select all public static stuff in the program.
+			.SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static))
+			// Select now those marked with [RpcCreateActor].
+			.Where(f => f.IsDefined(typeof(RpcCreateActorAttribute), false))
+			// Put all that thing in a array.
+			.ToArray()
+		);
+
+		foreach (MethodInfo data in invokeFields) {
+			// Get main attrib. Usually this should always exist.
+			// We error check anyway in case something very off goes on.
+			RpcCreateActorAttribute? attrib = data.GetCustomAttribute<RpcCreateActorAttribute>();
+			if (attrib == null) {
+				throw new Exception($"Error parsing CreateActor attrib on {data}");
+			}
+			// Get function.
+			// This can be the wrong function so we check that.
+			ActorRpcCreate? value = data.CreateDelegate<ActorRpcCreate>();
+			if (value == null) {
+				throw new Exception($"Error parsing CreateActor function on {attrib.actorIds[0]}");
+			}
+			// Iterate each projId.
+			foreach (int actorId in attrib.actorIds) {
+				// Avoid duplicates.
+				if (RPCCreateActor.functs.ContainsKey(actorId) && isFirstLoad) {
+					throw new Exception($"Error on CreateProj attrib, {actorId} already exists.");
+				} else {
+					RPCCreateActor.functs.Remove(actorId);
+				}
+				// Add to main list.
+				RPCCreateActor.functs.Add(actorId, value);
+			}
+		}
+	}
+}
+
 
 // Old stuff.
 public enum NetActorCreateId {

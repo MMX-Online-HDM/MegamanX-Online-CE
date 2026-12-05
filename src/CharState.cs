@@ -45,7 +45,8 @@ public class CharState {
 	public bool immuneToAll;
 	public bool invulnerable;
 	public bool immortal;
-
+	
+	public bool disableMelee;
 	public int accuracy;
 	public bool wasVileHovering;
 
@@ -835,11 +836,12 @@ public class ZeroClang : CharState {
 
 	public ZeroClang(int dir) : base("") {
 		hurtDir = dir;
+		disableMelee = true;
 	}
 
 	public override void update() {
 		base.update();
-		if (!once && stateFrames >= 6) {
+		if (!once && stateFrames >= 4) {
 			once = true;
 			character.changeSpriteFromName(sprite, true);
 		}
@@ -918,7 +920,7 @@ public class Fall : CharState {
 			character.stopMovingS();
 			character.useGravity = false;
 			if (limboVehicle is RideArmor ra) {
-				RPC.checkRAEnter.sendRpc(player.id, ra.netId, ra.neutralId, ra.raNum);
+				RPC.checkRAEnter.sendRpc(player, ra);
 			} else if (limboVehicle is RideChaser rc) {
 				RPC.checkRCEnter.sendRpc(player.id, rc.netId, rc.neutralId);
 			}

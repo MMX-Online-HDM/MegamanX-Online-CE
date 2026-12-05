@@ -14,10 +14,11 @@ public class BubbleCrab : Maverick {
 	float clawSoundTime;
 
 	public BubbleCrab(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		/*stateCooldowns = new() {
 			{ typeof(BCrabShieldStartState), new(45, true) }
@@ -29,7 +30,6 @@ public class BubbleCrab : Maverick {
 		weakWeaponId = WeaponIds.SpinWheel;
 		weakMaverickWeaponId = WeaponIds.WheelGator;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaBubbleCrab;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -47,6 +47,13 @@ public class BubbleCrab : Maverick {
 		height = 28;
 	}
 
+	[RpcCreateActor(CActorIds.SigmaBubbleCrab)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new BubbleCrab(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 	public override void update() {
 		base.update();
 		subtractTargetDistance = 30;
@@ -61,13 +68,6 @@ public class BubbleCrab : Maverick {
 
 		if (!ownedByLocalPlayer) return;
 
-		if (sprite.name.Contains("jump_attack")) {
-			if (shield != null) {
-				shield.destroySelf();
-				shield = null;
-			}
-		}
-
 		if (shield != null) {
 			if (shield.destroyed) {
 				shield = null;
@@ -81,6 +81,13 @@ public class BubbleCrab : Maverick {
 			rechargeAmmo(1);
 		}
 		lastFrameWasUnderwater = isUnderwater() && shield != null;
+	}
+	
+	public override void postUpdate() {
+		base.postUpdate();
+		if (shield != null) {
+			shield.changePos(getCenterPos());
+		}
 	}
 
 	public override bool normalCtrl() {
@@ -332,12 +339,12 @@ public class BCrabShootState : BCrablosMState {
 		} else {
 			if (isAI) {
 				if (maverick.loopCount >= 4) {
-					maverick.changeState(new MIdle());
+					maverick.changeToIdleOrFall();
 				}
 			} else if (maverick.loopCount >= 4) {
-				maverick.changeState(new MIdle());
+				maverick.changeToIdleOrFall();
 			} else if (maverick.loopCount >= 1 && !input.isHeld(Control.Shoot, player)) {
-				maverick.changeState(new MIdle());
+				maverick.changeToIdleOrFall();
 			}
 		}
 	}
@@ -351,7 +358,6 @@ public class BCrabClawState : BCrablosMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		maverick.turnToInput(input, player);
 		if (!maverick.grounded) {
@@ -378,7 +384,6 @@ public class BCrabClawJumpState : BCrablosMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (maverick.grounded) {
 			maverick.changeState(new BCrabClawState());
@@ -645,13 +650,16 @@ public class BCrabSummonCrabProj : Projectile, IDamagable {
 			if (shield.destroyed) {
 				shield = null;
 			} else {
-				shield.changePos(pos);
+				shield.changePos(pos.addxy(0, -8));
 			}
 		} else {
 			bubbleSummonCooldown -= Global.speedMul;
 			if (bubbleSummonCooldown <= 0) {
 				bubbleSummonCooldown = 0;
-				shield = new BCrabSummonBubbleProj(pos, xDir, Crab, owner, owner.getNextActorNetId(), rpc: true);
+				shield = new BCrabSummonBubbleProj(
+					pos.addxy(0, -8), xDir,
+					Crab, owner, owner.getNextActorNetId(), rpc: true
+				);
 			}
 		}
 		patrol();
@@ -779,5 +787,26 @@ public class BCrabSummonState : BCrablosMState {
 		if (maverick.isAnimOver()) {
 			maverick.changeToIdleOrFall();
 		}
+	}
+}
+
+public class BubbleCrabWeapon : MaverickWeapon {
+	public static BubbleCrabWeapon netWeapon = new();
+
+	public BubbleCrabWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.BubbleCrab;
+		weaponSlotIndex = 77;
+		displayName = "Bubble Crab";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new BubbleCrab(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

@@ -5,27 +5,22 @@ using System.Linq;
 namespace MMXOnline;
 
 public partial class KaiserSigma : Character {
-	public bool isVirus => (
-		sprite.name.StartsWith("kaisersigma_virus") ||
-		sprite.name.StartsWith("kaisersigma_ra")
-	);
-	public bool isVirusTest;
-	public bool kaiserWinTauntOnce;
-	public float kaiserMissileShootTime;
-	public Anim kaiserExhaustL;
-	public Anim kaiserExhaustR;
-	public float kaiserHoverCooldown;
-	public float kaiserLeftMineShootTime;
-	public float kaiserRightMineShootTime;
-	public int leftMineMod;
-	public int rightMineMod;
+	public bool isVirus;
+	public bool winTauntOnce;
+	public float missileCooldown;
+	public Anim exhaustL;
+	public Anim exhaustR;
+	public float hoverCooldown;
+	public float jumpCooldown;
+	public float maxJumpCooldown = 20;
+	public float[] mineCooldown = [0, 0];
+	public int[] mineMod = [0, 0];
 
-	public float kaiserHoverTime;
-	public float kaiserMaxHoverTime = 4;
+	public KaiserSigmaFlyWeapon hoverWp = new();
 
-	public string lastHyperSigmaSprite = "";
-	public int lastHyperSigmaFrameIndex;
-	public int lastHyperSigmaXDir = 1;
+	public string lastSprite = "";
+	public int lastFrameIndex;
+	public int lastXDir = 1;
 
 	public bool showExhaust;
 	public int exaustDir;
@@ -34,32 +29,32 @@ public partial class KaiserSigma : Character {
 	public float beamCooldown;
 	public float beamPartTime;
 	public bool isUpBeam;
-	public KaiserSigmaBeamProj beamProj;
+	public KaiserSigmaBeamProj? beamProj;
 	public SoundWrapper? beamChargeSound;
 	public SoundWrapper? beamSound;
 
 	public KaiserSigma(
 		Player player, float x, float y, int xDir, bool isVisible,
 		ushort? netId, bool ownedByLocalPlayer, bool isWarpIn = false,
-		bool isRevive = true, int? heartTanks = null, bool isATrans = false
+		bool isRevive = false, int? heartTanks = null, bool isATrans = false
 	) : base(
 		player, x, y, xDir, isVisible, netId, ownedByLocalPlayer, isWarpIn, heartTanks, isATrans
 	) { 
 		charId = CharIds.KaiserSigma;
-		kaiserExhaustL = new Anim(
+		exhaustL = new Anim(
 			pos, "kaisersigma_exhaust", xDir,
 			null, false, sendRpc: true
 		) {
 			visible = false
 		};
-		kaiserExhaustR = new Anim(
+		exhaustR = new Anim(
 			pos, "kaisersigma_exhaust", xDir,
 			null, false, sendRpc: true
 		) {
 			visible = false
 		};
 		maxHealth = getMaxHealth();
-		if (!ownedByLocalPlayer || isRevive) {
+		if (!ownedByLocalPlayer || !isRevive) {
 			health = maxHealth;
 		}
 		if (!ownedByLocalPlayer) {
@@ -75,22 +70,17 @@ public partial class KaiserSigma : Character {
 				changeState(new KaiserSigmaIdleState(), true);
 			}
 		}
-		grounded = false;
+		grounded = true;
 		altSoundId = AltSoundIds.X3;
 	}
 
-	public override CharState getIdleState() =>
-		isVirusTest ? new KaiserVirusState() : new KaiserSigmaIdleState();
-	public override CharState getRunState(bool skipInto = false) =>
-		isVirusTest ? new KaiserVirusState() : new KaiserSigmaWalkState();
-	public override CharState getJumpState() =>
-		isVirusTest ? new KaiserVirusState() : new KaiserSigmaJumpState();
-	public override CharState getAirJumpState() =>
-		isVirusTest ? new KaiserVirusState() : new KaiserSigmaJumpState();
-	public override CharState getFallState() =>
-		isVirusTest ? new KaiserVirusState() : new KaiserSigmaFallState();
-	public override CharState getTauntState() =>
-		isVirusTest ? new KaiserVirusState() : new KaiserSigmaTauntState();
+	public override CharState getIdleState() => getKState(new KaiserSigmaIdleState());
+	public override CharState getRunState(bool skipInto = false) => getKState(new KaiserSigmaWalkState());
+	public override CharState getJumpState() => getKState(new KaiserSigmaJumpState());
+	public override CharState getAirJumpState() => getKState(new KaiserSigmaJumpState());
+	public override CharState getFallState() => getKState(new KaiserSigmaFallState());
+	public override CharState getTauntState() => getKState(new KaiserSigmaTauntState());
+	public CharState getKState(CharState newState) => isVirus ? new KaiserVirusState() : newState;
 
 	public override int getMaxHealth() {
 		if (isATrans) {
@@ -99,61 +89,106 @@ public partial class KaiserSigma : Character {
 		return MathInt.Ceiling(Player.getModifiedHealth(32) * Player.getHpMod());
 	}
 
+	public override void preUpdate() {
+		base.preUpdate();
+
+		Helpers.decrementFrames(ref missileCooldown);
+		Helpers.decrementFrames(ref hoverCooldown);
+		Helpers.decrementFrames(ref jumpCooldown);
+		maxJumpCooldown = 20;
+		Helpers.decrementFrames(ref mineCooldown[0]);
+		Helpers.decrementFrames(ref mineCooldown[1]);
+
+		if (charState is not KaiserSigmaHoverState && hoverCooldown == 0) {
+			hoverWp.addAmmo(2 * speedMul, player);
+		}
+	}
+
 	public override void update() {
 		base.update();
 
 		if (charState is not Die) {
-			lastHyperSigmaSprite = sprite.name;
-			lastHyperSigmaFrameIndex = frameIndex;
-			lastHyperSigmaXDir = xDir;
+			lastSprite = sprite.name;
+			lastFrameIndex = frameIndex;
+			lastXDir = xDir;
 		}
 
 		if (ownedByLocalPlayer) {
-			var ksState = charState as KaiserSigmaBaseState;
-			showExhaust = (ksState?.showExhaust == true);
-			if (ksState != null) {
+			showExhaust = false;
+			if (charState is KaiserSigmaBaseState ksState) {
+				showExhaust = ksState.showExhaust;
 				exaustDir = ksState.exhaustMoveDir;
-			};
+			}
 			beamCode();
 		}
 
 		if (showExhaust) {
-			kaiserExhaustL.visible = true;
-			kaiserExhaustR.visible = true;
-			kaiserExhaustL.changePos(getFirstPOIOrDefault("exhaustL"));
-			kaiserExhaustR.changePos(getFirstPOIOrDefault("exhaustR"));
+			exhaustL.visible = true;
+			exhaustR.visible = true;
+			exhaustL.changePos(getFirstPOIOrDefault("exhaustL"));
+			exhaustR.changePos(getFirstPOIOrDefault("exhaustR"));
 			if (exaustDir != 0) {
-				kaiserExhaustL.changeSpriteIfDifferent("kaisersigma_exhaust2", true);
-				kaiserExhaustR.changeSpriteIfDifferent("kaisersigma_exhaust2", true);
-				kaiserExhaustL.xDir = -exaustDir;
-				kaiserExhaustR.xDir = -exaustDir;
+				exhaustL.changeSpriteIfDifferent("kaisersigma_exhaust2", true);
+				exhaustR.changeSpriteIfDifferent("kaisersigma_exhaust2", true);
+				exhaustL.xDir = -exaustDir;
+				exhaustR.xDir = -exaustDir;
 			} else {
-				kaiserExhaustL.changeSpriteIfDifferent("kaisersigma_exhaust", true);
-				kaiserExhaustR.changeSpriteIfDifferent("kaisersigma_exhaust", true);
+				exhaustL.changeSpriteIfDifferent("kaisersigma_exhaust", true);
+				exhaustR.changeSpriteIfDifferent("kaisersigma_exhaust", true);
 			}
 		} else {
-			kaiserExhaustL.visible = false;
-			kaiserExhaustR.visible = false;
+			exhaustL.visible = false;
+			exhaustR.visible = false;
+		}
+
+		if (!ownedByLocalPlayer) {
+			return;
 		}
 
 		if (weapons.Count > 0 && player.input.isHeld(Control.Down, player)) {
 			player.changeWeaponControls();
 		}
 
-		if (isVirusTest) {
+		if (isVirus) {
 			checkLadderDown = true;
+		}
+
+		if (Global.level.gameMode.isOver && Global.level.gameMode.playerWon(player)) {
+			if (!winTauntOnce && charState is KaiserSigmaIdleState) {
+				winTauntOnce = true;
+				changeState(new KaiserSigmaTauntState(), true);
+			}
 		}
 	}
 
-	public override float getRunSpeed() {
-		return getRunDebuffs();
-	}
-
 	public override bool normalCtrl() {
-		return false;
+		if (isVirus) {
+			return false;
+		}
+		// Hover
+		if (!grounded && canJump() && player.input.isPressed(Control.Up, player)) {
+			if (hoverCooldown == 0 && hoverWp.ammo > 0) {
+				changeState(new KaiserSigmaHoverState(), true);
+				return true;
+			}
+		}
+		// Virus form.
+		if (canMove() && player.input.isPressed(Control.Dash, player)) {
+			if (UpgradeMenu.subtankDelay > 0) {
+				Global.level.gameMode.setHUDErrorMessage(player, "Cannot become Virus in battle");
+			} else {
+				isVirus = true;
+				changeState(new KaiserVirusState(), true);
+			}
+			return true;
+		}
+		return base.normalCtrl();
 	}
 
 	public override bool attackCtrl() {
+		if (isVirus) {
+			return false;
+		}
 		if (charState is not KaiserSigmaBaseState kaiserState) {
 			return false;
 		}
@@ -167,16 +202,45 @@ public partial class KaiserSigma : Character {
 		return false;
 	}
 
+	public override float getRunSpeed() {
+		return getRunDebuffs();
+	}
+
+	public override float getJumpPower() {
+		return 4 * 60 * getJumpModifier();
+	}
+
+	public override bool canDash() => false;
+	public override bool canCrouch() => false;
+	public override bool canUseLadder() => false;
+	public override bool canJump() => base.canJump() && (!grounded || jumpCooldown <= 0);
+
+
+	public override void landingCode(bool useSound = true) {
+		if (useSound) {
+			playSound("crashX3", sendRpc: true);
+		}
+		jumpCooldown = maxJumpCooldown;
+		shakeCamera(sendRpc: true);
+		base.landingCode(false);
+	}
+
 	public override Collider? getGlobalCollider() {
-		if (isVirusTest) {
+		if (isVirus) {
 			if (sprite.name == "kaisersigma_virus_return") {
 				return null;
 			}
-			var rect2 = new Rect(0, 0, 20, 32);
-			return new Collider(rect2.getPoints(), false, this, false, false, HitboxFlag.Hurtbox, new Point(0, 0));
+			Rect rect2 = new Rect(0, 0, 20, 32);
+			return new Collider(
+				rect2.getPoints(), false, this, false, false,
+				HitboxFlag.Hurtbox, new Point(0, 0)
+			);
 		} else {
-			var rect2 = new Rect(0, 0, 60, 110);
-			return new Collider(rect2.getPoints(), false, this, false, false, HitboxFlag.None, new Point(0, 0));
+			Rect rect2 = new Rect(0, 0, 60, 110);
+			return new Collider(
+				rect2.getPoints(), false, this, false, false,
+				HitboxFlag.None, new Point(0, 0)
+			);
 		}
 	}
 
@@ -184,7 +248,7 @@ public partial class KaiserSigma : Character {
 		if (rideArmor != null || rideChaser != null) {
 			return false;
 		}
-		if (isVirusTest && deltaPos.y > 1.5f) {
+		if (isVirus && deltaPos.y > 1.5f) {
 			return true;
 		}
 		return false;
@@ -194,7 +258,7 @@ public partial class KaiserSigma : Character {
 	public static bool canKaiserSpawn(Character character, out Point spawnPos) {
 		// Get ground snapping pos
 		Point groundPos;
-		var groundHit = character.getGroundHit(Global.halfScreenH);
+		Point? groundHit = character.getGroundHit(Global.halfScreenH);
 		if (groundHit != null) {
 			groundPos = groundHit.Value;
 		} else {
@@ -205,29 +269,35 @@ public partial class KaiserSigma : Character {
 		// Check if ample space to revive in
 		int w = 60;
 		int h = 110;
-		var rect = new Rect(
-			new Point(groundPos.x - w / 2, groundPos.y - h), new Point(groundPos.x + w / 2, groundPos.y - 1)
+		Rect rect = new Rect(
+			new Point(groundPos.x - w / 2, groundPos.y - h),
+			new Point(groundPos.x + w / 2, groundPos.y - 1)
 		);
-
-		// DrawWrappers.DrawRect(rect.x1, rect.y1, rect.x2, rect.y2, true, new Color(255, 0, 0, 64), 1, ZIndex.HUD);
+		//DrawWrappers.DrawRect(
+		//	rect.x1, rect.y1, rect.x2, rect.y2, true,
+		//	new Color(255, 0, 0, 64), 1, ZIndex.HUD
+		//);
 
 		List<CollideData>? hits = null;
 		hits = Global.level.checkCollisionsShape(rect.getShape(), null);
 		if (hits.Any(h => h.gameObject is Wall)) {
-			var hitPoints = new List<Point>();
-			foreach (var hit in hits) {
+			List<Point> hitPoints = new List<Point>();
+			foreach (CollideData hit in hits) {
 				if (hit?.hitData?.hitPoints == null) continue;
 				hitPoints.AddRange(hit.hitData.hitPoints.Where(p => p.y > character.pos.y - 30));
 			}
 			if (hitPoints.Count > 0) {
-				var bestHitPoint = hitPoints.OrderBy(p => p.y).First();
+				Point bestHitPoint = hitPoints.OrderBy(p => p.y).First();
 				float savedH = rect.h();
 				rect.y2 = bestHitPoint.y - 1;
 				rect.y1 = rect.y2 - savedH;
 				groundPos.y = bestHitPoint.y;
 			}
 
-			//DrawWrappers.DrawRect(rect.x1, rect.y1, rect.x2, rect.y2, true, new Color(0, 0, 255, 64), 1, ZIndex.HUD);
+			//DrawWrappers.DrawRect(
+			// rect.x1, rect.y1, rect.x2, rect.y2,
+			// true, new Color(0, 0, 255, 64), 1, ZIndex.HUD
+			//);
 		}
 
 		hits = Global.level.checkCollisionsShape(rect.getShape(), null);
@@ -247,35 +317,42 @@ public partial class KaiserSigma : Character {
 	) {
 		base.destroySelf(spriteName, fadeSound, rpc, doRpcEvenIfNotOwned);
 
-		kaiserExhaustL?.destroySelf();
-		kaiserExhaustR?.destroySelf();
+		exhaustL?.destroySelf();
+		exhaustR?.destroySelf();
 	}
 
 	public override float getLabelOffY() {
-		if (isVirusTest) {
+		if (isVirus) {
 			return 60;
 		}
 		return 125;
 	}
 
-	public override void render(float x, float y) {
-		base.render(x, y);
-		string kaiserBodySprite = "";
-		kaiserBodySprite = sprite.name + "_body";
-		if (Global.sprites.ContainsKey(kaiserBodySprite)) {
-			Global.sprites[kaiserBodySprite].draw(
-				frameIndex, pos.x + x, pos.y + y,
-				xDir, 1, null, 1, 1, 1, zIndex - 10, useFrameOffsets: true
-			);
-		}
+	public override Weapon? getHudWeapon() => hoverWp;
 
-		if (player.isMainPlayer && !isVirusTest && kaiserHoverTime > 0) {
-			float healthPct = Helpers.clamp01((kaiserMaxHoverTime - kaiserHoverTime) / kaiserMaxHoverTime);
-			float sy = -70;
-			float sx = 0;
-			if (xDir == -1) sx = 90 - sx;
-			drawFuelMeter(healthPct, sx, sy);
+	public override void render(float x, float y) {
+		if (visible) {
+			Point? busterPos = getFirstPOI("buster");
+			if (busterPos != null) {
+				busterPos = busterPos.Value.round();
+				string busterSprite = isUpBeam switch {
+					true => "kaisersigma_buster_up",
+					false => "kaisersigma_buster_down"
+				};
+				Global.sprites[busterSprite].draw(
+					0, busterPos.Value.x + x, busterPos.Value.y + y,
+					xDir, 1, null, alpha, 1, 1, zIndex, useFrameOffsets: true
+				);
+			}
+			string kaiserBodySprite = sprite.name + "_body";
+			if (Global.sprites.ContainsKey(kaiserBodySprite)) {
+				Global.sprites[kaiserBodySprite].draw(
+					frameIndex, pos.x + x, pos.y + y,
+					xDir, 1, null, alpha, 1, 1, zIndex, useFrameOffsets: true
+				);
+			}
 		}
+		base.render(x, y);
 	}
 
 	public override Point getCenterPos() {
@@ -287,18 +364,17 @@ public partial class KaiserSigma : Character {
 	}
 
 	public override Point getAimCenterPos() {
-		if (isVirusTest) {
+		if (isVirus) {
 			return pos.addxy(13 * xDir, -95);
 		}
 		return getCenterPos();
 	}
 
-
 	public override string getSprite(string spriteName) {
 		return "kaisersigma_" + spriteName;
 	}
 
-		// Melee IDs for attacks.
+	// Melee IDs for attacks.
 	public enum MeleeIds {
 		None = -1,
 		Suit,
@@ -378,6 +454,7 @@ public partial class KaiserSigma : Character {
 				beamSound?.sound.Stop();
 				beamSound = null;
 			}
+			isUpBeam = true;
 			beamState = 0;
 			chargeTime = 0;
 			beamCooldown = 30;
@@ -397,13 +474,13 @@ public partial class KaiserSigma : Character {
 		beamPartTime += Global.speedMul;
 		if (beamPartTime >= 2) {
 			beamPartTime = 0;
-			var partSpawnAngle = Helpers.randomRange(0, 360);
+			int partSpawnAngle = Helpers.randomRange(0, 360);
 			float spawnRadius = 20;
 			float spawnSpeed = 150;
-			var partSpawnPos = shootPos.addxy(
+			Point partSpawnPos = shootPos.addxy(
 				Helpers.cosd(partSpawnAngle) * spawnRadius, Helpers.sind(partSpawnAngle) * spawnRadius
 			);
-			var partVel = partSpawnPos.directionToNorm(shootPos).times(spawnSpeed);
+			Point partVel = partSpawnPos.directionToNorm(shootPos).times(spawnSpeed);
 			new Anim(partSpawnPos, "kaisersigma_charge",
 				1, player.getNextActorNetId(), false, sendRpc: true
 			) {
@@ -426,10 +503,10 @@ public partial class KaiserSigma : Character {
 		bool weaponL = player.input.isPressed(Control.WeaponLeft, player);
 		bool weaponR = player.input.isPressed(Control.WeaponRight, player);
 		if (player.input.isPressed(Control.Special1, player)) {
-			if (kaiserMissileShootTime == 0) {
-				kaiserMissileShootTime = 0.5f;
-				var posL = getFirstPOIOrDefault("missileL");
-				var posR = getFirstPOIOrDefault("missileR");
+			if (missileCooldown == 0) {
+				missileCooldown = 60;
+				Point posL = getFirstPOIOrDefault("missileL");
+				Point posR = getFirstPOIOrDefault("missileR");
 
 				Global.level.delayedActions.Add(
 					new DelayedAction(() => {
@@ -469,11 +546,13 @@ public partial class KaiserSigma : Character {
 					0.45f
 				));
 			}
-		} else if (weaponL || weaponR) {
+		}
+		if (weaponL || weaponR) {
 			if ((weaponR && xDir == 1) || (weaponL && xDir == -1)) {
-				if (kaiserRightMineShootTime == 0) {
-					kaiserRightMineShootTime = 1;
-					if (rightMineMod % 2 == 0) 
+				int tm = xDir == 1 ? 0 : 1;
+				if (mineCooldown[tm] == 0) {
+					mineCooldown[tm] = 60;
+					if (mineMod[tm] % 2 == 0) 
 						new KaiserSigmaMineProj(
 							getFirstPOIOrDefault("mineR1"), xDir,
 							0, this, player.getNextActorNetId(), sendRpc: true
@@ -483,12 +562,14 @@ public partial class KaiserSigma : Character {
 							getFirstPOIOrDefault("mineR2"), xDir,
 							1, this, player.getNextActorNetId(), sendRpc: true
 						);
-					rightMineMod++;
+					mineMod[tm]++;
 				}
-			} else if ((weaponR && xDir == -1) || (weaponL && xDir == 1)) {
-				if (kaiserRightMineShootTime == 0) {
-					kaiserRightMineShootTime = 0.5f;
-					if (leftMineMod % 2 == 0) 
+			}
+			if ((weaponR && xDir == -1) || (weaponL && xDir == 1)) {
+				int tm = xDir == 1 ? 1 : 0;
+				if (mineCooldown[tm] == 0) {
+					mineCooldown[tm] = 60;
+					if (mineMod[tm] % 2 == 0) 
 						new KaiserSigmaMineProj(
 							getFirstPOIOrDefault("mineL1"), -xDir,
 							0, this, player.getNextActorNetId(), sendRpc: true
@@ -498,7 +579,7 @@ public partial class KaiserSigma : Character {
 							getFirstPOIOrDefault("mineL2"), -xDir,
 							1, this, player.getNextActorNetId(), sendRpc: true
 						);
-					leftMineMod++;
+					mineMod[tm]++;
 				}
 			}
 		}
@@ -534,18 +615,18 @@ public partial class KaiserSigma : Character {
 		}
 	}
 
-	public override Collider? getTerrainCollider() {
-		if (isVirusTest) {
-			return base.getTerrainCollider();
+	public override (float, float) getTerrainColliderSize() {
+		if (isVirus) {
+			return getGlobalColliderSize();
 		}
-		return null;
+		return (46, 78 - 16);
 	}
 
 	public override Point getCamCenterPos() {
 		if (rideArmor != null) {
 			return base.getCamCenterPos();
 		}
-		if (isVirusTest) {
+		if (isVirus) {
 			return pos.round().addxy(camOffsetX, -12);
 		}
 		return pos.round().addxy(camOffsetX, -55);
@@ -556,54 +637,68 @@ public partial class KaiserSigma : Character {
 	}
 
 	public override bool isPushImmune() {
-		return true;
+		return !isVirus;
 	}
-	
+
 	public override void onDeath() {
 		base.onDeath();
 		player.lastDeathWasSigmaHyper = true;
 
 		visible = false;
 		string deathSprite = "";
-		if (lastHyperSigmaSprite.StartsWith("kaisersigma_virus")) {
-			deathSprite = lastHyperSigmaSprite;
+		if (lastSprite.StartsWith("kaisersigma_virus")) {
+			deathSprite = lastSprite;
 			Point explodeCenterPos = pos.addxy(0, -16);
-			var ede = new ExplodeDieEffect(
+			ExplodeDieEffect ede = new(
 				player, explodeCenterPos, explodeCenterPos,
 				"empty", 1, zIndex, false, 16, 3, false, false
 			);
 			Global.level.addEffect(ede);
 		} else {
-			deathSprite = lastHyperSigmaSprite + "_body";
+			deathSprite = lastSprite + "_body";
 			if (!Global.sprites.ContainsKey(deathSprite)) {
 				deathSprite = "kaisersigma_idle";
 			}
 			Point explodeCenterPos = pos.addxy(0, -55);
-			var ede = new ExplodeDieEffect(
+			ExplodeDieEffect ede = new(
 				player, explodeCenterPos, explodeCenterPos, "empty",
 				1, zIndex, false, 60, 3, false, false
 			);
 			Global.level.addEffect(ede);
 
-			var headAnim = new Anim(
-				pos, lastHyperSigmaSprite, 1,
+			Anim headAnim = new Anim(
+				pos, lastSprite, 1,
 				player.getNextActorNetId(), true, sendRpc: true
 			);
 			headAnim.ttl = 3;
 			headAnim.blink = true;
-			headAnim.setFrameIndexSafe(lastHyperSigmaFrameIndex);
-			headAnim.xDir = lastHyperSigmaXDir;
+			headAnim.setFrameIndexSafe(lastFrameIndex);
+			headAnim.xDir = lastXDir;
 			headAnim.frameSpeed = 0;
 		}
 
-		var anim = new Anim(
+		Anim anim = new Anim(
 			pos, deathSprite, 1, player.getNextActorNetId(),
 			true, sendRpc: true, zIndex: ZIndex.Background + 1000
 		);
 		anim.ttl = 3;
 		anim.blink = true;
-		anim.setFrameIndexSafe(lastHyperSigmaFrameIndex);
-		anim.xDir = lastHyperSigmaXDir;
+		anim.setFrameIndexSafe(lastFrameIndex);
+		anim.xDir = lastXDir;
 		anim.frameSpeed = 0;
+	}
+}
+
+public class KaiserSigmaFlyWeapon : Weapon {
+	public KaiserSigmaFlyWeapon() : base() {
+		weaponBarBaseIndex = 66;
+		weaponBarIndex = 40;
+
+		allowSmallBar = false;
+		drawRoundedDown = true;
+
+		ammo = 480;
+		maxAmmo = 480;
+		ammoDisplayScale = 17;
 	}
 }

@@ -174,7 +174,6 @@ public class VulcanDistanceNeedler : Projectile {
 		damager.hitCooldown = 12;
 		vel = new Point(600 * xDir, 0);
 		destroyOnHit = false;
-		reflectable = true;
 		maxTime = 0.3f;
 		projId = (int)ProjIds.DistanceNeedler;
 		if (rpc) {

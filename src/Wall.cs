@@ -401,6 +401,7 @@ public class CrackedWall : Actor, IDamagable {
 			or ProjIds.LaunchOTorpedo
 			or ProjIds.PZeroPunch or ProjIds.PZeroPunch2
 			or ProjIds.PZeroYoudantotsu
+			or ProjIds.ArmoredARoll
 			or ProjIds.TunnelRTornadoFang
 			or ProjIds.TunnelRTornadoFang2
 			or ProjIds.TunnelRTornadoFangDiag

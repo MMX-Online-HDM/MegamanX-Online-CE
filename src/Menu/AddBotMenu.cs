@@ -30,7 +30,7 @@ public class AddBotMenu : IMainMenu {
 				if (botCharNum < -1) botCharNum = -1;
 			} else if (Global.input.isPressedMenu(Control.MenuRight)) {
 				botCharNum++;
-				if (botCharNum >= 210) botCharNum = 4;
+				if (botCharNum >= 6) botCharNum = 6;
 			}
 		}
 		if (selectArrowPosY == 1 && teamOptionEnabled()) {
@@ -50,7 +50,7 @@ public class AddBotMenu : IMainMenu {
 				int id = 0;
 				int charNum = botCharNum;
 				int alliance = botTeamNum;
-				if (charNum == -1) charNum = Helpers.randomRange(0, 4);
+				if (charNum == -1) charNum = Helpers.randomRange(0, 6);
 				if (alliance == -1) {
 					if (Global.level.gameMode.isTeamMode) {
 						alliance = Server.getMatchInitAutobalanceTeam(Global.level.players, Global.level.teamNum);
@@ -87,13 +87,17 @@ public class AddBotMenu : IMainMenu {
 		if (botTeamNum == GameMode.blueAlliance) botTeamStr = "Blue";
 		else if (botTeamNum == GameMode.redAlliance) botTeamStr = "Red";
 
-		string botCharStr = "(Random)";
-		if (botCharNum == 0) botCharStr = "Mega Man X";
-		else if (botCharNum == 1) botCharStr = "Zero";
-		else if (botCharNum == 2) botCharStr = "Vile";
-		else if (botCharNum == 3) botCharStr = "Axl";
-		else if (botCharNum == 4) botCharStr = "Sigma";
-
+		string botCharStr = botCharNum switch {
+			-1 => "(Random)",
+			0 => "Mega Man X",
+			1 => "Zero",
+			2 => "Vile",
+			3 => "Axl",
+			4 => "Sigma",
+			5 => "K. Zero",
+			6 => "B. Zero",
+			_ => "[ERROR]",
+		};
 		Fonts.drawText(
 			FontType.Blue, "Character: " + botCharStr,
 			optionPoses[0].x, optionPoses[0].y, Alignment.Center, selected: selectArrowPosY == 0

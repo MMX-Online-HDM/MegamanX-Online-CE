@@ -11,10 +11,11 @@ public class CrystalSnail : Maverick {
 	float ammoTime;
 
 	public CrystalSnail(
-		Player player, Point pos, int xDir,
-		ushort? netId, bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(CSnailShootState), new(45) }
@@ -30,7 +31,6 @@ public class CrystalSnail : Maverick {
 		weakWeaponId = WeaponIds.MagnetMine;
 		weakMaverickWeaponId = WeaponIds.MagnetMine;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaCrystalSnail;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -46,6 +46,13 @@ public class CrystalSnail : Maverick {
 		gameMavs = GameMavs.X2;
 		height = 32;
 		subtractTargetDistance = 70;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaCrystalSnail)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new CrystalSnail(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
@@ -73,7 +80,7 @@ public class CrystalSnail : Maverick {
 			if (ammoTime == 0) {
 				ammoTime = 0.25f;
 				ammo++;
-				if (ammo >= 32) ammo = 32;
+				if (ammo >= maxAmmo) ammo = maxAmmo;
 			}
 		}
 
@@ -93,13 +100,21 @@ public class CrystalSnail : Maverick {
 		}
 	}
 
+	public override bool isInvincible(Player attacker, int? projId) {
+		return base.isInvincible(attacker, projId) || sprite.name.Contains("_shell");
+	}
+
 	public bool isInShell() {
 		return state is CSnailShellState || state is CSnailShellSpinDashState || state is CSnailShellSpinSlowState;
 	}
 
-	public override string getMaverickPrefix() {
-		return "csnail";
+	public override string getSprite(string spriteName) {
+		if (noShell && Global.sprites.ContainsKey("csnail_noshell_" + spriteName)) {
+			return "csnail_noshell_" + spriteName;
+		}
+		return "csnail_" + spriteName;
 	}
+	public override string getMaverickPrefix() => "csnail";
 
 	public override float getRunSpeed() {
 		return (noShell ? 100 : 75) * getRunDebuffs();
@@ -367,7 +382,7 @@ public class CSnailShootState : SnailMState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -387,7 +402,6 @@ public class CSnailShellState : SnailMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 		if (inTransition()) return;
 		maverick.useGravity = true;
 		maverick.turnToInput(input, player);
@@ -478,7 +492,7 @@ public class CSnailShellSpinDashState : SnailMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
+
 		if (shell != null) {
 			shell.incPos(maverick.deltaPos);
 			shell.xDir = maverick.xDir;
@@ -719,10 +733,6 @@ public class CSnailWeaknessState : SnailMState {
 			return;
 		}
 
-		if (!CristarMymine.noShell) {
-			CristarMymine.removeShell();
-		}
-
 		hurtSpeed = Helpers.toZero(hurtSpeed, 600 * Global.spf, 1);
 		maverick.move(new Point(hurtSpeed * maverick.xDir, 0));
 
@@ -765,21 +775,42 @@ public class CSnailDashState : SnailMState {
 
 		var hitGround = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 5, 20);
 		if (hitGround == null) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 
 		var hitWall = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 2, -5);
 		if (hitWall?.isSideWallHit() == true) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 
 		maverick.move(move);
 
 		if (stateTime > 0.6 || (stateTime > 0.1f && !input.isHeld(Control.Dash, player))) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
+	}
+}
+
+public class CrystalSnailWeapon : MaverickWeapon {
+	public static CrystalSnailWeapon netWeapon = new();
+
+	public CrystalSnailWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.CrystalSnail;
+		weaponSlotIndex = 81;
+		displayName = "Crystal Snail";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new CrystalSnail(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

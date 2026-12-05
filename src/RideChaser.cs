@@ -34,6 +34,7 @@ public class RideChaser : Actor, IDamagable {
 		this.neutralId = neutralId;
 		useFrameProjs = true;
 		splashable = true;
+		gravityWellable = true;
 
 		Global.level.addGameObject(this);
 

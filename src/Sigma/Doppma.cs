@@ -149,7 +149,7 @@ public class Doppma : BaseSigma {
 			MeleeIds.Shield => new GenericMeleeProj(
 				new Weapon(), pos, ProjIds.Sigma3ShieldBlock, player,
 				damage: 0, flinch: 0, hitCooldown: 60,
-				isDeflectShield: true,
+				isShield: true, isDeflectShield: true,
 				addToLevel: addToLevel
 			) {
 				highPiority = true
@@ -195,7 +195,7 @@ public class Doppma : BaseSigma {
 			if (mw.maverick != null) {
 				changeState(new CallDownMaverick(mw.maverick, true, false), true);
 			}
-			mw.summon(player, pos, xDir);
+			mw.summon(this, pos, xDir);
 			player.changeToSigmaSlot();
 		}
 		if (charState is not LadderClimb) {

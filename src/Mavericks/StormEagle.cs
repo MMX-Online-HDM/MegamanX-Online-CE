@@ -8,10 +8,11 @@ public class StormEagle : Maverick {
 	public StormEDiveWeapon diveWeapon;
 
 	public StormEagle(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(StormEAirShootState), new(120, true, true) },
@@ -28,7 +29,6 @@ public class StormEagle : Maverick {
 		weakWeaponId = WeaponIds.ChameleonSting;
 		weakMaverickWeaponId = WeaponIds.StingChameleon;
 
-		netOwner = player;
 		cActorId = CActorIds.RideArmor;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
@@ -41,6 +41,13 @@ public class StormEagle : Maverick {
 		height = 44;
 	}
 
+	[RpcCreateActor(CActorIds.SigmaStormEagle)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new StormEagle(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 	public override void update() {
 		base.update();
 
@@ -50,32 +57,23 @@ public class StormEagle : Maverick {
 		} else {
 			spriteFrameToSounds.Clear();
 		}
+	}
 
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (shootPressed()) {
-					changeState(getShootState());
-				}
-				if (specialPressed()) {
-					changeState(new StormEEggState(true));
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new StormEGustState());
-				}
-			} else if (state is MJump || state is MFall) {
-				if (input.isPressed(Control.Dash, player)) {
-					changeState(new StormEDiveState());
-				}
-			} else if (state is MFly) {
-				if (shootPressed()) {
-					changeState(new StormEAirShootState());
-				}
-				if (specialPressed()) {
-					changeState(new StormEEggState(false));
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new StormEDiveState());
-				}
+	public override bool attackCtrl() {
+		if (shootPressed()) {
+			if (changeState(getShootState())) return true;
+		}
+		if (specialPressed()) {
+			if (changeState(new StormEEggState(grounded))) return true;
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			if (!grounded) {
+				if (changeState(new StormEGustState())) return true;
+			} else {
+				if (changeState(new StormEDiveState())) return true;
 			}
 		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -366,7 +364,6 @@ public class StormEDiveState : SEagleMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (reverse) {
 			diveVel.y -= incAmount * Global.spf;
@@ -390,7 +387,7 @@ public class StormEDiveState : SEagleMState {
 		maverick.move(finalDiveVel);
 
 		if (maverick.grounded) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 
@@ -558,5 +555,25 @@ public class StormEJumpAI : SEagleMState {
 		maverick.vel.y = -maverick.getJumpPower() * 1.25f;
 	}
 }
-
 #endregion
+
+public class StormEagleWeapon : MaverickWeapon {
+	public static StormEagleWeapon netWeapon = new();
+
+	public StormEagleWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.StormEagle;
+		weaponSlotIndex = 72;
+		displayName = "Storm Eagle";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new ChillPenguin(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

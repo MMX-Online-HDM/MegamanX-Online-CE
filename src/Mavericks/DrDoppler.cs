@@ -8,11 +8,13 @@ public class DrDoppler : Maverick {
 	public Weapon? meleeWeapon;
 	public int ballType;
 	public float targetTime;
+
 	public DrDoppler(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(45, true) },
@@ -29,19 +31,25 @@ public class DrDoppler : Maverick {
 		weakWeaponId = WeaponIds.AcidBurst;
 		weakMaverickWeaponId = WeaponIds.ToxicSeahorse;
 
-		netOwner = player;
-		cActorId = CActorIds.SigmaPuppetDoppler;
+		cActorId = CActorIds.SigmaDrDoppler;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
 		usesAmmo = true;
 		canHealAmmo = true;
-		ammo = 32;
-		maxAmmo = 32;
-		grayAmmoLevel = 8;
+		ammo = 28;
+		maxAmmo = 28;
+		grayAmmoLevel = 4;
 		barIndexes = (66, 55);
 		gameMavs = GameMavs.X3;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaDrDoppler)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new DrDoppler(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
@@ -54,41 +62,40 @@ public class DrDoppler : Maverick {
 			drainAmmo(2);
 		}
 		Helpers.decrementFrames(ref targetTime);
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (input.isPressed(Control.Special2, player)) {
-				if (state is not StingCClimb && grounded) {
-					ballType++;
-					if (ballType == 2) {
-						ballType = 0;
-					}
-					if (ballType == 1) {
-						Global.level.gameMode.setHUDErrorMessage(
-							player, "Switched to Neurocomputer Vaccine.", false, true
-						);
-						if (player.weapon is DrDopplerWeapon ddw) {
-							ddw.ballType = 1;
-						}
-					} else {
-						Global.level.gameMode.setHUDErrorMessage(
-							player, "Switched to Neurocomputer Shock Gun.", false, true
-						);
-						if (player.weapon is DrDopplerWeapon ddw) {
-							ddw.ballType = 0;
-						}
-					}
-				}
-			}
-		}
 	}
 	
 
 	public override bool attackCtrl() {
+		if (input.isPressed(Control.Special1, player) && input.getYDir(player) == -1) {
+			if (state is not StingCClimb && grounded) {
+				ballType++;
+				if (ballType == 2) {
+					ballType = 0;
+				}
+				if (ballType == 1) {
+					Global.level.gameMode.setHUDErrorMessage(
+						player, "Switched to Neurocomputer Vaccine.", false, true
+					);
+					if (player.weapon is DrDopplerWeapon ddw) {
+						ddw.ballType = 1;
+					}
+				} else {
+					Global.level.gameMode.setHUDErrorMessage(
+						player, "Switched to Neurocomputer Shock Gun.", false, true
+					);
+					if (player.weapon is DrDopplerWeapon ddw) {
+						ddw.ballType = 0;
+					}
+				}
+				return true;
+			}
+		}
 		if (input.isPressed(Control.Shoot, player)) {
 			return changeState(new DrDopplerShootState());
 		}
-		if (input.isPressed(Control.Special1, player) && ammo >= 8) {
+		if (input.isPressed(Control.Special1, player) && ammo >= 4) {
 			if (changeState(new DrDopplerAbsorbState())) {
-				deductAmmo(8);
+				deductAmmo(2);
 				return true;
 			}
 			return false;
@@ -272,7 +279,8 @@ public class DrDopplerMState : MaverickState {
 public class DrDopplerShootState : DrDopplerMState {
 
 	public DrDopplerShootState() : base("shoot") {
-		attackCtrl = true;
+		airMove = true;
+		canJump = true;
 	}
 
 	public override void update() {
@@ -317,6 +325,7 @@ public class DrDopplerShootState : DrDopplerMState {
 public class DrDopplerDashStartState : DrDopplerMState {
 	public DrDopplerDashStartState() : base("dash_charge") {
 		stopMoving = true;
+		useGravity = false;
 		enterSound = "ryuenjin";
 	}
 
@@ -333,6 +342,7 @@ public class DrDopplerDashState : DrDopplerMState {
 	float soundTime;
 	public DrDopplerDashState() : base("dash", "dash_start") {
 		stopMoving = true;
+		useGravity = false;
 	}
 
 	public override void update() {
@@ -379,7 +389,7 @@ public class DrDopplerDashState : DrDopplerMState {
 		maverick.move(move);
 
 		if (stateTime > 1.25f || input.isPressed(Control.Dash, player)) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 	}
@@ -454,5 +464,27 @@ public class DrDopplerUncoatState : DrDopplerMState {
 			once = true;
 			new Anim(maverick.getFirstPOIOrDefault(), "drdoppler_coat", maverick.xDir, player.getNextActorNetId(), true, sendRpc: true) { vel = new Point(maverick.xDir * 50, 0) };
 		}
+	}
+}
+
+public class DrDopplerWeapon : MaverickWeapon {
+	public static DrDopplerWeapon netWeapon = new();
+
+	public int ballType; // 0 = shock gun, 1 = vaccine
+	public DrDopplerWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.DrDoppler;
+		weaponSlotIndex = 92;
+		displayName = "Dr. Doppler";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new DrDoppler(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

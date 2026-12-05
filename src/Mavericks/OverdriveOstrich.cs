@@ -5,7 +5,6 @@ namespace MMXOnline;
 
 public class OverdriveOstrich : Maverick {
 	public static Weapon getWeapon() { return new Weapon(WeaponIds.OverdriveOGeneric, 149); }
-
 	public float dashDist;
 	public float baseSpeed = 0;
 	public float accSpeed;
@@ -13,14 +12,14 @@ public class OverdriveOstrich : Maverick {
 	public float crystalizeCooldown;
 
 	public OverdriveOstrich(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(OverdriveOShootState), new(45, true) },
-			{ typeof(OverdriveOShoot2State), new(2 * 60, true, true) },
 			{ typeof(OverdriveOJumpKickState), new(60, true, true) }
 		};
 
@@ -30,17 +29,31 @@ public class OverdriveOstrich : Maverick {
 		weakWeaponId = WeaponIds.CrystalHunter;
 		weakMaverickWeaponId = WeaponIds.CrystalSnail;
 
-		netOwner = player;
 		cActorId = CActorIds.SigmaOverdriveOstrich;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
+
+		usesAmmo = true;
+		canHealAmmo = true;
+		ammo = 10;
+		maxAmmo = 10;
+		ammoRoundDown = true;
+		barIndexes = (13, 13);
 		gameMavs = GameMavs.X2;
+	}
+	
+	[RpcCreateActor(CActorIds.SigmaOverdriveOstrich)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new OverdriveOstrich(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
 		base.update();
 		if (!ownedByLocalPlayer) return;
+		rechargeAmmo(5);
 		subtractTargetDistance = 50;
 		Helpers.decrementTime(ref crystalizeCooldown);
 
@@ -53,7 +66,9 @@ public class OverdriveOstrich : Maverick {
 		if (state is MRun) {
 			dashDist += accSpeed * Global.spf;
 			accSpeed += Global.spf * 800;
-			if (accSpeed > 300) accSpeed = 300;
+			if (accSpeed > 300) {
+				accSpeed = 300;
+			}
 		}
 
 		// Momentum carrying states
@@ -74,24 +89,19 @@ public class OverdriveOstrich : Maverick {
 				move(moveAmount);
 			}
 		}
+	}
 
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new OverdriveOShootState());
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(new OverdriveOShoot2State());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new OverdriveOJumpKickState());
-				}
-			} else if (state is MJump || state is MFall) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new OverdriveOShootState());
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(new OverdriveOShoot2State());
-				}
-			}
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			if (changeState(new OverdriveOShootState())) return true;
 		}
+		if (input.isPressed(Control.Special1, player) && ammo >= maxAmmo) {
+			if (changeState(new OverdriveOShoot2State())) return true;
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			if (changeState(new OverdriveOJumpKickState())) return true;
+		}
+		return base.attackCtrl();
 	}
 
 	public float dustSpeed { get { return 300; } }
@@ -101,9 +111,9 @@ public class OverdriveOstrich : Maverick {
 
 	public override float getRunSpeed() {
 		float speed = baseSpeed + accSpeed;
-		if (state is MRun or OverdriveOSkidState or OverdriveOShootState or OverdriveOShoot2State)
-		return speed * getRunDebuffs();
-		else
+		if (state is MRun or OverdriveOSkidState or OverdriveOShootState or OverdriveOShoot2State) {
+			return speed * getRunDebuffs();
+		}
 		return Math.Max(100, speed) * getRunDebuffs();
 	}
 
@@ -322,6 +332,7 @@ public class OverdriveOShoot2State : OOstrichMState {
 		Point? shootPos = maverick.getFirstPOI();
 		if (!shotOnce && shootPos != null) {
 			shotOnce = true;
+			maverick.deductAmmo(maverick.maxAmmo);
 			maverick.playSound("overdriveoShoot2", sendRpc: true);
 			for (int i = 0; i < 5; i++) {
 				new OverdriveOSonicSlicerUpProj(
@@ -432,5 +443,26 @@ public class OverdriveOCrystalizedState : OOstrichMState {
 	public override void onExit(MaverickState newState) {
 		base.onExit(newState);
 		sonicOstreague.crystalizeCooldown = 2;
+	}
+}
+
+public class OverdriveOstrichWeapon : MaverickWeapon {
+	public static OverdriveOstrichWeapon netWeapon = new();
+
+	public OverdriveOstrichWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.OverdriveOstrich;
+		weaponSlotIndex = 82;
+		displayName = "Overdrive Ostrich";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new OverdriveOstrich(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

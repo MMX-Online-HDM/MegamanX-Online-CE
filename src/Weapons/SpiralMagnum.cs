@@ -199,7 +199,7 @@ public class SpiralMagnumProj : Projectile {
 		isHyper = axl?.isWhiteAxl() == true;
 		isScoped = type == 1;
 		maxTime = float.MaxValue;
-		maxDist = Global.screenW / 2;
+		maxDist = 112;
 		if (isHyper) {
 			maxDist *= 2;
 		}

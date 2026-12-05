@@ -60,6 +60,8 @@ public partial class Level {
 	public List<NavMeshNode> navMeshNodes = new List<NavMeshNode>();
 	public List<ItemSpawner> itemSpawners = new List<ItemSpawner>();
 	public List<Gate> gates = new List<Gate>();
+	public List<ActorSpawner> actorSpawners = new List<ActorSpawner>();
+	public List<ActorSpawner> vehicleSpawners = new List<ActorSpawner>();
 	public List<ActorSpawner> enemySpawners = new List<ActorSpawner>();
 	public List<PickupSpawner> pickupSpawners = new List<PickupSpawner>();
 
@@ -721,20 +723,22 @@ public partial class Level {
 				if (!pickupRestricted(instance) && !server.disableVehicles) {
 					string raType = instance.properties?.raType ?? "n";
 					bool isPlat = instance.properties?.isPlat ?? false;
-					(int rideArmorType, int altRide) = raType.ToLower() switch {
-						"n" => (0, 0),
-						"k" => (1, 0),
-						"h" => (2, 0),
-						"f" => (3, 0),
-						"g" => (4, 0),
-						"d" => (5, 0),
-						"b" => (6, 2),
-						_ => (0, 0)
+					(string rideArmorType, int altRide) = raType.ToLower() switch {
+						"n" => ("n", 0),
+						"k" => ("k", 0),
+						"h" => ("h", 0),
+						"f" => ("f", 0),
+						"g" => ("g", 0),
+						"d" => ("d", 0),
+						"b" => ("b", 2),
+						_ => ("n", 0)
 					};
-					var spawner = new ItemSpawner(pos, typeof(RideArmor), rideArmorType, 60, xDir);
-					spawner.isPlat = isPlat;
-					spawner.altRide = altRide;
-					itemSpawners.Add(spawner);
+					var spawner = new ActorSpawner(
+						[$"ride_armor_{rideArmorType}", "ride_armor"],
+						pos, xDir, -1, 60 * 60,
+						[1, (byte)(isPlat ? 1 : 0)]
+					);
+					vehicleSpawners.Add(spawner);
 				}
 			} else if (objectName == "ride chaser") {
 				supportsRideChasers = true;
@@ -1856,11 +1860,17 @@ public partial class Level {
 		foreach (ItemSpawner itemSpawner in itemSpawners) {
 			itemSpawner.update();
 		}
-		foreach (PickupSpawner pickupSpawner in pickupSpawners) {
-			pickupSpawner.update();
+		foreach (ActorSpawner spawner in actorSpawners) {
+			spawner.update();
 		}
-		foreach (ActorSpawner enemySpawner in enemySpawners) {
-			enemySpawner.update();
+		foreach (ActorSpawner spawner in vehicleSpawners) {
+			spawner.update();
+		}
+		foreach (ActorSpawner spawner in enemySpawners) {
+			spawner.update();
+		}
+		foreach (PickupSpawner spawner in pickupSpawners) {
+			spawner.update();
 		}
 
 		// This would mostly be reliable to sync based on time.
