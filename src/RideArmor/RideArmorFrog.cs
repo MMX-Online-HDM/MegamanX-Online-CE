@@ -18,7 +18,7 @@ public class RArmorFrog : RideArmor {
 	
 	public override string getSprite(string spriteName) => $"frog_{spriteName}";
 
-	[RpcCreateActor(CActorIds.RideArmorKangaroo)]
+	[RpcCreateActor(CActorIds.RideArmorFrog)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
 		return new RArmorFrog(
 			arg.pos, arg.player, arg.extraData[1] == 1,

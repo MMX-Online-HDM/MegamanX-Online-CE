@@ -260,13 +260,13 @@ public delegate Actor ActorRpcCreate(ActorRpcParameters arg);
 
 [AttributeUsage(AttributeTargets.Method)]
 public class RpcCreateActorAttribute : Attribute {
-	public int[] actorIds;
+	public CActorIds[] actorIds;
 
 	public RpcCreateActorAttribute(params int[] actorIds) {
-		this.actorIds = actorIds;
+		this.actorIds = actorIds.Cast<CActorIds>().ToArray();
 	}
 	public RpcCreateActorAttribute(params CActorIds[] actorIds) {
-		this.actorIds = actorIds.Cast<int>().ToArray();
+		this.actorIds = actorIds;
 	}
 
 	public static void populateInvokeList(bool isFirstLoad = false) {
@@ -298,15 +298,17 @@ public class RpcCreateActorAttribute : Attribute {
 				throw new Exception($"Error parsing CreateActor function on {attrib.actorIds[0]}");
 			}
 			// Iterate each projId.
-			foreach (int actorId in attrib.actorIds) {
+			foreach (CActorIds actorId in attrib.actorIds) {
+				// Int cast.
+				int intId = (int)actorId;
 				// Avoid duplicates.
-				if (RPCCreateActor.functs.ContainsKey(actorId) && isFirstLoad) {
-					throw new Exception($"Error on CreateProj attrib, {actorId} already exists.");
+				if (RPCCreateActor.functs.ContainsKey(intId) && isFirstLoad) {
+					throw new Exception($"Error on CreateActor attrib, {actorId} already exists.");
 				} else {
-					RPCCreateActor.functs.Remove(actorId);
+					RPCCreateActor.functs.Remove(intId);
 				}
 				// Add to main list.
-				RPCCreateActor.functs.Add(actorId, value);
+				RPCCreateActor.functs.Add(intId, value);
 			}
 		}
 	}
