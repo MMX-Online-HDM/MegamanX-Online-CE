@@ -76,7 +76,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		Point pos, Player owner, bool isPlatform, ushort? netId,
 		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
 	) : base(
-		"ridearmor_idle", pos, netId, owner.ownedByLocalPlayer, !addToLevel
+		"ra_chimera_idle", pos, netId, owner.ownedByLocalPlayer, !addToLevel
 	) {
 		// Object flags.
 		hasStateMachine = true;
@@ -395,7 +395,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 
 	// Sprites.
-	public virtual string getSprite(string spriteName) => $"ridearmor_{spriteName}";
+	public virtual string getSprite(string spriteName) => $"c{spriteName}";
 
 	public void changeSpriteFromName(string spriteName, bool resetFrame) {
 		changeSprite(getSprite(spriteName), resetFrame);
