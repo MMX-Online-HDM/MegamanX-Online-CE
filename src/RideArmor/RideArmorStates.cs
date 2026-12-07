@@ -53,6 +53,7 @@ public class RideArmorState {
 	public bool exitOnAirborne;
 	public bool canUseDashSpeed;
 	public bool forceAirborne;
+	public bool once;
 
 	public RideArmorState(
 		string sprite,

@@ -141,7 +141,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
     public virtual RideArmorState getIdleState(string tspr = "") => new RAIdle(tspr);
 	public virtual RideArmorState getDashState(string dashControl) => new RADash(dashControl);
 	public virtual RideArmorState getWalkState(string tspr = "") => new RAWalk(tspr);
-	public virtual RideArmorState getJumpState() => new RAJump();
+	public virtual RideArmorState getJumpState(string tspr = "") => new RAJump("");
 	public virtual RideArmorState getAirJumpState() => new RAJump();
 	public virtual RideArmorState getFallState() => new RAFall();
 	public virtual RideArmorState getLandState() => new RALand();
@@ -250,7 +250,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				isDashing = (
 					isDashing || player.dashPressed(out _) && canDash()
 				);
-				changeState(getJumpState());
+				changeState(getJumpState("jump_start"));
 				return true;
 			}
 			if (player.dashPressed(out string dashControl) && canDash()) {
@@ -356,25 +356,20 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		float xPos = 24;
 		float xPos2 = 12;
 		float yPos = -35;
-		if (sprite.name.Contains("land") && sprite.frameIndex == 0 && !onceSmoke) {
-			onceSmoke = true;
-			new Anim(
-				pos.addxy(xPos * xDir, yPos), "torpedo_smoke", xDir,
-				player.getNextActorNetId(), true, sendRpc: true
-			) {  vel = new Point(25 * xDir, 25) };
-			new Anim(
-				pos.addxy(xPos2 * xDir, yPos), "torpedo_smoke", xDir,
-				player.getNextActorNetId(), true, sendRpc: true
-			) {  vel = new Point(25 * xDir, 25) };
-		}
-		if (!sprite.name.Contains("attack_dash")) {
-			onceSmoke = false;
-		}
+		new Anim(
+			pos.addxy(xPos * xDir, yPos), "torpedo_smoke", xDir,
+			player.getNextActorNetId(), true, sendRpc: true
+		) {  vel = new Point(25 * xDir, 25) };
+		new Anim(
+			pos.addxy(xPos2 * xDir, yPos), "torpedo_smoke", xDir,
+			player.getNextActorNetId(), true, sendRpc: true
+		) {  vel = new Point(25 * xDir, 25) };
 	}
 	
 	// Events.
 	public virtual void onLanding() {
 		playSound("crash", sendRpc: true);
+		landingSmokeAnim();
 	}
 
 	// Sprites.
