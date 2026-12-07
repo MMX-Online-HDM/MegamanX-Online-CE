@@ -363,10 +363,14 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		}
 		changeState(idleState, false);
 	}
-	public virtual Point getLandDustEffectPos(int i) {
+	public virtual Point getLandDustEffectPos() {
 		float XPos = 24;
 		float yPos = -35;
 		return pos.addxy(XPos * xDir, yPos);
+	}
+	public virtual Point getDashDustEffectPos(int xDir) {
+		float dashXPos = -24;
+		return pos.addxy(dashXPos * xDir + (5 * xDir), -4);
 	}
 	public virtual void landingSmokeAnim() {
 		float XPos = 24;

@@ -16,6 +16,7 @@ public class RArmorBlackbear : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorBlackBear;
+		vanillaLikeHover = true;
 		
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
@@ -26,6 +27,9 @@ public class RArmorBlackbear : RideArmor {
 	
 	// TODO: Rename this to a proper name.
 	public override string getSprite(string spriteName) => $"ridearmor_{spriteName}";
+	public override string explosionPieceName(string spriteName) {
+		return "ridearmor_" + "pieces";
+	}
 	public override int getHitboxMeleeId(Collider hitbox) {
 		return (int)(sprite.name switch {
 			"ridearmor_attack" => MeleeIds.Punch,
@@ -104,39 +108,6 @@ public class RArmorEG01 : RideArmor {
 	[CreateLocalActor("ride_armor_eg01")]
 	public static Actor localInvoke(ActorLocalParameters arg, bool sendRpc) {
 		return new RArmorEG01(
-			arg.pos, arg.player, arg.extraData[0] == 1,
-			arg.netId, arg.neutralId, sendRpc
-		);
-	}
-}
-
-public class RArmorKangaroo : RideArmor {
-	public RArmorKangaroo(
-		Point pos, Player owner, bool isPlatform, ushort? netId,
-		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
-	) : base(
-		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
-	) {
-		cActorId = CActorIds.RideArmorKangaroo;
-
-		if (sendRpc) {
-			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
-		}
-	}
-	
-	public override string getSprite(string spriteName) => $"kangaroo_{spriteName}";
-
-	[RpcCreateActor(CActorIds.RideArmorKangaroo)]
-	public static Actor rpcInvoke(ActorRpcParameters arg) {
-		return new RArmorKangaroo(
-			arg.pos, arg.player, arg.extraData[1] == 1,
-			arg.netId, arg.extraData[0]
-		);
-	}
-
-	[CreateLocalActor("ride_armor_k")]
-	public static Actor localInvoke(ActorLocalParameters arg, bool sendRpc) {
-		return new RArmorKangaroo(
 			arg.pos, arg.player, arg.extraData[0] == 1,
 			arg.netId, arg.neutralId, sendRpc
 		);
