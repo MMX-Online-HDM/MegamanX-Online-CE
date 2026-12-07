@@ -22,12 +22,19 @@ public class RArmorFrog : RideArmor {
 	) {
 		cActorId = CActorIds.RideArmorFrog;
 		swimLikeFrog = true;
+
+		spriteFrameToSounds["frog_run/4"] = "ridewalk2X3";
+		spriteFrameToSounds["frog_run/9"] = "ridewalkX3";
+
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
 	}
 	
 	public override string getSprite(string spriteName) => $"frog_{spriteName}";
+	public override string explosionPieceName(string spriteName) {
+		return "frog_" + "pieces";
+	}
 
 	[RpcCreateActor(CActorIds.RideArmorFrog)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
@@ -176,9 +183,6 @@ public class RArmorFrog : RideArmor {
                 changeSpriteFromName("swim", false);
 			}
 		}
-	}
-	public override string explosionPieceName(string spriteName) {
-		return "frog_" + "pieces";
 	}
 	public override int getHitboxMeleeId(Collider hitbox) {
 		bool canDamage = vel.y > 150;
