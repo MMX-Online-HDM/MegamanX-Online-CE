@@ -244,7 +244,7 @@ public class FrogState : RideArmorState {
 				if (frog.canMove()) { move.x = runSpeed * ixDir; }
 			}
 			if (move.magnitude > 0) {
-				frog.movePoint(move);
+				frog.moveXY(move.x, 0);
 			}
 		}
 	}
