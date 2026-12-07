@@ -1735,8 +1735,13 @@ public partial class Player {
 			throw new Exception("Error: Non-valid char ID: " + spawnCharNum);
 		}
 		if (retChar is Vile vile) {
-			if (isVileMK5) vile.vileForm = 2;
-			else if (isVileMK2) vile.vileForm = 1;
+			if (isVileMK5) {
+				vile.vileForm = 2;
+				vile.isPuppeteer = true;
+			}
+			else if (isVileMK2) {
+				vile.vileForm = 1;
+			}
 		}
 		retChar.addTransformAnim();
 		retChar.linkedDna = dnaCore;
@@ -2359,6 +2364,7 @@ public partial class Player {
 		}
 		if (toMK5) {
 			vile.vileForm = 2;
+			vile.isPuppeteer = true;
 		} else {
 			vile.vileForm = 1;
 		}

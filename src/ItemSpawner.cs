@@ -52,7 +52,7 @@ public class ItemSpawner {
 				neutralId: (byte)id, sendRpc: true
 			);
 			ra.xDir = xDir;
-			ra.ownedByMK5 = isPlat;
+			ra.isPlatformRide = isPlat;
 		}
 	}
 

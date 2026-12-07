@@ -11,7 +11,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public Character? character;
 	public Player player => character?.player ?? owner;
 	public RideArmorState state;
-	public bool changedStateInFrame;
 	public Input nullInput = new(false);
 	public Input input => player?.input ?? nullInput;
 
@@ -36,7 +35,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public string healSound = "heal";
 
 	// Mode flags.
-	public bool ownedByMK5;
+	public bool isPlatformRide;
 	public bool neutralClaimed;
 	public byte? neutralId;
 
@@ -48,11 +47,18 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	// Etc.
 	public bool isExploding;
 	public float enterCooldown;
+
+	// Attacks.
 	public float shootAnimTime;
+	public float invulnTime;
+
+	// Controls.
 	public float isSpawningTime;
 	public bool vanillaLikeHover;
 	public bool swimLikeFrog;
 	public bool flyLikeHawk;
+
+	// Hover.
 	public Anim? hoverExhaust;
 	public bool regularHovering;
 	public bool hoveredOnce;
@@ -68,9 +74,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public float bounceSwimTime;
 	public bool lastFrameWasUnderwater;
 	public bool onceSmoke;
-	public bool onceFilled;
-
-	public float invulnTime;
 
 	public RideArmor(
 		Point pos, Player owner, bool isPlatform, ushort? netId,
@@ -91,7 +94,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (neutralId != 255) {
 			this.neutralId = neutralId;
 		}
-		ownedByMK5 = isPlatform;
+		isPlatformRide = isPlatform;
 		state = new RALimbo();
 		state.ride = this;
 		if (ownedByLocalPlayer) {
@@ -101,7 +104,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		health = maxHealth;
 
 		isSpawningTime = 60;
-		
 	}
 
 	public static RideArmor createFromType(
@@ -135,10 +137,19 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		];
 	}
 
+	// States.
+    public virtual RideArmorState getIdleState(string tspr = "") => new RAIdle(tspr);
+	public virtual RideArmorState getDashState(string dashControl) => new RADash(dashControl);
+	public virtual RideArmorState getWalkState(string tspr = "") => new RAWalk(tspr);
+	public virtual RideArmorState getJumpState() => new RAJump();
+	public virtual RideArmorState getAirJumpState() => new RAJump();
+	public virtual RideArmorState getFallState() => new RAFall();
+	public virtual RideArmorState getLandState() => new RALand();
+	public virtual RideArmorState getTauntState() => new RATaunt();
+
 	// Update.
 	public override void preUpdate() {
 		base.preUpdate();
-		changedStateInFrame = false;
 		updateProjectileCooldown();
 		Helpers.decrementFrames(ref enterCooldown);
 		Helpers.decrementFrames(ref isSpawningTime);
@@ -159,7 +170,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		base.postUpdate();
 		if (!ownedByLocalPlayer) { return; }
 		// Stop dash on ground.
-		if (grounded && !state.useDashJumpSpeed) {
+		if (grounded && !state.canUseDashSpeed) {
 			isDashing = false;
 		}
 		if (sprite.name.Contains("attack")) {
@@ -174,12 +185,12 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			return false;
 		}
 		if (state.exitOnLanding && grounded) {
-			landingCode();
+			changeState(getLandState());
 			onLanding();
 			return true;
 		}
 		if (state.exitOnAirborne && !grounded) {
-			changeState(new RAFall());
+			changeState(getFallState());
 			return true;
 		}
 		if (state.canStopJump &&
@@ -196,7 +207,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (state.canJump && grounded) {
 			if (input.isPressed(Control.Jump, player)) {
 				grounded = false;
-				if (input.isHeld(Control.Dash, player) && state.useDashJumpSpeed) {
+				if (input.isHeld(Control.Dash, player) && state.canUseDashSpeed) {
 					isDashing = true;
 				}
 				if (state.canStopJump) {
@@ -220,7 +231,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (xDpadDir != 0) {
 			float moveSpeed = 0;
 			if (canMove()) {
-				if (state.useDashJumpSpeed) {
+				if (state.canUseDashSpeed) {
 					moveSpeed = getDashOrRunSpeed() * xDpadDir;
 				} else {
 					moveSpeed = getRunSpeed() * xDpadDir;
@@ -243,11 +254,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				return true;
 			}
 			if (player.dashPressed(out string dashControl) && canDash()) {
-				changeState(getDashState(dashControl), true);
+				changeState(getDashState(dashControl));
 				return true;
 			}
 			if (input.isPressed(Control.Taunt, player)) {
-				changeState(new RATaunt());
+				changeState(getTauntState());
 				return true;
 			}
 		}
@@ -255,9 +266,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual bool attackCtrl() {
-		if (input.isPressed(Control.Shoot, player) && state is not RADash) {
-			changeState(new RAAttack(), true);
-		}
 		return false;
 	}
 
@@ -277,17 +285,13 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	public virtual void changeToIdleOrFall(string transitionSprite = "") {
 		if (grounded) {
-			RideArmorState idleState = new RAIdle();
-			if (transitionSprite != "") {
-				idleState.sprite = transitionSprite;
-				idleState.transitionSprite = transitionSprite;
-			}
+			RideArmorState idleState = getIdleState(transitionSprite);
 			changeState(idleState);
 		} else {
 			if (vel.y * gravityModifier < 0 && state.canStopJump && !state.stoppedJump) {
-				changeState(new RAJump());
+				changeState(getJumpState());
 			} else {
-				changeState(new RAFall());
+				changeState(getFallState());
 			}
 		}
 	}
@@ -324,12 +328,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		state.postUpdate();
 	}
 
-	public bool changeState(RideArmorState newState, bool forceChange = false) {
+	public bool changeState(RideArmorState newState) {
 		newState.ride = this;
-		if (!forceChange && (state.GetType() == newState.GetType() || changedStateInFrame)
-		) {
-			return false;
-		}
+
 		if (newState.sprite != "") {
 			changeSpriteFromName(newState.sprite, true);
 		}
@@ -344,50 +345,32 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		newState.onEnter(oldState);
 		return true;
 	}
-	public virtual void landingCode(bool useSound = true) {
-		if (player == null) return;
 
-		if (useSound) playSound("ridewalk", sendRpc: true);
-		new Anim(pos.addxy(-15 * xDir, 0), "dust", 1, player.getNextActorNetId(), true, true, true);
-		new Anim(pos.addxy(10 * xDir, 0), "dust", 1, player.getNextActorNetId(), true, true, true);
-
-		if (grounded && (input.getXDir(player) != 0)) {
-			changeState(getRunState("land"));
-			return;
-		}
-
-		RideArmorState idleState = getIdleState();
-		idleState.transitionSprite = "land";
-		if (idleState.transitionSprite != "") {
-			idleState.sprite = idleState.transitionSprite;
-		}
-		changeState(idleState, false);
-	}
 	public virtual Point getLandDustEffectPos(int i) {
-		float XPos = 24;
+		float xPos = 24;
 		float yPos = -35;
-		return pos.addxy(XPos * xDir, yPos);
+		return pos.addxy(xPos * xDir, yPos);
 	}
+
 	public virtual void landingSmokeAnim() {
-		float XPos = 24;
-		float XPos2 = 12;
-		float YPos = -35;
+		float xPos = 24;
+		float xPos2 = 12;
+		float yPos = -35;
 		if (sprite.name.Contains("land") && sprite.frameIndex == 0 && !onceSmoke) {
 			onceSmoke = true;
-			new Anim(pos.addxy(XPos * xDir, YPos), "torpedo_smoke", xDir, player.getNextActorNetId(), true, sendRpc: true) {  vel = new Point(25 * xDir, 25) };
-			new Anim(pos.addxy(XPos2 * xDir, YPos), "torpedo_smoke", xDir, player.getNextActorNetId(), true, sendRpc: true) {  vel = new Point(25 * xDir, 25) };
+			new Anim(
+				pos.addxy(xPos * xDir, yPos), "torpedo_smoke", xDir,
+				player.getNextActorNetId(), true, sendRpc: true
+			) {  vel = new Point(25 * xDir, 25) };
+			new Anim(
+				pos.addxy(xPos2 * xDir, yPos), "torpedo_smoke", xDir,
+				player.getNextActorNetId(), true, sendRpc: true
+			) {  vel = new Point(25 * xDir, 25) };
 		}
 		if (!sprite.name.Contains("attack_dash")) {
 			onceSmoke = false;
 		}
 	}
-    public virtual RideArmorState getIdleState() => new RAIdle();
-	public virtual RideArmorState getDashState(string dashControl) => new RADash(dashControl);
-	public virtual RideArmorState getRunState(string transitionSprite = "") => new RAWalk(transitionSprite);
-	public virtual RideArmorState getJumpState() => new RAJumpStart();
-	public virtual RideArmorState getAirJumpState() => new RAJump();
-	public virtual RideArmorState getFallState() => new RAFall();
-	public virtual RideArmorState getTauntState() => new RATaunt();
 	
 	// Events.
 	public virtual void onLanding() {
@@ -520,18 +503,23 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	// Damagable stuff.
 	public virtual void applyDamage(float damage, Player owner, Actor? actor, int? weaponIndex, int? projId) {
-		if (!ownedByLocalPlayer) return;
-
+		if (!ownedByLocalPlayer) {
+			return;
+		}
 		if (damage > 0 && owner != null) {
 			addDamageTextHelper(owner, damage, maxHealth, true);
 		}
 
 		if (shieldHealth > 0) {
 			shieldHealth -= damage;
-			if (shieldHealth < 0) shieldHealth = 0;
-		} else {
-			health -= damage;
+			if (shieldHealth >= 0) {
+				damage = 0;
+			} else {
+				damage = - shieldHealth;
+				shieldHealth = 0;
+			}
 		}
+		health -= damage;
 
 		if ((damage > 0 || Damager.alwaysAssist(projId)) && owner != null && weaponIndex != null) {
 			damageHistory.Add(new DamageEvent(owner, weaponIndex.Value, projId, false, Global.time));
@@ -540,16 +528,21 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (health <= 0) {
 			health = 0;
 		}
-		if (health <= 0) {
+		if (health <= 0 && alive) {
+			alive = false;
 			int? assisterProjId = null;
 			int? assisterWeaponId = null;
 			Player? killer = null;
 			Player? assister = null;
-			getKillerAndAssister(player, ref killer, ref assister, ref weaponIndex, ref assisterProjId, ref assisterWeaponId);
+			getKillerAndAssister(
+				player, ref killer, ref assister, ref weaponIndex,
+				ref assisterProjId, ref assisterWeaponId
+			);
 			creditKill(killer, assister, weaponIndex);
 			explode();
 		}
 	}
+
 	public void explode(bool shrapnel = false) {
 		if (!ownedByLocalPlayer) return;
 		if (!isExploding) {
@@ -560,20 +553,28 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			destroySelf();
 		}
 	}
+
 	public virtual void explodeAnim(Point centerPos, bool shrapnel = false, string spriteName = "") {
 		if (!ownedByLocalPlayer) return;
 		if (netOwner != null) {
-			Global.level.addEffect(new ExplodeDieEffect(netOwner, centerPos, pos, getSprite(state.sprite), 1, zIndex, false, 15, 0.5f, false));
-			Anim.createGibEffect(explosionPieceName(spriteName), getCenterPos(), netOwner, sendRpc: true);
+			Global.level.addEffect(
+				new ExplodeDieEffect(netOwner, centerPos, pos,
+				getSprite(state.sprite), 1, zIndex, false, 15, 0.5f, false)
+			);
+			Anim.createGibEffect(
+				explosionPieceName(spriteName), getCenterPos(), netOwner, sendRpc: true
+			);
 		} 
 	}
+
 	public virtual string explosionPieceName(string spriteName) {
 		return spriteName + "pieces";
 	}
+
 	public virtual bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
-		if (Global.level.isRace()) return false;
-		if (character == null) return false;
-		if (invulnTime > 0) return false;
+		if (character == null || invulnTime > 0) {
+			return false;
+		}
 		return !character.isInvulnerable(true) && character.player.alliance != damagerAlliance;;
 	}
 	public virtual void heal(Player healer, float healAmount, bool drawHealText = true) {
@@ -672,11 +673,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public Point renderMiniHUD(Point offset) {
 		return offset;
 	}
+	// Draws blinking iframes and damage text.
 	public override void render(float x, float y) {
 		if (!shouldRender(x, y)) {
 			return;
 		}
-
 		float? savedAlpha = null;
 		if (invulnTime > 0) {
 			savedAlpha = alpha;
@@ -686,27 +687,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				alpha *= 0.85f;
 			}
 		}
-
 		base.render(x, y);
-
 		if (savedAlpha != null) {
 			alpha = savedAlpha.Value;
 		}
-
 		renderDamageText(35);
-
-		if (player != null && player.isMainPlayer) {
-			if (hoverTime > 0) {
-				float healthPct = Helpers.clamp01((60 - hoverTime) / 60);
-				float sy = -40;
-				float sx = 0;
-				if (xDir == -1) sx = 90;
-				drawFuelMeter(healthPct, sx, sy);
-			}
-		}
-
-		//Fonts.drawText(FontType.Green, state?.ToString(), pos.x, pos.y,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
-		Fonts.drawText(FontType.Green, sprite.name.ToString(), pos.x, pos.y + 10,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
 	}
 
 	// All the ride armors in the series.
@@ -720,8 +705,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		Kangaroo,
 		Hawk,
 		Frog,
-		Minishield,
-		shield,
+		MiniGoliath,
+		Goliath,
 		Cyclops,
 		Golem,
 		DevilBear,

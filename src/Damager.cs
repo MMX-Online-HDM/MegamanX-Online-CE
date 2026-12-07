@@ -627,7 +627,9 @@ public class Damager {
 				}
 			}
 
-			if (character is Vile { isVileMK2: true } && damage > 0 && !isArmorPiercing(projId)) {
+			if (character is Vile vileBs && (vileBs.isVileMK2 || vileBs.isExForm) &&
+				damage > 0 && !isArmorPiercing(projId)
+			) {
 				if (hitFromBehind(character, damagingActor, owner, projId)) {
 					damage--;
 
