@@ -100,17 +100,17 @@ public class RArmorHawk : RideArmor {
 	public override bool attackCtrl() {
 		if (shootPressed && shootCooldown <= 0 && missileCount > 0) {
 			if (grounded && state is not HawkDash and not RAWalk and not RAJumpStart) {
-				changeState(new HawkShoot(), true);
+				changeState(new HawkShoot());
 				return true;
 			} else if (!grounded) {
 				if (downHeld) {
-					changeState(new HawkAirShootDown(), true);
+					changeState(new HawkAirShootDown());
 					return true;
 				}
 			}
 		}
 		if (grenadesStocked > 0 && !grounded && specialHeld) {
-			changeState(new HawkAirShootGrenade(), true);
+			changeState(new HawkAirShootGrenade());
 		}
 		return false;
 	}
@@ -200,9 +200,9 @@ public class RArmorHawk : RideArmor {
 	}
 }
 
-public class hawkState : RideArmorState {
+public class HawkState : RideArmorState {
 	public RArmorHawk hawk = null!;
-	public hawkState(
+	public HawkState(
 		string sprite, string shootSprite = "",
 		string transitionSprite = ""
 	) : base(
@@ -214,7 +214,9 @@ public class hawkState : RideArmorState {
 		hawk = ride as RArmorHawk ?? throw new NullReferenceException();
 	}
 }
-public class HawkShoot : hawkState {
+public class HawkShoot : HawkState {
+	public bool once;
+
 	public HawkShoot() : base("attack") {
 		exitOnAirborne = true;
 		attackCtrl = true;
@@ -234,12 +236,15 @@ public class HawkShoot : hawkState {
 		hawk.ignoreAttack = true;
 	}
 }
-public class HawkAirShootDown : hawkState {
+public class HawkAirShootDown : HawkState {
+	public bool once;
+
 	public HawkAirShootDown() : base("attack_air_down") {
 		airMove = true;
-		useDashJumpSpeed = true;
+		canUseDashSpeed = true;
 		exitOnLanding = true;
 	}
+
 	public override void update() {
 		base.update();
 		if (player == null) return;
@@ -266,10 +271,10 @@ public class HawkAirShootDown : hawkState {
 		hawk.ignoreAttack = true;
 	}
 }
-public class HawkAirShootGrenade : hawkState {
+public class HawkAirShootGrenade : HawkState {
 	public HawkAirShootGrenade() : base("attack_air_down2") {
 		airMove = true;
-		useDashJumpSpeed = true;
+		canUseDashSpeed = true;
 		exitOnLanding = true;
 	}
 	public override void update() {
@@ -279,7 +284,7 @@ public class HawkAirShootGrenade : hawkState {
 		}
 	}
 }
-public class HawkDash: hawkState {
+public class HawkDash: HawkState {
 	public float dashTime;
 	public float dustTime;
 	public string initialDashButton;
@@ -323,7 +328,7 @@ public class HawkDash: hawkState {
 			hawk.moveXY(hawk.getDashSpeed() * dashDir, 0);
 		} else if (stop && inputXDir != 0) {
 			hawk.vel.x = 0;
-			hawk.changeState(hawk.getRunState(), true);
+			hawk.changeState(hawk.getWalkState());
 			return;
 		}
 		if (!stop && inputXDir != 0 && inputXDir != dashDir) {
@@ -361,7 +366,7 @@ public class HawkDash: hawkState {
 		if (dustTime >= 6 && !hawk.isUnderwater()) {
 			dustTime = 0;
 			new Anim(
-				hawk.getDashDustEffectPos(dashDir),
+				ride.pos.addxy(ride.xDir * -15, -4),
 				"dust", dashDir, player.getNextActorNetId(), true,
 				sendRpc: true
 			);

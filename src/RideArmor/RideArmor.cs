@@ -140,8 +140,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	// States.
     public virtual RideArmorState getIdleState(string tspr = "") => new RAIdle(tspr);
 	public virtual RideArmorState getDashState(string dashControl) => new RADash(dashControl);
-	public virtual RideArmorState getWalkState(string tspr = "") => new RAWalk(tspr);
-	public virtual RideArmorState getJumpState(string tspr = "") => new RAJump("");
+	public virtual RideArmorState getWalkState() => new RAWalk();
+	public virtual RideArmorState getJumpState(string tspr = "") => new RAJump(tspr);
 	public virtual RideArmorState getAirJumpState() => new RAJump();
 	public virtual RideArmorState getFallState() => new RAFall();
 	public virtual RideArmorState getLandState() => new RALand();

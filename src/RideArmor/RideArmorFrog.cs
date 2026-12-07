@@ -116,9 +116,12 @@ public class RArmorFrog : RideArmor {
 		);	
 		return true;
 	}
-	public override RideArmorState getRunState(string transitionSprite = "") { return dashHeld && ixDir != 0  ? new FrogRunJumpStart() : new RAWalk(""); }
-	public override RideArmorState getJumpState() => new RideJumpFrogStart();
+	public override RideArmorState getWalkState() {
+		return dashHeld && ixDir != 0  ? new FrogRunJumpStart() : new RAWalk();
+	}
+	public override RideArmorState getJumpState(string tspr) => new RideJumpFrogStart();
 	public override RideArmorState getFallState() => isFrogRun ? new FrogRunFall() : new RideFallFrog();
+
 	public override float getJumpPower() {
 		float jumpPower = Physics.JumpSpeed;
 		float modifier = 1;
@@ -234,7 +237,7 @@ public class FrogState : RideArmorState {
 
 		if (doGroundPound) {
 			if (frog.downHeld && frog.dashHeld && frog.groundPoundCooldown <= 0) {
-				frog.changeState(new FrogGroundPoundStart(), true);
+				frog.changeState(new FrogGroundPoundStart());
 			}
 		}
 
@@ -276,22 +279,16 @@ public class FrogState : RideArmorState {
 		if (!useGravity) {
 			frog.useGravity = true;
 		}
+		
 		// Stop the dash speed on transition to any frame except jump/fall (dash lingers in air) or dash itself
-		if (newState is not RADash &&
-			newState is not FrogRunJump &&
-			newState is not FrogRunFall &&
-			newState is not FrogRunJumpStart &&
-			newState is not RideJumpFrogStart &&
-			newState is not RideJumpFrog &&
-			newState is not RideFallFrog &&
-			!(newState.useDashJumpSpeed && (!frog.grounded || frog.vel.y < 0))
-		) {
-			frog.isDashing = false;
+		if (!newState.canUseDashSpeed || ride.grounded && ride.vel.y >= 0) {
+			ride.isDashing = false;
 		}
 	}
 }
 public class FrogRunJumpStart : FrogState {
 	public FrogRunJumpStart() : base("jump_start") {
+		canUseDashSpeed = true;
 		attackCtrl = true;
 		normalCtrl = true;
 		useGravity = true;
@@ -305,14 +302,14 @@ public class FrogRunJumpStart : FrogState {
 		base.update();
 		frog.sprite.frameSpeed = 2;
 		if (frog.isAnimOver()) {
-			frog.changeState(new FrogRunJump(), true);
+			frog.changeState(new FrogRunJump());
 		}
 	}
 }
 public class FrogRunJump : FrogState {
 	public FrogRunJump() : base("jump") {
 		exitOnLanding = true;
-		useDashJumpSpeed = true;
+		canUseDashSpeed = true;
 		canStopJump = true;
 		attackCtrl = true;
 		normalCtrl = true;
@@ -342,7 +339,7 @@ public class FrogRunJump : FrogState {
 public class FrogRunFall : FrogState {
 	public FrogRunFall() : base("fall") {
 		exitOnLanding = true;
-		useDashJumpSpeed = true;
+		canUseDashSpeed = true;
 		canStopJump = true;
 		attackCtrl = true;
 		normalCtrl = true;
@@ -367,7 +364,7 @@ public class RideJumpFrogStart : FrogState {
 		attackCtrl = true;
 		normalCtrl = true;
 		useGravity = true;
-		useDashJumpSpeed = true;
+		canUseDashSpeed = true;
 	}
 
 	public override void update() {
@@ -376,7 +373,7 @@ public class RideJumpFrogStart : FrogState {
 			frog.isDashing = true;
 		}
 		if (frog.isAnimOver()) {
-			frog.changeState(new RideJumpFrog(), true);
+			frog.changeState(new RideJumpFrog());
 		}
 	}
 	public override void onEnter(RideArmorState oldState) {
@@ -389,7 +386,7 @@ public class RideJumpFrogStart : FrogState {
 public class RideJumpFrog : FrogState {
 	public RideJumpFrog() : base("jump") {
 		exitOnLanding = true;
-		useDashJumpSpeed = true;
+		canUseDashSpeed = true;
 		airMove = true;
 		canStopJump = true;
 		attackCtrl = true;
@@ -418,7 +415,7 @@ public class RideJumpFrog : FrogState {
 public class RideFallFrog : FrogState {
 	public RideFallFrog() : base("fall") {
 		exitOnLanding = true;
-		useDashJumpSpeed = true;
+		canUseDashSpeed = true;
 		airMove = true;
 		canStopJump = true;
 		attackCtrl = true;
@@ -463,7 +460,7 @@ public class FrogGroundPound : FrogState {
 	public override void update() {
 		base.update();
 		if (frog.grounded) {
-			frog.changeState(new FrogGroundPoundLand(), true);
+			frog.changeState(new FrogGroundPoundLand());
 		}
 	}
 	public override void onEnter(RideArmorState oldState) {

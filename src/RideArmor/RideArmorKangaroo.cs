@@ -53,7 +53,7 @@ public class RArmorKangaroo : RideArmor {
 	}
 	public override bool attackCtrl() {
         if (input.isHeld(Control.Shoot, player) && chainTime >= 30 && state.normalCtrl && grounded) {
-            changeState(new KangarooChainState(), false);
+            changeState(new KangarooChainState());
         }
 		return base.attackCtrl();
 	}
@@ -139,16 +139,16 @@ public class KangarooChainState : KangarooState {
 		kangaroo.chainTime = 30;
 
 		if (!kangaroo.input.isHeld(Control.Shoot, player)) {
-			kangaroo.changeState(new KangarooChainAttack(), true);
+			kangaroo.changeState(new KangarooChainAttack());
 			return;
 		}
 
 		if (player.dashPressed(out string dashControl)) {
-			kangaroo.changeState(new KangarooChainDash(dashControl), true);
+			kangaroo.changeState(new KangarooChainDash(dashControl));
 		}
 
 		if (kangaroo.ixDir != 0) {
-			kangaroo.changeState(new KangarooChainRun(), true);
+			kangaroo.changeState(new KangarooChainRun());
 		}
     }
 }
@@ -176,7 +176,7 @@ public class KangarooChainDash: KangarooState {
 		if (player == null) return;
 
 		if (!kangaroo.input.isHeld(Control.Shoot, player)) {
-			kangaroo.changeState(new KangarooChainAttack(), true);
+			kangaroo.changeState(new KangarooChainAttack());
 			return;
 		}
 
@@ -211,7 +211,7 @@ public class KangarooChainDash: KangarooState {
 		}
 
 		if ((stop && kangaroo.isAnimOver()) || dashTime >= 90) {
-			kangaroo.changeState(new KangarooChainState(), true);
+			kangaroo.changeState(new KangarooChainState());
 			kangaroo.vel.x = 0;
 			return;
 		}
@@ -224,7 +224,7 @@ public class KangarooChainDash: KangarooState {
 		if (dustTime >= 6 && !kangaroo.isUnderwater()) {
 			dustTime = 0;
 			new Anim(
-				ride.getDashDustEffectPos(dashDir),
+				ride.pos.addxy(ride.xDir * -15, -4),
 				"dust", dashDir, player.getNextActorNetId(), true,
 				sendRpc: true
 			);
@@ -256,7 +256,7 @@ public class KangarooChainRun : KangarooState {
 		if (player == null) return;
 
 		if (!kangaroo.input.isHeld(Control.Shoot, player)) {
-			kangaroo.changeState(new KangarooChainAttack(), true);
+			kangaroo.changeState(new KangarooChainAttack());
 			return;
 		}
 
@@ -268,7 +268,7 @@ public class KangarooChainRun : KangarooState {
 		}
 		if (kangaroo.ixDir == 0) {
 			destroyAnimations();
-			kangaroo.changeState(new KangarooChainState(), true);
+			kangaroo.changeState(new KangarooChainState());
 			return;
 		}
 		if (move.magnitude > 0) {
@@ -278,7 +278,7 @@ public class KangarooChainRun : KangarooState {
 		}
 		if (player.dashPressed(out string dashControl)) {
 			destroyAnimations();
-			kangaroo.changeState(new KangarooChainDash(dashControl), true);
+			kangaroo.changeState(new KangarooChainDash(dashControl));
 			return;
 		}
 	}

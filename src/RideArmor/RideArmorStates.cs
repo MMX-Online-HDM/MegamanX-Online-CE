@@ -53,7 +53,6 @@ public class RideArmorState {
 	public bool exitOnAirborne;
 	public bool canUseDashSpeed;
 	public bool forceAirborne;
-	public bool once;
 
 	public RideArmorState(
 		string sprite,
@@ -214,7 +213,7 @@ public class RAIdle : RideArmorState {
 }
 
 public class RAWalk : RideArmorState {
-	public RAWalk(string transitionSprite = "") : base("run", transitionSprite: transitionSprite) {
+	public RAWalk() : base("run") {
 		normalCtrl = true;
 		attackCtrl = true;
 		exitOnAirborne = true;
@@ -253,7 +252,7 @@ public class RAJumpStart : RideArmorState {
 }
 
 public class RAJump : RideArmorState {
-	public RAJump() : base("jump") {
+	public RAJump(string transitionSprite = "") : base("jump", transitionSprite: transitionSprite) {
 		normalCtrl = true;
 		attackCtrl = true;
 		airMove = true;
