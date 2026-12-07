@@ -13,6 +13,13 @@ public class RideArmorState {
 	public float stateFrames;
 	public string enterSound = "";
 	public bool useGravity = true;
+	public string shootSprite = "";
+	public string transShootSprite = "";
+	public string shootSpriteEx => (
+		(transShootSprite != "" && inTransition()) ?
+		transShootSprite :
+		shootSprite
+	);
 
 	// Player data.
 	public RideArmor ride = null!;
@@ -49,9 +56,11 @@ public class RideArmorState {
 
 	public RideArmorState(
 		string sprite,
+		string shootSprite = "",
 		string transitionSprite = ""
 	) {
 		this.sprite = string.IsNullOrEmpty(transitionSprite) ? sprite : transitionSprite;
+		this.shootSprite = shootSprite;
 		this.transitionSprite = transitionSprite;
 		defaultSprite = sprite;
 	}
@@ -64,6 +73,14 @@ public class RideArmorState {
 			return;
 		}
 		if (!newState.useDashJumpSpeed || ride.grounded && ride.vel.y >= 0) {
+			ride.isDashing = false;
+		}
+		if (newState is not RADash &&
+			newState is not RAJump &&
+			newState is not RAFall &&
+			newState is not RAJumpStart &&
+			!(newState?.useDashJumpSpeed == true && (!ride.grounded || ride.vel.y < 0))
+		) {
 			ride.isDashing = false;
 		}
 	}
@@ -94,9 +111,16 @@ public class RideArmorState {
 		if (!ride.ownedByLocalPlayer) {
 			return;
 		}
-		if (inTransition() && ride.isAnimOver() && !Global.level.gameMode.isOver) {
-			sprite = defaultSprite;
-			ride.changeSpriteFromName(sprite, true);
+		if (inTransition()) {
+			ride.frameSpeed = 1;
+			if (ride.isAnimOver() && !Global.level.gameMode.isOver) {
+				sprite = defaultSprite;
+				if (ride.shootAnimTime > 0 && shootSprite != "") {
+					ride.changeSpriteFromName(shootSprite, true);
+				} else {
+					ride.changeSpriteFromName(sprite, true);
+				}
+			}
 		}
 	}
 
@@ -148,7 +172,29 @@ public class RACalldown : RideArmorState {
 }
 
 public class RADeactive : RideArmorState {
-	public RADeactive() : base("deactive", "deactivating") {
+	public RADeactive(string transitionSprite = "deactivating") : base("deactive", transitionSprite: transitionSprite) {
+		immuneToAll = true;
+    }
+
+	public override void update() {
+		base.update();
+		ride.destroyHoverAnim();
+	}
+
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		if (ride.isAnimOver()) {
+			ride.changeSpriteFromName("deactive", false);
+		}
+		if (ride.character != null) {
+			ride.character.changeState(pilot?.getFallState() ?? new Fall(), true);
+			ride.ejectPilot(pilot);
+		}
+	}
+
+	public override void onExit(RideArmorState? newState) {
+		base.onExit(newState);
+		ride.manualShutdown = false;
 	}
 }
 
@@ -168,7 +214,7 @@ public class RAActivating : RideArmorState {
 }
 
 public class RAIdle : RideArmorState {
-	public RAIdle() : base("idle") {
+	public RAIdle(string transitionSprite = "") : base("idle", transitionSprite: transitionSprite) {
 		normalCtrl = true;
 		attackCtrl = true;
 		exitOnAirborne = true;
@@ -186,10 +232,14 @@ public class RAIdle : RideArmorState {
 			}
 		}
 	}
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		ride.landingSmokeAnim();
+	}
 }
 
 public class RAWalk : RideArmorState {
-	public RAWalk() : base("run") {
+	public RAWalk(string transitionSprite = "") : base("run", transitionSprite: transitionSprite) {
 		normalCtrl = true;
 		attackCtrl = true;
 		exitOnAirborne = true;
@@ -208,6 +258,23 @@ public class RAWalk : RideArmorState {
 		ride.moveXY(ride.getRunSpeed() * ixDir, 0);
 	}
 }
+public class RAJumpStart : RideArmorState {
+	public RAJumpStart() : base("jump_start") {
+		attackCtrl = true;
+		normalCtrl = true;
+		useGravity = true;
+	}
+
+	public override void update() {
+		base.update();
+		if (ride.isAnimOver()) {
+			ride.changeState(new RAJump());
+		}
+		if (ride.isDashing) {
+			ride.moveXY(ride.getDashSpeed() * ride.xDir, 0);
+		}
+	}
+}
 
 public class RAJump : RideArmorState {
 	public RAJump() : base("jump") {
@@ -217,6 +284,11 @@ public class RAJump : RideArmorState {
 		useDashJumpSpeed = true;
 		canStopJump = true;
 		exitOnLanding = true;
+	}
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		ride.useGravity = true;
+		ride.vel.y = -ride.getJumpPower();
 	}
 
 	public override void update() {
@@ -277,7 +349,7 @@ public class RADash : RideArmorState {
 	public override void update() {
 		base.update();
 		if (stateFrames >= 36 || !input.isHeld(Control.Dash, player)) {
-			ride.changeToIdleOrFall();
+			ride.changeToIdleOrFall(transitionSprite: "dash_stop");
 			return;
 		}
 		if (ride.canMove()) {
@@ -291,9 +363,16 @@ public class RADash : RideArmorState {
 			);
 			dustTime = 0;
 		}
+		if (input.isPressed(Control.Shoot, player) && !ride.sprite.name.Contains("attack_dash")) {
+			ride.changeSpriteFromName("attack_dash", false);
+			
+		}
+		if (ride.sprite.name.Contains("attack_dash") && ride.isAnimOver()) {
+			ride.changeSpriteFromName("dash", false);
+		}
 	}
 
-	public override void onEnter(RideArmorState? oldState) {
+	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
 		ride.isDashing = true;
 
@@ -301,5 +380,39 @@ public class RADash : RideArmorState {
 		if (ixDir != 0 && ride.canTurn()) {
 			ride.xDir = ixDir;
 		}
+	}
+}
+public class RAAttack : RideArmorState {
+	public RAAttack(string transitionSprite = "") : base("attack", transitionSprite: transitionSprite) {
+		airSprite = "attack_air";
+		airMove = true;
+		useDashJumpSpeed = true;
+		canJump = true;
+		canStopJump = true;
+	}
+	public override void update() {
+		base.update();
+		if (!ride.grounded) {
+			canJump = false;
+			exitOnLanding = true;
+			ride.changeSpriteFromName("attack_air", false);
+		}
+		if (ride.isAnimOver()) {
+			ride.changeToIdleOrFall();
+		}
+	}
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		if (!ride.grounded) {
+			ride.changeSpriteFromName("attack_air", true);
+			exitOnLanding = true;
+			canJump = false;
+		}
+	}
+}
+public class RATaunt : RideArmorState {
+	public RATaunt() : base("taunt") {
+		attackCtrl = true;
+		normalCtrl = true;
 	}
 }

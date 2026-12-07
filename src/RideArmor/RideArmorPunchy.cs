@@ -4,9 +4,11 @@ using System.Linq;
 
 namespace MMXOnline;
 
-// Esnentially all "puncy" ride armor.
+// Esnentially all "punchy" ride armor.
 // As a good chunk of them are really clone-like.
 public class RArmorBlackbear : RideArmor {
+	public MechPunchWeapon meleeWeapon = new();
+	public MechStompWeapon stompWeapon = new();
 	public RArmorBlackbear(
 		Point pos, Player owner, bool isPlatform, ushort? netId,
 		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
@@ -18,10 +20,43 @@ public class RArmorBlackbear : RideArmor {
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
+		spriteFrameToSounds["ridearmor_run/2"] = "ridewalk";
+		spriteFrameToSounds["ridearmor_run/6"] = "ridewalk2";
 	}
 	
 	// TODO: Rename this to a proper name.
 	public override string getSprite(string spriteName) => $"ridearmor_{spriteName}";
+	public override int getHitboxMeleeId(Collider hitbox) {
+		return (int)(sprite.name switch {
+			"ridearmor_attack" => MeleeIds.Punch,
+			"ridearmor_attack_air" => MeleeIds.Punch,
+			"ridearmor_attack_dash" => MeleeIds.Punch,
+			"ridearmor_fall" => MeleeIds.Stomp,
+			_ => MeleeIds.None
+		});
+	}
+	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
+		if (player == null) {
+			return null;
+		}
+		return id switch {
+			(int)MeleeIds.Punch => new GenericMeleeProj(
+				meleeWeapon, projPos, ProjIds.MechPunch, player,
+				3, Global.defFlinch, 30, addToLevel: addToLevel
+			),
+			(int)MeleeIds.Stomp => new GenericMeleeProj(
+				stompWeapon, projPos, ProjIds.MechPunch, player,
+				3, Global.defFlinch, 30, addToLevel: addToLevel
+			),
+			_ => null
+		};
+	}
+
+	public enum MeleeIds {
+		None = -1,
+		Punch,
+		Stomp
+	}
 
 	// Netcode.
 	[RpcCreateActor(CActorIds.RideArmorBlackBear)]

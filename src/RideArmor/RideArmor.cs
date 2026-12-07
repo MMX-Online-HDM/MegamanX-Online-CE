@@ -11,6 +11,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public Character? character;
 	public Player player => character?.player ?? owner;
 	public RideArmorState state;
+	public bool changedStateInFrame;
 	public Input nullInput = new(false);
 	public Input input => player?.input ?? nullInput;
 
@@ -28,6 +29,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public bool playHealSound;
 	public bool alive;
 	public int alliance;
+	public float shieldHealth;
+	public float shieldMaxHealth;
+	public float shieldHealAmount;
+	public float shieldhealTime;
+	public string healSound = "heal";
 
 	// Mode flags.
 	public bool ownedByMK5;
@@ -40,7 +46,31 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public bool manualShutdown;
 
 	// Etc.
+	public bool isExploding;
 	public float enterCooldown;
+	public float shootAnimTime;
+	public float isSpawningTime;
+	public bool vanillaLikeHover;
+	public bool swimLikeFrog;
+	public bool flyLikeHawk;
+	public Anim? hoverExhaust;
+	public bool regularHovering;
+	public bool hoveredOnce;
+	public float hoverTime;
+	public float hoverMaxTime = 60;
+	public bool hawkHovering;
+	public float flyTime;
+	public float flyMaxTime = 300;
+	public bool isSwimming;
+	public float swimTime;
+	public float swimMaxTime = 300;
+	public bool bounceSwim;
+	public float bounceSwimTime;
+	public bool lastFrameWasUnderwater;
+	public bool onceSmoke;
+	public bool onceFilled;
+
+	public float invulnTime;
 
 	public RideArmor(
 		Point pos, Player owner, bool isPlatform, ushort? netId,
@@ -70,20 +100,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		maxHealth = 32;
 		health = maxHealth;
 
-		// This is ass.
-		// TODO: find a way to add pattern matching.
-		spriteFrameToSounds["ridearmor_run/2"] = "ridewalk";
-		spriteFrameToSounds["ridearmor_run/6"] = "ridewalk2";
-		spriteFrameToSounds["goliath_run/2"] = "ridewalkX3";
-		spriteFrameToSounds["goliath_run/6"] = "ridewalk2X3";
-		spriteFrameToSounds["hawk_run/4"] = "ridewalkX3";
-		spriteFrameToSounds["hawk_run/9"] = "ridewalk2X3";
-		spriteFrameToSounds["kangaroo_run/4"] = "ridewalkX3";
-		spriteFrameToSounds["kangaroo_run/9"] = "ridewalk2X3";
-		spriteFrameToSounds["neutralra_run/2"] = "ridewalk";
-		spriteFrameToSounds["neutralra_run/6"] = "ridewalk2";
-		spriteFrameToSounds["devilbear_run/2"] = "ridewalk";
-		spriteFrameToSounds["devilbear_run/7"] = "ridewalk2";
+		isSpawningTime = 60;
+		
 	}
 
 	public static RideArmor createFromType(
@@ -120,7 +138,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	// Update.
 	public override void preUpdate() {
 		base.preUpdate();
+		changedStateInFrame = false;
+		updateProjectileCooldown();
 		Helpers.decrementFrames(ref enterCooldown);
+		Helpers.decrementFrames(ref isSpawningTime);
+		Helpers.decrementFrames(ref invulnTime);
 	}
 	public override void update() {
 		base.update();
@@ -128,6 +150,10 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (!shutdown) {
 			updateCtrl();
 		}
+		regularHoverCode();
+		hawkFlyingCode();
+		swimLikeFrogCode();
+		heal();
 	}
 	public override void postUpdate() {
 		base.postUpdate();
@@ -136,6 +162,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (grounded && !state.useDashJumpSpeed) {
 			isDashing = false;
 		}
+		if (sprite.name.Contains("attack")) {
+        	character?.zIndex = ZIndex.Character - 100;
+        } else {
+        	character?.zIndex = ZIndex.Character + 1000;
+        }
 	}
 
 	public virtual bool updateCtrl() {
@@ -143,7 +174,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			return false;
 		}
 		if (state.exitOnLanding && grounded) {
-			changeState(new RALand());
+			landingCode();
 			onLanding();
 			return true;
 		}
@@ -208,15 +239,15 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				isDashing = (
 					isDashing || player.dashPressed(out _) && canDash()
 				);
-				changeState(new RAJump());
+				changeState(getJumpState());
 				return true;
 			}
 			if (player.dashPressed(out string dashControl) && canDash()) {
-				changeState(new RADash(dashControl));
+				changeState(getDashState(dashControl), true);
 				return true;
 			}
 			if (input.isPressed(Control.Taunt, player)) {
-				//changeState(new RATaunt());
+				changeState(new RATaunt());
 				return true;
 			}
 		}
@@ -224,6 +255,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player) && state is not RADash) {
+			changeState(new RAAttack(), true);
+		}
 		return false;
 	}
 
@@ -290,8 +324,12 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		state.postUpdate();
 	}
 
-	public bool changeState(RideArmorState newState) {
+	public bool changeState(RideArmorState newState, bool forceChange = false) {
 		newState.ride = this;
+		if (!forceChange && (state.GetType() == newState.GetType() || changedStateInFrame)
+		) {
+			return false;
+		}
 		if (newState.sprite != "") {
 			changeSpriteFromName(newState.sprite, true);
 		}
@@ -306,6 +344,50 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		newState.onEnter(oldState);
 		return true;
 	}
+	public virtual void landingCode(bool useSound = true) {
+		if (player == null) return;
+
+		if (useSound) playSound("ridewalk", sendRpc: true);
+		new Anim(pos.addxy(-15 * xDir, 0), "dust", 1, player.getNextActorNetId(), true, true, true);
+		new Anim(pos.addxy(10 * xDir, 0), "dust", 1, player.getNextActorNetId(), true, true, true);
+
+		if (grounded && (input.getXDir(player) != 0)) {
+			changeState(getRunState("land"));
+			return;
+		}
+
+		RideArmorState idleState = getIdleState();
+		idleState.transitionSprite = "land";
+		if (idleState.transitionSprite != "") {
+			idleState.sprite = idleState.transitionSprite;
+		}
+		changeState(idleState, false);
+	}
+	public virtual Point getLandDustEffectPos(int i) {
+		float XPos = 24;
+		float yPos = -35;
+		return pos.addxy(XPos * xDir, yPos);
+	}
+	public virtual void landingSmokeAnim() {
+		float XPos = 24;
+		float XPos2 = 12;
+		float YPos = -35;
+		if (sprite.name.Contains("land") && sprite.frameIndex == 0 && !onceSmoke) {
+			onceSmoke = true;
+			new Anim(pos.addxy(XPos * xDir, YPos), "torpedo_smoke", xDir, player.getNextActorNetId(), true, sendRpc: true) {  vel = new Point(25 * xDir, 25) };
+			new Anim(pos.addxy(XPos2 * xDir, YPos), "torpedo_smoke", xDir, player.getNextActorNetId(), true, sendRpc: true) {  vel = new Point(25 * xDir, 25) };
+		}
+		if (!sprite.name.Contains("attack_dash")) {
+			onceSmoke = false;
+		}
+	}
+    public virtual RideArmorState getIdleState() => new RAIdle();
+	public virtual RideArmorState getDashState(string dashControl) => new RADash(dashControl);
+	public virtual RideArmorState getRunState(string transitionSprite = "") => new RAWalk(transitionSprite);
+	public virtual RideArmorState getJumpState() => new RAJumpStart();
+	public virtual RideArmorState getAirJumpState() => new RAJump();
+	public virtual RideArmorState getFallState() => new RAFall();
+	public virtual RideArmorState getTauntState() => new RATaunt();
 	
 	// Events.
 	public virtual void onLanding() {
@@ -361,7 +443,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public virtual Point getMK5Pos() {
 		return pos;
 	}
-	
+	public virtual float getJumpPower() {
+		return Physics.JumpSpeed;
+	}
 	// For collision
 	public override Collider? getGlobalCollider() {
 		(float xSize, float ySize) = getGlobalColliderSize();
@@ -436,16 +520,105 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	// Damagable stuff.
 	public virtual void applyDamage(float damage, Player owner, Actor? actor, int? weaponIndex, int? projId) {
+		if (!ownedByLocalPlayer) return;
+
+		if (damage > 0 && owner != null) {
+			addDamageTextHelper(owner, damage, maxHealth, true);
+		}
+
+		if (shieldHealth > 0) {
+			shieldHealth -= damage;
+			if (shieldHealth < 0) shieldHealth = 0;
+		} else {
+			health -= damage;
+		}
+
+		if ((damage > 0 || Damager.alwaysAssist(projId)) && owner != null && weaponIndex != null) {
+			damageHistory.Add(new DamageEvent(owner, weaponIndex.Value, projId, false, Global.time));
+		}
+
+		if (health <= 0) {
+			health = 0;
+		}
+		if (health <= 0) {
+			int? assisterProjId = null;
+			int? assisterWeaponId = null;
+			Player? killer = null;
+			Player? assister = null;
+			getKillerAndAssister(player, ref killer, ref assister, ref weaponIndex, ref assisterProjId, ref assisterWeaponId);
+			creditKill(killer, assister, weaponIndex);
+			explode();
+		}
+	}
+	public void explode(bool shrapnel = false) {
+		if (!ownedByLocalPlayer) return;
+		if (!isExploding) {
+			isExploding = true;
+			var centerPos = pos.addxy(0, -30);
+			explodeAnim(centerPos, shrapnel);
+			state?.onExit(null);
+			destroySelf();
+		}
+	}
+	public virtual void explodeAnim(Point centerPos, bool shrapnel = false, string spriteName = "") {
+		if (!ownedByLocalPlayer) return;
+		if (netOwner != null) {
+			Global.level.addEffect(new ExplodeDieEffect(netOwner, centerPos, pos, getSprite(state.sprite), 1, zIndex, false, 15, 0.5f, false));
+			Anim.createGibEffect(explosionPieceName(spriteName), getCenterPos(), netOwner, sendRpc: true);
+		} 
+	}
+	public virtual string explosionPieceName(string spriteName) {
+		return spriteName + "pieces";
 	}
 	public virtual bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
-		return false;
+		if (Global.level.isRace()) return false;
+		if (character == null) return false;
+		if (invulnTime > 0) return false;
+		return !character.isInvulnerable(true) && character.player.alliance != damagerAlliance;;
 	}
 	public virtual void heal(Player healer, float healAmount, bool drawHealText = true) {
+		commonHealLogic(healer, healAmount, health, maxHealth, drawHealText);
+		if (health < maxHealth) {
+			playHealSound = true;
+		}
+		this.healAmount = healAmount;
 	}
 	public virtual bool isInvincible(Player attacker, int? projId) => !alive;
 	public virtual bool canBeHealed(int healerAlliance) => healerAlliance != alliance && canBeHealed();
 	public virtual bool canBeHealed() => alive && health < maxHealth;
 	public virtual bool isPlayableDamagable() => true;
+	public virtual void heal() {
+		if (character != null) {
+			if (health >= maxHealth) {
+				healAmount = 0;
+			}
+			if (healAmount > 0 && health > 0) {
+				healTime += Global.spf;
+				if (healTime > 0.05) {
+					healTime = 0;
+					healAmount--;
+					health = Helpers.clampMax(health + 1, maxHealth);
+					if (player == Global.level.mainPlayer || playHealSound) {
+						playSound(healSound, forcePlay: true, sendRpc: true);
+					}
+				}
+			}
+			if (shieldHealth >= shieldMaxHealth) {
+				shieldHealAmount = 0;
+			}
+			if (shieldHealAmount > 0 && shieldHealth > 0) {
+				shieldhealTime += Global.spf;
+				if (shieldhealTime > 0.05) {
+					shieldhealTime = 0;
+					shieldHealAmount--;
+					shieldHealth = Helpers.clampMax(shieldHealth + 1, shieldMaxHealth);
+				}
+			}
+		}
+	}
+	public virtual void fillHealthToMax() {
+		healAmount += (float)Math.Ceiling(maxHealth);
+	}
 
 	// Damage stuff.
 	public void playHurtAnim() {
@@ -499,6 +672,42 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public Point renderMiniHUD(Point offset) {
 		return offset;
 	}
+	public override void render(float x, float y) {
+		if (!shouldRender(x, y)) {
+			return;
+		}
+
+		float? savedAlpha = null;
+		if (invulnTime > 0) {
+			savedAlpha = alpha;
+			if (Global.flFrameCount % 4 < 2) {
+				alpha *= 0.15f;
+			} else {
+				alpha *= 0.85f;
+			}
+		}
+
+		base.render(x, y);
+
+		if (savedAlpha != null) {
+			alpha = savedAlpha.Value;
+		}
+
+		renderDamageText(35);
+
+		if (player != null && player.isMainPlayer) {
+			if (hoverTime > 0) {
+				float healthPct = Helpers.clamp01((60 - hoverTime) / 60);
+				float sy = -40;
+				float sx = 0;
+				if (xDir == -1) sx = 90;
+				drawFuelMeter(healthPct, sx, sy);
+			}
+		}
+
+		//Fonts.drawText(FontType.Green, state?.ToString(), pos.x, pos.y,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
+		Fonts.drawText(FontType.Green, sprite.name.ToString(), pos.x, pos.y + 10,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
+	}
 
 	// All the ride armors in the series.
 	public enum RaTypes {
@@ -511,8 +720,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		Kangaroo,
 		Hawk,
 		Frog,
-		MiniGoliath,
-		Goliath,
+		Minishield,
+		shield,
 		Cyclops,
 		Golem,
 		DevilBear,
@@ -539,6 +748,136 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		// Other vars.
 		health = data[1];
 	}
+
+	public virtual void regularHoverCode() {
+		if (player == null) return;
+		if (vanillaLikeHover == false) return;
+
+		if (grounded) {
+			hoveredOnce = false;
+			hoverTime = 0;
+		}
+		if (hoverExhaust != null) {
+			destroyHoverAnim();
+		}
+
+		if (state is not RAFall) { 
+			regularHovering = false;
+			return;
+		}
+
+		if (input.isHeld(Control.Jump, player)) {
+			if (!hoveredOnce) {
+				regularHovering = true;
+				hoveredOnce = true;
+			}
+		} else {
+			regularHovering = false;
+		}
+		if (regularHovering) {
+			hoverTime += Global.speedMul;
+			vel.y = getHoverVelY(-53);
+			if (hoverTime >= hoverMaxTime) {
+				regularHovering = false;
+			}
+			if (hoverExhaust == null) {
+				hoverExhaust = new Anim(pos, "ridearmor_hover", xDir, player.getNextActorNetId(), false);
+				hoverExhaust.setzIndex(ZIndex.Character - 100);
+			}
+			if (hoverExhaust != null) {
+				hoverExhaust.changePos(hoverExhaustPos());
+				if (Global.isOnFrameCycle(4)) {
+					hoverExhaust.visible = false;
+				} else {
+					hoverExhaust.visible = true;
+				}
+			}
+		}
+	}
+	public void destroyHoverAnim() {
+		hoverExhaust?.destroySelf();
+		hoverExhaust = null;
+	}
+	public virtual Point hoverExhaustPos() {
+		return new Point(pos.x - 25 * xDir, pos.y - 32);
+	}
+	public virtual void hawkFlyingCode() {
+		if (player == null) return;
+		if (flyLikeHawk == false) return;
+		if (character?.flag != null) return;
+
+		if (grounded && flyTime > 0) {
+			Helpers.decrementFrames(ref flyTime);
+		}
+		if (flyTime >= flyMaxTime) {
+			hawkHovering = false;
+			return;
+		}
+		if (state is not RAFall) return;
+
+		if (input.isHeld(Control.Jump, player) && pos.y > -5) {
+			hawkHovering = true;
+		} else {
+			hawkHovering = false;
+		}
+
+		if (hawkHovering) {
+			flyTime += Global.speedMul;
+			vel.y = getHoverVelY(-106);
+		}
+	}
+	public virtual void swimLikeFrogCode() {
+		if (player == null) return;
+		if (character?.flag != null) return;
+		if (swimLikeFrog == false) return;
+
+		if (!isUnderwater()) {
+			if (lastFrameWasUnderwater && input.isHeld(Control.Jump, player)) {
+				vel.y = -425;
+				if (input.isHeld(Control.Dash, player)) {
+					vel.y *= 1.5f;
+				}
+			}
+		}
+		lastFrameWasUnderwater = isUnderwater();
+		
+		Helpers.decrementFrames(ref bounceSwimTime);
+		if (grounded && swimTime > 0) {
+			Helpers.decrementFrames(ref swimTime);
+		}
+		
+		if (isUnderwater()) {
+			if (swimTime >= swimMaxTime) {
+				isSwimming = false;
+				return;
+			}
+
+			if (state is not RAFall) return;
+
+			if (input.isHeld(Control.Jump, player)) {
+				isSwimming = true;
+			} else {
+				isSwimming = false;
+			}
+
+			if (isSwimming && bounceSwim) {
+				bounceSwim = false;
+				swimTime += 10;
+				vel.y = getHoverVelY(-160);
+				bounceSwimTime += 30;
+			}
+			if (isSwimming && bounceSwimTime <= 0) {
+				bounceSwim = true;
+			}
+		}
+	}
+	public virtual float getHoverVelY(float velY) {
+		if (gravityWellModifier > 1) {
+			velY = 53;
+		}
+		return velY;
+	}
+
 }
 
 // State for the character itself.
