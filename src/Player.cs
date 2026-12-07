@@ -760,6 +760,10 @@ public partial class Player {
 	}
 
 	public ushort getNextATransNetId() {
+		// If a non-local call this we messed up bad.
+		if (!ownedByLocalPlayer) {
+			throw new Exception("Non-local player attemtped to move a character NetID");
+		}
 		if (curATransNetId < getStartNetId()) {
 			curATransNetId = getStartNetId();
 		}
@@ -774,6 +778,10 @@ public partial class Player {
 	// Usually, only the main player is allowed to get the next actor net id. 
 	// The exception is if you call setNextActorNetId() first. The assert checks for that in debug.
 	public ushort getNextActorNetId(bool allowNonMainPlayer = false) {
+		// If a non-local call this we messed up bad.
+		if (!ownedByLocalPlayer) {
+			throw new Exception("Non-local player attemtped to move a proj NetID");
+		}
 		// Increase by 1 normall.
 		int retId = curMaxNetId;
 		curMaxNetId++;

@@ -135,8 +135,11 @@ public class RideArmorState {
 }
 
 public class RALimbo : RideArmorState {
-	public RALimbo() : base("idle") {
-	}
+	public RALimbo() : base("") { }
+	// Fully nullify all base update functions.
+	public override void preUpdate() { }
+	public override void update() { }
+	public override void postUpdate() { }
 }
 
 public class RACalldown : RideArmorState {
@@ -282,7 +285,10 @@ public class RADash : RideArmorState {
 		}
 		dustTime += ride.speedMul;
 		if (dustTime > 6) {
-			new Anim(ride.pos.addxy(ride.xDir * -15, -4), "dust", ride.xDir, null, true);
+			new Anim(
+				ride.pos.addxy(ride.xDir * -15, -4), "dust", ride.xDir,
+				player.getNextActorNetId(), true, sendRpc: true
+			);
 			dustTime = 0;
 		}
 	}

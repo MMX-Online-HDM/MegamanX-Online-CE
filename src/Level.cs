@@ -736,7 +736,7 @@ public partial class Level {
 					var spawner = new ActorSpawner(
 						[$"ride_armor_{rideArmorType}", "ride_armor"],
 						pos, xDir, -1, 60 * 60,
-						[1, (byte)(isPlat ? 1 : 0)]
+						[1, (byte)(isPlat ? 1 : 0)], true
 					);
 					vehicleSpawners.Add(spawner);
 				}
@@ -1273,33 +1273,32 @@ public partial class Level {
 		// Then we order the responses by reverse ownerIDs, so we create the owner first.
 		responses = (responses
 			.OrderBy(r => r.netId)
-			.OrderBy(r => r.ownerId ?? 0)
+			.OrderBy(r => r.ownerId == ushort.MaxValue ? -1 : r.ownerId)
 			.ToArray()
 		);
 		// Iterate over the whole list.
-		int i = 0;
-		foreach (ActorRpcResponse response in responses) {
+		foreach (ActorRpcResponse cresponse in responses) {
+			// Copy to local to do modificaitons.
+			ActorRpcResponse response = cresponse;
 			// Ignore actors that already exist.
 			if (getActorByNetId(response.netId) != null) {
-				i++;
 				continue;
 			}
 			// Skip if the owner playeris not there anymore.
 			// As would be no one to update them if they are localOnly.
 			Player? player = getPlayerById(response.playerId);
 			if (player == null) {
-				i++;
 				continue;
 			}
 			// Set up vars.
 			Point pos = new(response.posX, response.posY);
 			Actor? owner = null;
-			if (response.ownerId != null) {
-				owner = getActorByNetId(response.ownerId.Value);
+			if (response.ownerId != ushort.MaxValue) {
+				owner = getActorByNetId(response.ownerId);
 			}
 			// Because Protobuff just plain sucks.
-			if (responses[i].extraData == null) {
-				responses[i].extraData = [];
+			if (response.extraData == null) {
+				response.extraData = [];
 			}
 			// When is projectile.
 			if (response.isProj) {
@@ -1312,7 +1311,7 @@ public partial class Level {
 					angle = Helpers.byteToDegree(response.byteAngle),
 					byteAngle = response.byteAngle,
 					extraData = response.extraData,
-					owner = owner!,
+					owner = owner,
 				};
 				byte[] byteArgs = RPC.createProj.getSendBytes(args);
 				RPC.createProj.invoke(byteArgs);
@@ -1328,12 +1327,11 @@ public partial class Level {
 					angle = Helpers.byteToDegree(response.byteAngle),
 					byteAngle = response.byteAngle,
 					extraData = response.extraData,
-					owner = owner!,
+					owner = owner,
 				};
 				byte[] byteArgs = RPC.createActor.getSendBytes(args);
 				RPC.createActor.invoke(byteArgs);
 			}
-			i++;
 		}
 	}
 
@@ -2494,7 +2492,7 @@ public partial class Level {
 		}
 	
 		if (Global.showAIDebug) {
-			foreach (var navMeshNode in navMeshNodes) {
+			foreach (NavMeshNode navMeshNode in navMeshNodes) {
 				DrawWrappers.DrawRect(
 					navMeshNode.pos.x - 7, navMeshNode.pos.y - 15, 
 					navMeshNode.pos.x + 7, navMeshNode.pos.y + 15,
@@ -2502,8 +2500,8 @@ public partial class Level {
 					true, new Color(0, 255, 0, 128)
 				);
 				Fonts.drawText(
-					FontType.Grey, navMeshNode.name, navMeshNode.pos.x, navMeshNode.pos.y - 20,
-					Alignment.Center, true, depth: ZIndex.HUD
+					FontType.WhiteMini, navMeshNode.name, navMeshNode.pos.x, navMeshNode.pos.y - 20,
+					Alignment.Center, true, depth: ZIndex.HUD, alpha: 128, color: Color.Green
 				);
 				//Helpers.drawTextStd(navMeshNode.name, textPosX, textPosY, Alignment.Center, fontSize: 24);
 			}

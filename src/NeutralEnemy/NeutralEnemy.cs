@@ -176,7 +176,7 @@ public class NeutralEnemy : Actor, IDamagable {
 	}
 
 	// Net data.
-	public override int getSerialPlayerID() => ownerPlayer.id;
+	public override byte getSerialPlayerID() => (byte)ownerPlayer.id;
 	public override int getSerialCID() => (int)cActorId;
 
 	// Sends net data to update.

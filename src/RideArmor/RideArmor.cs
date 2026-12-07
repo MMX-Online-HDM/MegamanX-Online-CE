@@ -36,7 +36,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	// Movements
 	public bool isDashing;
-	public bool shutdown;
+	public bool shutdown = true;
 	public bool manualShutdown;
 
 	// Etc.
@@ -48,17 +48,22 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	) : base(
 		"ridearmor_idle", pos, netId, owner.ownedByLocalPlayer, !addToLevel
 	) {
-		this.owner = owner;
-		if (neutralId != 255) {
-			this.neutralId = neutralId;
-		}
+		// Object flags.
+		hasStateMachine = true;
+		syncOnLateJoin = true;
 		splashable = true;
 		cleanUpOnPlayerLeave = true;
 		gravityWellable = true;
-		hasStateMachine = true;
-		ownedByMK5 = isPlatform;
+
+		// Base stuff.
+		this.owner = owner;
 		netOwner = owner;
+		if (neutralId != 255) {
+			this.neutralId = neutralId;
+		}
+		ownedByMK5 = isPlatform;
 		state = new RALimbo();
+		state.ride = this;
 		if (ownedByLocalPlayer) {
 			changeState(new RADeactive());
 		}
@@ -119,12 +124,14 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 	public override void update() {
 		base.update();
+		if (!ownedByLocalPlayer) { return; }
 		if (!shutdown) {
 			updateCtrl();
 		}
 	}
 	public override void postUpdate() {
 		base.postUpdate();
+		if (!ownedByLocalPlayer) { return; }
 		// Stop dash on ground.
 		if (grounded && !state.useDashJumpSpeed) {
 			isDashing = false;
@@ -165,7 +172,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 					state.stoppedJump = false;
 				}
 				vel.y = -getJumpSpeed();
-				playSound("ridejump");
+				playSound("ridejump", sendRpc: true);
 			}
 		}
 		if (state.normalCtrl) {
@@ -316,6 +323,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public virtual void setPilot(Character chara) {
 		shutdown = false;
 		manualShutdown = false;
+		neutralClaimed = false;
 		character = chara;
 		character.rideArmor = this;
 		character.changeState(new InRideArmor());
@@ -366,6 +374,10 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	public override void onCollision(CollideData other) {
 		base.onCollision(other);
+		if (other.gameObject is Character chara && chara.ownedByLocalPlayer) {
+			enterCode(chara);
+		}
+		if (!ownedByLocalPlayer) { return; }
 
 		// Move zone movement.
 		if (other.gameObject is MoveZone moveZone) {
@@ -377,9 +389,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			}
 		}
 
-		if (other.gameObject is Character chara) {
-			enterCode(chara);
-		}
 	}
 
 	public void enterCode(Character chara) {
@@ -404,7 +413,10 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				return;
 			}
 		}
-		setPilot(chara);
+		// Owner check.
+		if (chara.charState.normalCtrl && chara.vel.y > 0) {
+			setPilot(chara);
+		}
 	}
 
 	public override Collider? getTerrainCollider() {
@@ -453,6 +465,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		}
 	}
 
+	// Render.
+	public override Point getCamCenterPos() {
+		return pos.round().addxy(0, -24);
+	}
+
 	// HUD stuff.
 	public virtual void renderHud(Point offset, HUDHealthPosition position) {
 		renderLifebar(offset, position);
@@ -482,6 +499,46 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public Point renderMiniHUD(Point offset) {
 		return offset;
 	}
+
+	// All the ride armors in the series.
+	public enum RaTypes {
+		EG01,
+		EG01Alt,
+		BlackBear,
+		BlackBearMK2,
+		Rabbit,
+		Chimera,
+		Kangaroo,
+		Hawk,
+		Frog,
+		MiniGoliath,
+		Goliath,
+		Cyclops,
+		Golem,
+		DevilBear,
+	}
+
+	public override List<byte> getCustomActorNetData() {
+		return [
+			Helpers.boolArrayToByte([
+				alive,
+				shutdown,
+				neutralClaimed
+			]),
+			(byte)MathF.Ceiling(health),
+		];
+	}
+
+	public override void updateCustomActorNetData(byte[] data) {
+		// Bool variables.
+		bool[] boolData = Helpers.byteToBoolArray(data[0]);
+		alive = boolData[0];
+		shutdown = boolData[1];
+		neutralClaimed = boolData[2];
+
+		// Other vars.
+		health = data[1];
+	}
 }
 
 // State for the character itself.
@@ -491,10 +548,12 @@ public class InRideArmor : CharState {
 	public float frozenTime;
 	public float crystalizeTime;
 	public bool queueExit;
+	public RideArmor? ride => character?.rideArmor;
 
 	public InRideArmor() : base("ra_idle") {
 		useGravity = false;
 		pushImmune = true;
+		useGravity = false;
 	}
 
 	public override void preUpdate() {
@@ -507,7 +566,7 @@ public class InRideArmor : CharState {
 			player.input.isPressed(Control.Jump, player)
 		);
 		if (ejectInput && character.canEjectFromRideArmor()) {
-			character.rideArmor.shutdown = true;
+			ride?.shutdown = true;
 			queueExit = true;
 		}
 	}
@@ -523,8 +582,7 @@ public class InRideArmor : CharState {
 			return;
 		}
 		// Exit if our ride explodes.
-		if (character.rideArmor?.destroyed != false
-		)  {
+		if (ride?.destroyed != false) {
 			character.changeToIdleOrFall();
 			return;
 		}
@@ -533,9 +591,12 @@ public class InRideArmor : CharState {
 	public override void postUpdate() {
 		base.update();
 		// Sync with ride armor.
-		if (character.rideArmor != null) {
-			character.xDir = character.rideArmor.xDir;
-			character.changePos(character.rideArmor.getPilotPos(character));
+		if (ride != null) {
+			character.xDir = ride.xDir;
+			Point? pilotPos = ride.getFirstPOIOffsetOnly();
+			if (pilotPos != null) {
+				character.changePos(pilotPos.Value);
+			}
 		}
 	}
 

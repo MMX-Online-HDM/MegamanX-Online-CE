@@ -14,9 +14,11 @@ public enum CActorIds {
 	// Ammo
 	LargeAmmoPickup,
 	SmallAmmoPickup,
-	// Vehicles.
+	// Ride Armors.
 	RideArmorEG01,
+	RideArmorEG01Alt,
 	RideArmorBlackBear,
+	RideArmorBlackBearMK2,
 	RideArmorRabbit,
 	RideArmorChimera,
 	RideArmorKangaroo,
@@ -24,9 +26,9 @@ public enum CActorIds {
 	RideArmorFrog,
 	RideArmorGoliath,
 	RideArmorCyclops,
-	RideArmorDevilsBear,
-	RideArmor,
-	RideChaser,
+	RideArmorDevilBear,
+	// Ride Chasers.
+	RideChaserCheval,
 	// Turrets.
 	CrystalHunterCharged,
 	RaySplasherTurret,

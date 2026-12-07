@@ -68,7 +68,7 @@ public struct ActorRpcResponse {
 	[ProtoMember(1)] public bool isProj;
 	[ProtoMember(2)] public int playerId;
 	[ProtoMember(3)] public int actorId;
-	[ProtoMember(4)] public ushort? ownerId;
+	[ProtoMember(4)] public ushort ownerId;
 	[ProtoMember(5)] public float posX;
 	[ProtoMember(6)] public float posY;
 	[ProtoMember(7)] public int xDir;

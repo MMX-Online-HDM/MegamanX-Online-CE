@@ -9,6 +9,12 @@
 			"type": "shell",
 			"group": "build",
 			"problemMatcher": "$msCompile"
+		}, {
+			"label": "buildwin",
+			"command": "dotnet build -r win-x64",
+			"type": "shell",
+			"group": "build",
+			"problemMatcher": "$msCompile"
 		}
 	]
 }

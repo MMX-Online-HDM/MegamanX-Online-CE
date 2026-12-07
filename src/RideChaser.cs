@@ -38,7 +38,7 @@ public class RideChaser : Actor, IDamagable {
 
 		Global.level.addGameObject(this);
 
-		cActorId = CActorIds.RideChaser;
+		cActorId = CActorIds.RideChaserCheval;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, owner, null, getSerialExtra());
 		}

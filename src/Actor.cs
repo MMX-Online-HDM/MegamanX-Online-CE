@@ -420,12 +420,13 @@ public partial class Actor : GameObject {
 	}
 
 	public virtual int getSerialCID() => (int)cActorId;
-	public virtual int getSerialPlayerID() => netOwner?.id ?? int.MaxValue;
-	public virtual ushort? getSerialOnwerID() => null;
+	public virtual bool getSerialIsProj() => false;
+	public virtual byte getSerialPlayerID() => (byte)(netOwner?.id ?? byte.MaxValue);
+	public virtual ushort getSerialOnwerID() => ushort.MaxValue;
 	public virtual byte[] getSerialExtra() => [];
 
 	public virtual ActorRpcResponse? getSerialData(ushort? customNetId = null) {
-		ushort? ownerId = getSerialOnwerID();
+		ushort ownerId = getSerialOnwerID();
 		int playerId = getSerialPlayerID();
 		int creationId = getSerialCID();
 		ushort? newNetId = customNetId ?? netId;
@@ -434,7 +435,7 @@ public partial class Actor : GameObject {
 			return null;
 		}
 		return new ActorRpcResponse() {
-			isProj = false,
+			isProj = getSerialIsProj(),
 			actorId = creationId,
 			posX = pos.x,
 			posY = pos.y,
@@ -1365,6 +1366,36 @@ public partial class Actor : GameObject {
 		}
 
 		renderHitboxes();
+
+		if (Global.showAIDebug) {
+			renderDebugData();
+		}
+	}
+
+	public virtual void renderDebugData() {
+		if (!visible) {
+			return;
+		}
+		float textPosX = pos.x;
+		float textPosY = getCenterPos().y - 8;
+		List<string> text = [$"{getActorTypeName()}", $"{sprite.name}"];
+		if (netId != null) {
+			if (Global.serverClient != null) {
+				text.Add($"NetID: {netId} {netOwner?.name} {(ownedByLocalPlayer ? '1' : '0')}");
+			} else {
+				text.Add($"NetID: {netId} {netOwner?.name}");
+			}
+		}
+		if (this is RideArmor ra) {
+			text.Add($"Flags [{(ra.shutdown ? 1 : 0)}{(ra.neutralClaimed ? 1 : 0)}, {ra.neutralId ?? 0}]");
+		}
+		for (int i = 0; i < text.Count; i++) {
+			Fonts.drawText(
+				FontType.WhiteMini, text[i],
+				textPosX, textPosY - (i * 7), Alignment.Center, true,
+				depth: ZIndex.HUD, alpha: 128
+			);
+		}
 	}
 
 	public void commonHealLogic(Player healer, float healAmount, float currentHealth, float maxHealth, bool drawHealText) {

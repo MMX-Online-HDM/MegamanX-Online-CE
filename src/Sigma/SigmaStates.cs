@@ -131,7 +131,6 @@ public class SigmaBlock : CharState {
 public class SigmaAutoBlock : CharState {
 	public SigmaAutoBlock() : base("block_auto") {
 		superArmor = true;
-		pushImmune = true;
 		exitOnAirborne = true;
 	}
 

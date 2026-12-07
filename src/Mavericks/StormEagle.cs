@@ -29,7 +29,7 @@ public class StormEagle : Maverick {
 		weakWeaponId = WeaponIds.ChameleonSting;
 		weakMaverickWeaponId = WeaponIds.StingChameleon;
 
-		cActorId = CActorIds.RideArmor;
+		cActorId = CActorIds.SigmaStormEagle;
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}

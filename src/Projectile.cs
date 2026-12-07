@@ -151,6 +151,13 @@ public class Projectile : Actor {
 		canBeLocal = true;
 	}
 
+	// Late join data.
+	public override byte getSerialPlayerID() => (byte)ownerPlayer.id;
+	public override int getSerialCID() => projId;
+	public override bool getSerialIsProj() => true;
+	public override ushort getSerialOnwerID() => (byte)(ownerActor?.netId ?? ushort.MaxValue);
+
+	// Make stuff indestrutable.
 	public void setIndestructableProperties() {
 		destroyOnHit = false;
 		shouldVortexSuck = false;

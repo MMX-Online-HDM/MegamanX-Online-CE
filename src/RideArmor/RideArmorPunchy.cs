@@ -28,7 +28,7 @@ public class RArmorBlackbear : RideArmor {
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
 		return new RArmorBlackbear(
 			arg.pos, arg.player, arg.extraData[1] == 1,
-			arg.player.getNextActorNetId(), arg.extraData[0]
+			arg.netId, arg.extraData[0]
 		);
 	}
 
@@ -37,7 +37,7 @@ public class RArmorBlackbear : RideArmor {
 	public static Actor localInvoke(ActorLocalParameters arg, bool sendRpc) {
 		return new RArmorBlackbear(
 			arg.pos, arg.player, arg.extraData[0] == 1,
-			arg.player.getNextActorNetId(), arg.neutralId, sendRpc
+			arg.netId, arg.neutralId, sendRpc
 		);
 	}
 }
@@ -62,7 +62,7 @@ public class RArmorEG01 : RideArmor {
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
 		return new RArmorEG01(
 			arg.pos, arg.player, arg.extraData[1] == 1,
-			arg.player.getNextActorNetId(), arg.extraData[0]
+			arg.netId, arg.extraData[0]
 		);
 	}
 
@@ -70,7 +70,7 @@ public class RArmorEG01 : RideArmor {
 	public static Actor localInvoke(ActorLocalParameters arg, bool sendRpc) {
 		return new RArmorEG01(
 			arg.pos, arg.player, arg.extraData[0] == 1,
-			arg.player.getNextActorNetId(), arg.neutralId, sendRpc
+			arg.netId, arg.neutralId, sendRpc
 		);
 	}
 }
@@ -95,7 +95,7 @@ public class RArmorKangaroo : RideArmor {
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
 		return new RArmorKangaroo(
 			arg.pos, arg.player, arg.extraData[1] == 1,
-			arg.player.getNextActorNetId(), arg.extraData[0]
+			arg.netId, arg.extraData[0]
 		);
 	}
 
@@ -103,7 +103,7 @@ public class RArmorKangaroo : RideArmor {
 	public static Actor localInvoke(ActorLocalParameters arg, bool sendRpc) {
 		return new RArmorKangaroo(
 			arg.pos, arg.player, arg.extraData[0] == 1,
-			arg.player.getNextActorNetId(), arg.neutralId, sendRpc
+			arg.netId, arg.neutralId, sendRpc
 		);
 	}
 }

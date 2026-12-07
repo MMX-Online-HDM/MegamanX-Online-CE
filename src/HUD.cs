@@ -524,6 +524,7 @@ public class LevelCamera {
 		Point newPos = actor.getCamCenterPos().round();
 		if (actor is Character chara) {
 			actor = chara.getFollowActor();
+			newPos = actor.getCamCenterPos();
 		}
 		// Update begins.
 		int deltaX = MathInt.Round(newPos.x) - centerX;

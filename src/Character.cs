@@ -2306,6 +2306,12 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 			float dummy = 0;
 			getHealthNameOffsets(out bool shieldDrawn, ref dummy);
 		}
+		
+		//DrawWrappers.DrawText(
+		//	"Possessing...", pos.x, pos.y - 15 + currentLabelY,
+		//	Alignment.Center, true, 0.75f, Color.White, Helpers.getAllianceColor(),
+		//	Text.Styles.Regular, 1, true, ZIndex.HUD
+		//);
 
 		bool drewSubtankHealing = drawSubtankHealing();
 		if (!player.isDead) {
@@ -2368,65 +2374,6 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		} else {
 			renderDamageText(35);
 		}
-		if (Global.showAIDebug) {
-			float textPosX = pos.x;// (pos.x - Global.level.camX) / Global.viewSize;
-			float textPosY = pos.y - 50;// (pos.y - 50 - Global.level.camY) / Global.viewSize;
-			Color outlineColor = player.alliance == GameMode.blueAlliance ? Helpers.DarkBlue : Helpers.DarkRed;
-
-			//DrawWrappers.DrawText(
-			//	"Possessing...", pos.x, pos.y - 15 + currentLabelY,
-			//	Alignment.Center, true, 0.75f, Color.White, Helpers.getAllianceColor(),
-			//	Text.Styles.Regular, 1, true, ZIndex.HUD
-			//);
-
-			Fonts.drawText(
-				FontType.Grey, player.name + " " + getActorTypeName(), textPosX, textPosY,
-				Alignment.Center, true, depth: ZIndex.HUD
-			);
-			if (ai != null) {
-				Fonts.drawText(
-					FontType.Grey, charState.GetType().Name,
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, "dest:" + ai.aiState.getDestNodeName(),
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, "next:" + ai.aiState.getNextNodeName(), textPosX, textPosY -= 10,
-					Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, "prev:" + ai.aiState.getPrevNodeName(), textPosX, textPosY -= 10,
-					Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, ai.aiState.GetType().ToString().RemovePrefix("MMXOnline."),
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-				if (ai.target is Character charTarget) {
-					Fonts.drawText(
-						FontType.Grey, "target:" + charTarget?.name, textPosX, textPosY -= 10,
-						Alignment.Center, true, depth: ZIndex.HUD
-					);
-					if (ai.aiState is FindPlayer fp) {
-						Fonts.drawText(
-							FontType.Grey, "stuck:" + fp.stuckTime, textPosX, textPosY -= 10,
-							Alignment.Center, true, depth: ZIndex.HUD
-						);
-					}
-				}
-			} else {
-				Fonts.drawText(
-					FontType.Grey, charState.GetType().Name,
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, sprite.name,
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-			}
-		}
 
 		if (visible && Global.showHitboxes) {
 			Point? headPos = getHeadPos();
@@ -2445,6 +2392,72 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 					new Color(255, 0, 0, 128)
 				);
 			}
+		}
+	}
+
+	public override void renderDebugData() {
+		float textPosX = pos.x;
+		float textPosY = pos.y - 40;
+		int lineSize = 7;
+
+		Fonts.drawText(
+			FontType.WhiteMini, player.name + " " + getActorTypeName(),
+			textPosX, textPosY,
+			Alignment.Center, true, depth: ZIndex.HUD
+		);
+		if (ai != null) {
+			Fonts.drawText(
+				FontType.WhiteMini, charState.GetType().Name,
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, "dest:" + ai.aiState.getDestNodeName(),
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, "next:" + ai.aiState.getNextNodeName(),
+				textPosX, textPosY -= lineSize,
+				Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, "prev:" + ai.aiState.getPrevNodeName(),
+				textPosX, textPosY -= lineSize,
+				Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, ai.aiState.GetType().Name,
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+			if (ai.target is Character charTarget) {
+				Fonts.drawText(
+					FontType.WhiteMini, "target:" + charTarget?.name,
+					textPosX, textPosY -= lineSize,
+					Alignment.Center, true, depth: ZIndex.HUD
+				);
+				if (ai.aiState is FindPlayer fp) {
+					Fonts.drawText(
+						FontType.WhiteMini, "stuck:" + fp.stuckTime, textPosX,
+						textPosY -= lineSize,
+						Alignment.Center, true, depth: ZIndex.HUD
+					);
+				}
+			}
+		} else {
+			Fonts.drawText(
+				FontType.WhiteMini, charState.GetType().Name,
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, sprite.name,
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+		}
+		if (Global.serverClient != null) {
+			Fonts.drawText(
+				FontType.WhiteMini,
+				$"NetID: {netId} Local: {ownedByLocalPlayer}",
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
 		}
 	}
 

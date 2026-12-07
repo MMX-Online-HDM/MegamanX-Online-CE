@@ -118,7 +118,7 @@ public class Pickup : Actor {
 	}
 
 	// Net data.
-	public override int getSerialPlayerID() => ownerPlayer.id;
+	public override byte getSerialPlayerID() => (byte)ownerPlayer.id;
 	public override int getSerialCID() => (int)cActorId;
 	public override byte[] getSerialExtra() => [
 		(byte)(teamOnly ? 1 : 0), (byte)(spawnUp ? 1 : 0)

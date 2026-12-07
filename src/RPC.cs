@@ -1919,7 +1919,6 @@ public class RPCCheckRAEnter : RPC {
 		int playerId = arguments[0];
 		ushort raNetId = BitConverter.ToUInt16([arguments[1], arguments[2]]);
 		int neutralId = arguments[3];
-		int raNum = arguments[4];
 
 		Player? player = Global.level.getPlayerById(playerId);
 		if (player == null) {
@@ -1929,11 +1928,12 @@ public class RPCCheckRAEnter : RPC {
 		if (ra == null) {
 			return;
 		}
-		if (ra.neutralId == null && ra.ownedByLocalPlayer &&
-			!ra.neutralClaimed && ra.character == null
+		if (ra.neutralId == neutralId && ra.ownedByLocalPlayer &&
+			!ra.neutralClaimed && ra.shutdown
 		) {
 			ra.neutralClaimed = true;
-			RPC.raEnter.sendRpc(player, ra);
+			ra.enterCooldown = 12;
+			raEnter.sendRpc(player, ra);
 		}
 	}
 
@@ -1945,8 +1945,7 @@ public class RPCCheckRAEnter : RPC {
 		Global.serverClient?.rpc(
 			this, (byte)player.id,
 			netIdBytes[0], netIdBytes[1],
-			(byte)rideArmor.neutralId,
-			(byte)rideArmor.raNum
+			(byte)rideArmor.neutralId
 		);
 	}
 }
@@ -1974,25 +1973,25 @@ public class RPCRAEnter : RPC {
 		RideArmor ra = RideArmor.createFromType(
 			raNum, pos, player, false, player.getNextActorNetId(), neutralId, sendRpc: true
 		);
-		float oldRaHealth = ra.health;
 		if (oldRa != null) {
-			pos = oldRa.pos;
-			oldRaHealth = oldRa.health;
+			ra.pos = oldRa.pos;
+			ra.xDir = oldRa.xDir;
+			ra.health = oldRa.health;
 			oldRa.destroySelf(doRpcEvenIfNotOwned: true);
 		}
-		ra.health = oldRaHealth;
 		ra.setPilot(player.character);
 	}
 
 	public void sendRpc(Player player, RideArmor rideArmor) {
-		if (rideArmor.netId != null || rideArmor.neutralId == null) {
+		if (rideArmor.netId == null || rideArmor.neutralId == null) {
 			return;
 		}
 		byte[] netIdBytes = BitConverter.GetBytes(rideArmor.netId ?? throw new NullReferenceException());
 		Global.serverClient?.rpc(
 			this, (byte)player.id,
 			netIdBytes[0], netIdBytes[1],
-			(byte)rideArmor.neutralId
+			(byte)rideArmor.neutralId,
+			(byte)rideArmor.raNum
 		);
 	}
 }

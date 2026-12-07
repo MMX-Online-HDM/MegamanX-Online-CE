@@ -252,7 +252,7 @@ public class Fonts {
 			FontType.FOrange => "FixedOrange",
 			FontType.BlueMenu => "BlueMenu",
 			FontType.OrangeMenu => "OrangeMenu",
-			FontType.WhiteMini => "WhiteMiniOut",
+			FontType.WhiteMini => "WhiteMini",
 			_ => "Blue"
 		};
 	}
