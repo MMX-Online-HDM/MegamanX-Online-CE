@@ -26,7 +26,7 @@
 			"name": "Launch Dotnet",
 			"type": "dotnet",
 			"request": "launch",
-			"projectPath": "${workspaceFolder}/src/MMXOD.csproj",
+			"projectPath": "${workspaceFolder}/MMXOD.csproj",
 			"cwd": "${workspaceFolder}/bin/runenv",
 		}, {
 			"name": "Attach",

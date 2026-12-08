@@ -116,12 +116,6 @@ public class RArmorHawk : RideArmor {
 	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
 		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
 		GameMode.renderAmmo(
-			ammoPosition.x + 7, ammoPosition.y,
-			71, 60, missileCount * 4, 0, 12, false,
-			"hud_weapon_full", "hud_weapon_base",
-			ammoDisplayScale: 1
-		);
-		GameMode.renderAmmo(
 			ammoPosition.x, ammoPosition.y,
 			59, 47, flyMaxTime - flyTime, 0, flyMaxTime, false,
 			"hud_weapon_full", "hud_weapon_base",

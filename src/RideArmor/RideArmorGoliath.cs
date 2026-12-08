@@ -37,8 +37,6 @@ public class RArmorGoliath : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorGoliath;
-        spriteFrameToSounds["ra_goliath_run/3"] = "ridewalk2X3";
-		spriteFrameToSounds["ra_goliath_run/9"] = "ridewalkX3";
 		canUseHover = true;
 		busterAmmo = busterAmmoMax;
 		trapAmmo = trapAmmoMax;
@@ -53,8 +51,9 @@ public class RArmorGoliath : RideArmor {
 		if (neutralId != null) {
 			onceFilled = true;
 		}
+        spriteFrameToSounds["ra_goliath_run/3"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_goliath_run/9"] = "ridewalkX3";
 	}
-	public override string getSprite(string spriteName) => $"ra_goliath_{spriteName}";
 
 	[RpcCreateActor(CActorIds.RideArmorGoliath)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
@@ -71,6 +70,9 @@ public class RArmorGoliath : RideArmor {
 			arg.netId, arg.neutralId, sendRpc
 		);
 	}
+
+	public override string getSprite(string spriteName) => $"ra_goliath_{spriteName}";
+
 	public override void update() {
 		base.update();
 

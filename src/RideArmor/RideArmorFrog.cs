@@ -122,7 +122,7 @@ public class RArmorFrog : RideArmor {
 	public override RideArmorState getWalkState() {
 		return dashHeld && ixDir != 0  ? new FrogRunJumpStart() : new RAWalk();
 	}
-	public override RideArmorState getJumpState(string tspr) => new RideJumpFrogStart();
+	public override RideArmorState getJumpState() => new RideJumpFrogStart();
 	public override RideArmorState getFallState() => isFrogRun ? new FrogRunFall() : new RideFallFrog();
 
 	public override float getJumpPower() {

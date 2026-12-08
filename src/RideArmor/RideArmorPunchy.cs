@@ -17,7 +17,7 @@ public class RArmorBlackbear : RideArmor {
 	) {
 		cActorId = CActorIds.RideArmorBlackBear;
 		canUseHover = true;
-		
+
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
@@ -26,7 +26,7 @@ public class RArmorBlackbear : RideArmor {
 		spriteFrameToSounds["ra_blackbear_run/6"] = "ridewalk2";
 	}
 
-	public override string getSprite(string spriteName) => $"ridearmor_{spriteName}";
+	public override string getSprite(string spriteName) => $"ra_ridearmor_{spriteName}";
 
 	public override int getHitboxMeleeId(Collider hitbox) {
 		bool canDamage = vel.y > 150;

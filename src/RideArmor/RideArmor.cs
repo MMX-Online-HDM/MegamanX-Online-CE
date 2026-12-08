@@ -159,7 +159,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
     public virtual RideArmorState getIdleState(string tspr = "") => new RAIdle(tspr);
 	public virtual RideArmorState getDashState(string dashControl) => new RADash(dashControl);
 	public virtual RideArmorState getWalkState() => new RAWalk();
-	public virtual RideArmorState getJumpState(string tspr = "") => new RAJump(tspr);
+	public virtual RideArmorState getJumpState() => new RAJump();
 	public virtual RideArmorState getAirJumpState() => new RAJump();
 	public virtual RideArmorState getFallState() => new RAFall();
 	public virtual RideArmorState getLandState() => new RALand();
@@ -184,22 +184,13 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		swimLikeFrogCode();
 		heal();
 	}
+
 	public override void postUpdate() {
 		base.postUpdate();
 		if (!ownedByLocalPlayer) { return; }
 		// Stop dash on ground.
 		if (grounded && !state.useDashSpeed) {
 			isDashing = false;
-		}
-		if (sprite.name.Contains("attack")) {
-        	character?.zIndex = ZIndex.Character - 100;
-        } else {
-        	character?.zIndex = ZIndex.Character + 1000;
-        }
-		if (character != null) {
-			var charPos = character.getCharRideArmorPos();
-			character.xDir = xDir;
-			character.changePos(pos.add(charPos));
 		}
 	}
 
@@ -269,11 +260,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		// Ground normal states.
 		if (grounded) {
 			if (input.isPressed(Control.Jump, player) && canJump()) {
-				//vel.y = -getJumpSpeed();
+				vel.y = -getJumpSpeed();
 				isDashing = (
 					isDashing || player.dashPressed(out _) && canDash()
 				);
-				changeState(getJumpState("jump_start"));
+				changeState(getJumpState());
 				return true;
 			}
 			if (player.dashPressed(out string dashControl) && canDash()) {
@@ -937,12 +928,11 @@ public class InRideArmor : CharState {
 	public override void postUpdate() {
 		base.update();
 		// Sync with ride armor.
-		if (ride != null) {
+		if (ride != null || ride.currentFrame.POIs.Length == 0) {
+			Point pilotPos = ride.currentFrame.POIs[0];
+			pilotPos.x *= character.xDir;
+			character.changePos(ride.pos + pilotPos.round());
 			character.xDir = ride.xDir;
-			Point? pilotPos = ride.getFirstPOIOffsetOnly();
-			if (pilotPos != null) {
-				character.changePos(pilotPos.Value);
-			}
 		}
 	}
 

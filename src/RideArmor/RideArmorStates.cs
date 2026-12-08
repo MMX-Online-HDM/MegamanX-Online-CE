@@ -206,9 +206,9 @@ public class RAIdle : RideArmorState {
 			}
 		}
 	}
+
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
-		ride.landingSmokeAnim();
 	}
 }
 
