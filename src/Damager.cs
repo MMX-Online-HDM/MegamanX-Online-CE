@@ -256,6 +256,9 @@ public class Damager {
 				owner.character?.enterCombat();
 			}
 		}
+		if (owner?.character?.rideArmor is RArmorGoliath goliath) {
+			goliath.busterAmmo += (int)damage;
+		}
 
 		if (damagable is CrackedWall cw) {
 			float? overrideDamage = CrackedWall.canDamageCrackedWall(

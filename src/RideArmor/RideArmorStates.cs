@@ -238,6 +238,7 @@ public class RAJumpStart : RideArmorState {
 		attackCtrl = true;
 		normalCtrl = true;
 		useGravity = true;
+		useDashJumpSpeed = true;
 	}
 
 	public override void update() {
@@ -318,7 +319,7 @@ public class RADash : RideArmorState {
 
 	public override void update() {
 		base.update();
-		if (stateFrames >= 36 || !input.isHeld(Control.Dash, player)) {
+		if (stateFrames >= 48 || !input.isHeld(Control.Dash, player)) {
 			ride.changeToIdleOrFall(transitionSprite: "dash_stop");
 			return;
 		}

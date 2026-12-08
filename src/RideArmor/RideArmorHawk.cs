@@ -28,17 +28,18 @@ public class RArmorHawk : RideArmor {
 		grenadesStocked = 3;
 		missileCount = 3;
 		flyMaxTime = 300;
-		spriteFrameToSounds["hawk_run/4"] = "ridewalk2X3";
-		spriteFrameToSounds["hawk_run/9"] = "ridewalkX3";
+		spriteFrameToSounds["ra_hawk_run/4"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_hawk_run/9"] = "ridewalkX3";
+		zIndex = ZIndex.Character - 1000;
 
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
 	}
 
-	public override string getSprite(string spriteName) => $"hawk_{spriteName}";
+	public override string getSprite(string spriteName) => $"ra_hawk_{spriteName}";
 	public override string explosionPieceName(string spriteName) {
-		return "hawk_" + "pieces";
+		return "ra_hawk_" + "pieces";
 	}
 
 	[RpcCreateActor(CActorIds.RideArmorHawk)]
@@ -131,7 +132,6 @@ public class RArmorHawk : RideArmor {
 		return true;
 	}
 	public override void hawkFlyingCode() {
-		if (player == null) return;
 		if (flyLikeHawk == false) return;
 		if (character?.flag != null) return;
 
@@ -158,8 +158,8 @@ public class RArmorHawk : RideArmor {
 			flyTime += Global.speedMul;
 			vel.y = getHoverVelY(-106);
 			if (hoverExhaust == null) {
-				hoverExhaust = new Anim(pos, "hawk_fly_sprite", xDir, player.getNextActorNetId(), false);
-				hoverExhaust.setzIndex(ZIndex.Character - 1);
+				hoverExhaust = new Anim(pos, "ra_hawk_fly_sprite", xDir, player.getNextActorNetId(), false);
+				hoverExhaust.setzIndex(ZIndex.Character - 2000);
 			}
 			if (hoverExhaust != null) {
 				hoverExhaust.changePos(hoverExhaustPos());
@@ -183,9 +183,6 @@ public class RArmorHawk : RideArmor {
         return -1;
 	}
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
-		if (player == null) {
-			return null;
-		}
 		return id switch {
 			(int)MeleeIds.Stomp => new GenericMeleeProj(
 				stompWeapon, projPos, ProjIds.MechStomp, player,
@@ -247,8 +244,6 @@ public class HawkAirShootDown : HawkState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
-
 		if (hawk.shootPosA != null && hawk.shootPosB != null && !once && hawk.sprite.frameIndex == 1) {
 			once = true;
 			hawk.shootCooldown = 10;
@@ -295,13 +290,12 @@ public class HawkDash: HawkState {
 		attackCtrl = true;
 		normalCtrl = true;
 		airMove = true;
+		useDashJumpSpeed = true;
 		this.initialDashButton = initialDashButton;
 		enterSound = "ridedashX3";
 	}
 	public override void update() {
 		base.update();
-		if (player == null) return;
-
 		dashTime += hawk.speedMul;
 		dustTime += hawk.speedMul;
 
@@ -311,7 +305,7 @@ public class HawkDash: HawkState {
 		if (!dashHeld) {
 			stop = true;
 		}
-		if (dashTime > 90 && !stop) {
+		if (dashTime > 48 && !stop) {
 			hawk.isDashing = false;
 			dashTime = 0;
 			stop = true;
@@ -335,7 +329,7 @@ public class HawkDash: HawkState {
 			stop = true;
 		}
 
-		if ((stop && hawk.isAnimOver()) || dashTime >= 90) {
+		if ((stop && hawk.isAnimOver()) || dashTime >= 48) {
 			hawk.changeToIdleOrFall(transitionSprite: "dash_stop");
 			hawk.vel.x = 0;
 			return;
