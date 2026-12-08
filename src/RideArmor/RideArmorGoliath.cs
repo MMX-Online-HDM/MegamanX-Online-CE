@@ -425,8 +425,14 @@ public class GoliathTrapProj : Projectile {
 		destroyOnHitWall = true;
 		useGravity = true;
 		if (rpc) {
-			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
+			byte[] extraArgs = [(byte)xMultiplier];
+			rpcCreate(pos, owner, ownerPlayer, netId, xDir, extraArgs);
 		}
+	}
+	public static Projectile rpcInvoke(ProjParameters args) {
+		return new GoliathTrapProj(
+			args.extraData[0], args.pos, args.xDir, args.owner, args.player, args.netId
+		);
 	}
 	public void whenDestroy() {
 		if (!ownedByLocalPlayer) return;
@@ -483,6 +489,11 @@ public class GoliathTrapProj2 : Projectile, IDamagable {
 		if (rpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
 		}
+	}
+	public static Projectile rpcInvoke(ProjParameters args) {
+		return new GoliathTrapProj2(
+			args.pos, args.xDir, args.owner, args.player, args.netId
+		);
 	}
 	public override void preUpdate() {
 		base.preUpdate();

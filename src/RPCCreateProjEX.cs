@@ -142,7 +142,8 @@ public partial class RPCCreateProj : RPC {
 		{ (int)ProjIds.DistanceNeedler, VulcanDistanceNeedler.rpcInvoke },
 		{ (int)ProjIds.BuckshotDance, VulcanBuckshotDance.rpcInvoke },
 		{ (int)ProjIds.HexaInvolute, HexaInvoluteProj.rpcInvoke },
-
+		{ (int)ProjIds.GoliathTrap1, GoliathTrapProj.rpcInvoke },
+		{ (int)ProjIds.GoliathTrap2, GoliathTrapProj2.rpcInvoke },
 		// Zero
 		{ (int)ProjIds.SuiretsusanProj, SuiretsusenProj.rpcInvoke },
 		{ (int)ProjIds.TBreakerProj, TBreakerProj.rpcInvoke },
