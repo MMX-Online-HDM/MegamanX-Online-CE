@@ -718,6 +718,8 @@ public enum ProjIds {
 	RideChaserHit,
 	RideChaserCrash,
 	DarkHold,
+	GoliathTrap2,
+	GoliathTrap1,
 
 	// PunchyZeroStuff
 	PZeroPunch,

@@ -16,16 +16,19 @@ public class RArmorKangaroo : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorKangaroo;
-        spriteFrameToSounds["kangaroo_run/4"] = "ridewalk2X3";
-		spriteFrameToSounds["kangaroo_run/9"] = "ridewalkX3";
-		spriteFrameToSounds["kangaroo_charge_run/5"] = "ridewalk2X3";
-		spriteFrameToSounds["kangaroo_charge_run/0"] = "ridewalkX3";
+        spriteFrameToSounds["ra_kangaroo_run/4"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_kangaroo_run/9"] = "ridewalkX3";
+		spriteFrameToSounds["ra_kangaroo_charge_run/5"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_kangaroo_charge_run/0"] = "ridewalkX3";
 
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
 	}
-
+	public override string getSprite(string spriteName) => $"ra_kangaroo_{spriteName}";
+	public override string explosionPieceName(string spriteName) {
+		return "ra_kangaroo_" + "pieces";
+	}
 	[RpcCreateActor(CActorIds.RideArmorKangaroo)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
 		return new RArmorKangaroo(
@@ -68,10 +71,6 @@ public class RArmorKangaroo : RideArmor {
 		);
 		return true;
 	}
-	public override string getSprite(string spriteName) => $"kangaroo_{spriteName}";
-	public override string explosionPieceName(string spriteName) {
-		return "kangaroo_" + "pieces";
-	}
 	public override int getHitboxMeleeId(Collider hitbox) {
 		bool canDamage = vel.y > 150;
 		if (hitbox.name.Contains("stomp") && canDamage) {
@@ -81,16 +80,13 @@ public class RArmorKangaroo : RideArmor {
 			return (int)MeleeIds.Charge;
 		}
 		return (int)(sprite.name switch {
-			"kangaroo_attack" => MeleeIds.Punch,
-			"kangaroo_attack_air" => MeleeIds.Punch,
-			"kangaroo_attack_dash" => MeleeIds.Punch,
+			"ra_kangaroo_attack" => MeleeIds.Punch,
+			"ra_kangaroo_attack_air" => MeleeIds.Punch,
+			"ra_kangaroo_attack_dash" => MeleeIds.Punch,
 			_ => MeleeIds.None
 		});
 	}
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
-		if (player == null) {
-			return null;
-		}
 		return id switch {
 			(int)MeleeIds.Punch => new GenericMeleeProj(
 				meleeWeapon, projPos, ProjIds.MechPunch, player,
@@ -135,9 +131,7 @@ public class KangarooChainState : KangarooState {
     }
 	public override void update() {
 		base.update();
-	    if (player == null) return;
 		kangaroo.chainTime = 30;
-
 		if (!kangaroo.input.isHeld(Control.Shoot, player)) {
 			kangaroo.changeState(new KangarooChainAttack(), true);
 			return;
@@ -163,6 +157,7 @@ public class KangarooChainDash: KangarooState {
 		this.initialDashButton = initialDashButton;
 		enterSound = "ridedash";
 		exitOnAirborne = true;
+		useDashJumpSpeed = true;
 	}
 
 	public override void onEnter(RideArmorState oldState) {
@@ -173,8 +168,6 @@ public class KangarooChainDash: KangarooState {
 	}
 	public override void update() {
 		base.update();
-		if (player == null) return;
-
 		if (!kangaroo.input.isHeld(Control.Shoot, player)) {
 			kangaroo.changeState(new KangarooChainAttack(), true);
 			return;
@@ -238,8 +231,7 @@ public class KangarooChainRun : KangarooState {
 	}
 	public override void postUpdate() {
 		base.postUpdate();
-		if (player == null) return;
-		string projSprite = "kangaroo_charge_run_proj";
+		string projSprite = "ra_kangaroo_charge_run_proj";
 		if (anim1 == null && anim2 == null) {
 			anim1 = new Anim(kangaroo.getFirstPOIOrDefault("a", 0), projSprite, kangaroo.xDir, player.getNextActorNetId(), false, sendRpc: true);
 			anim2 = new Anim(kangaroo.getFirstPOIOrDefault("b", 0), projSprite, kangaroo.xDir, player.getNextActorNetId(), false, sendRpc: true);
@@ -253,10 +245,9 @@ public class KangarooChainRun : KangarooState {
 	}
 	public override void update() {
 		base.update();
-		if (player == null) return;
-
 		if (!kangaroo.input.isHeld(Control.Shoot, player)) {
 			kangaroo.changeState(new KangarooChainAttack(), true);
+			destroyAnimations();
 			return;
 		}
 
@@ -301,8 +292,6 @@ public class KangarooChainAttack : KangarooState {
 	}
 	public override void update() {
 		base.update();
-		if (player == null) return;
-
 		kangaroo.chainTime -= kangaroo.speedMul;
 
 		if (shootPos == null || kangaroo.frameIndex == 15) {

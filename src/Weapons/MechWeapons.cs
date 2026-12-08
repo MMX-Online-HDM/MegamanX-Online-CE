@@ -181,7 +181,7 @@ public class MechMissileProj : Projectile, IDamagable {
 	public float smokeTime = 0;
 	public bool isDown;
 	public MechMissileProj(Weapon weapon, Point pos, int xDir, bool isDown, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 400, 2, player, "hawk_missile", 0, 0f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 400, 2, player, "ra_hawk_missile", 0, 0f, netProjId, player.ownedByLocalPlayer) {
 		projId = (int)ProjIds.MechMissile;
 		maxTime = 0.5f;
 		fadeOnAutoDestroy = true;
@@ -238,7 +238,7 @@ public class MechTorpedoWeapon : Weapon {
 
 public class MechChainProj : Projectile {
 	public MechChainProj(Weapon weapon, Point pos, int xDir, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 0, 3, player, "kangaroo_chain_proj", Global.defFlinch, 0.5f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 0, 3, player, "ra_kangaroo_chain_proj", Global.defFlinch, 0.5f, netProjId, player.ownedByLocalPlayer) {
 		projId = (int)ProjIds.MechChain;
 
 		destroyOnHit = false;
@@ -256,6 +256,7 @@ public class MechChainProj : Projectile {
 }
 
 public class MechBusterWeapon : Weapon {
+	public static MechBusterWeapon netWeapon = new();
 	public MechBusterWeapon() : base() {
 		index = (int)WeaponIds.MechBuster;
 		weaponBarBaseIndex = 53;
@@ -266,7 +267,7 @@ public class MechBusterWeapon : Weapon {
 
 public class MechBusterProj : Projectile {
 	public MechBusterProj(Weapon weapon, Point pos, int xDir, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 200, 4, player, "goliath_proj", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 200, 4, player, "ra_minigoliath_proj", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
 		projId = (int)ProjIds.MechBuster;
 		maxTime = 0.75f;
 		if (rpc) {
@@ -279,7 +280,7 @@ public class MechBusterProj2 : Projectile {
 	int type = 0;
 	float startY;
 	public MechBusterProj2(Weapon weapon, Point pos, int xDir, int type, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 200, 4, player, "goliath_proj2", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 200, 4, player, "ra_minigoliath_proj2", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
 		maxTime = 0.75f;
 		projId = (int)ProjIds.MechBuster;
 		startY = pos.y;
@@ -309,7 +310,7 @@ public class TorpedoProjMech : Projectile, IDamagable {
 	public TorpedoProjMech(
 		Point pos, int xDir, Actor owner, Player player, ushort? netId, float? angle = null, bool rpc = false
 	) : base(
-		pos, xDir, owner, "frog_torpedo", netId, player	
+		pos, xDir, owner, "ra_frog_torpedo", netId, player	
 	) {
 		weapon = RideArmor.netWeapon;
 		damager.damage = 2;

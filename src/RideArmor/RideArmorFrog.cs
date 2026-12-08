@@ -23,17 +23,17 @@ public class RArmorFrog : RideArmor {
 		cActorId = CActorIds.RideArmorFrog;
 		swimLikeFrog = true;
 
-		spriteFrameToSounds["frog_run/4"] = "ridewalk2X3";
-		spriteFrameToSounds["frog_run/9"] = "ridewalkX3";
+		spriteFrameToSounds["ra_frog_run/4"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_frog_run/9"] = "ridewalkX3";
 
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
 	}
 	
-	public override string getSprite(string spriteName) => $"frog_{spriteName}";
+	public override string getSprite(string spriteName) => $"ra_frog_{spriteName}";
 	public override string explosionPieceName(string spriteName) {
-		return "frog_" + "pieces";
+		return "ra_frog_" + "pieces";
 	}
 
 	[RpcCreateActor(CActorIds.RideArmorFrog)]
@@ -55,11 +55,17 @@ public class RArmorFrog : RideArmor {
 		base.update();
 		Helpers.decrementFrames(ref groundPoundCooldown);
 		Helpers.decrementFrames(ref missileCooldown);
+		Fonts.drawText(FontType.Green, isFrogRun.ToString(), pos.x, pos.y + 20,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
+		Fonts.drawText(FontType.Green, vel.y.ToString(), pos.x, pos.y + 30,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
+		Fonts.drawText(FontType.Green, consecutiveJump.ToString(), pos.x, pos.y + 40,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
 		if (state is not FrogRunJumpStart and not FrogRunJump and not FrogRunFall) {
 			isFrogRun = false;
 		}
 		if (consecutiveJumpTime >= 120) {
 			consecutiveJumpTime = 120;
+		}
+		if (!jumpHeld && isFrogRun) {
+			consecutiveJump = 0;
 		}
 		if (consecutiveJumpTime > 0) {
 			Helpers.decrementFrames(ref consecutiveJumpTime);
@@ -95,7 +101,6 @@ public class RArmorFrog : RideArmor {
 		}
 	}
 	public override bool attackCtrl() {
-		if (player == null) return false;
 		if (shootHeld && missileCooldown <= 0) {
 			new TorpedoProjMech(pos.addxy(0, -35), xDir, this, player, player.getNextActorNetId(), rpc: true);
 			new TorpedoProjMech(pos.addxy(30 * xDir, -35), xDir, this, player, player.getNextActorNetId(), rpc: true);
@@ -124,19 +129,20 @@ public class RArmorFrog : RideArmor {
 		float modifier = 1;
 		if (consecutiveJump == 1) modifier = 1.5f;
 		if (consecutiveJump == 2) modifier = 1.75f;
-		if (consecutiveJump >= 3) modifier = 2f;
+		if (consecutiveJump == 3) modifier = 2f;
+		if (consecutiveJump >= 4) modifier = 2.25f;
 		return jumpPower * modifier;
 	}
     public override float getDashSpeed() {
         if (isUnderwater()) return 3f;
-		return 1.5f;
+		if (isFrogRun) return 2.85f;
+		return 2f;
 	}
     public override float getRunSpeed() {
-        if (isUnderwater()) return 1f;
-		return 0.5f;
+        if (isUnderwater()) return 1.75f;
+		return 1f;
 	}
 	public override void swimLikeFrogCode() {
-		if (player == null) return;
 		if (character?.flag != null) return;
 		if (swimLikeFrog == false) return;
 
@@ -186,18 +192,15 @@ public class RArmorFrog : RideArmor {
 	}
 	public override int getHitboxMeleeId(Collider hitbox) {
 		bool canDamage = vel.y > 150;
-		if ((sprite.name is "frog_fall") && hitbox.name.Contains("stomp2") && canDamage) {
+		if ((sprite.name is "ra_frog_fall") && hitbox.name.Contains("stomp2") && canDamage) {
 			return (int)MeleeIds.Stomp;
 		}
-		if ((sprite.name is "frog_groundpound") && hitbox.name.Contains("stomp2") && canDamage) {
+		if ((sprite.name is "ra_frog_groundpound") && hitbox.name.Contains("stomp2") && canDamage) {
 			return (int)MeleeIds.Stomp2;
 		}
 		return (int)MeleeIds.None;
 	}
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
-		if (player == null) {
-			return null;
-		}
 		return id switch {
 			(int)MeleeIds.Stomp => new GenericMeleeProj(
 				stompWeapon, projPos, ProjIds.MechStomp, player,
@@ -230,8 +233,6 @@ public class FrogState : RideArmorState {
 	}
 	public override void update() {
 		base.update();
-		if (player == null) return;
-
 		if (doGroundPound) {
 			if (frog.downHeld && frog.dashHeld && frog.groundPoundCooldown <= 0) {
 				frog.changeState(new FrogGroundPoundStart(), true);
@@ -239,17 +240,15 @@ public class FrogState : RideArmorState {
 		}
 
 		if (doMoveCode) {
-			Point move = new Point(0, 0);
-			float runSpeed;
-			runSpeed = frog.getDashOrRunSpeed();
-			int ixDir = player.input.getXDir(player);
-			if (ixDir != 0) {
-				if (frog.canTurn()) { frog.xDir = ixDir; }
-				if (frog.canMove()) { move.x = runSpeed * ixDir; }
+			int ixDir = input.getXDir(player);
+			if (ixDir == 0 || !ride.canMove()) {
+				ride.changeState(new RAIdle());
+				return;
 			}
-			if (move.magnitude > 0) {
-				frog.moveXY(move.x, 0);
+			if (ride.canTurn()) {
+				ride.xDir = ixDir;
 			}
+			ride.moveXY(ride.getDashOrRunSpeed() * ixDir, 0);
 		}
 	}
 	public override void onEnter(RideArmorState oldState) {
@@ -295,6 +294,7 @@ public class FrogRunJumpStart : FrogState {
 		attackCtrl = true;
 		normalCtrl = true;
 		useGravity = true;
+		useDashJumpSpeed = true;
 	}
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
@@ -484,7 +484,6 @@ public class FrogGroundPoundLand : FrogState {
 	}
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
-		if (player == null) return;
 		new MechFrogStompShockwave(new MechFrogStompWeapon(), frog.pos.addxy(6 * frog.xDir, 0), frog.xDir, player, player.getNextActorNetId(), rpc: true);
 		frog.consecutiveJump = 0;
 		

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using SFML.Graphics;
 
 namespace MMXOnline;
 
@@ -76,7 +78,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		Point pos, Player owner, bool isPlatform, ushort? netId,
 		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
 	) : base(
-		"ra_chimera_idle", pos, netId, owner.ownedByLocalPlayer, !addToLevel
+		"", pos, netId, owner.ownedByLocalPlayer, !addToLevel
 	) {
 		// Object flags.
 		hasStateMachine = true;
@@ -109,15 +111,31 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
 	) {
 		return type switch {
-			1 => new RArmorKangaroo(
+			1 => new RArmorEG01(
 				pos, owner, isPlatform,
 				netId, neutralId, sendRpc, addToLevel
 			),
-			2 => new RArmorHawk(
+			2 => new RArmorRabbit(
 				pos, owner, isPlatform,
 				netId, neutralId, sendRpc, addToLevel
 			),
-			3 => new RArmorFrog(
+			3 => new RArmorChimera(
+				pos, owner, isPlatform,
+				netId, neutralId, sendRpc, addToLevel
+			),
+			4 => new RArmorKangaroo(
+				pos, owner, isPlatform,
+				netId, neutralId, sendRpc, addToLevel
+			),
+			5 => new RArmorHawk(
+				pos, owner, isPlatform,
+				netId, neutralId, sendRpc, addToLevel
+			),
+			6 => new RArmorFrog(
+				pos, owner, isPlatform,
+				netId, neutralId, sendRpc, addToLevel
+			),
+			7 => new RArmorGoliath(
 				pos, owner, isPlatform,
 				netId, neutralId, sendRpc, addToLevel
 			),
@@ -142,7 +160,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		updateProjectileCooldown();
 		Helpers.decrementFrames(ref enterCooldown);
 		Helpers.decrementFrames(ref isSpawningTime);
-		Helpers.decrementFrames(ref invulnTime);
+		Helpers.decrementTime(ref invulnTime);
 	}
 	public override void update() {
 		base.update();
@@ -167,6 +185,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
         } else {
         	character?.zIndex = ZIndex.Character + 1000;
         }
+		if (character != null) {
+			var charPos = character.getCharRideArmorPos();
+			character.xDir = xDir;
+			character.changePos(pos.add(charPos));
+		}
 	}
 
 	public virtual bool updateCtrl() {
@@ -235,7 +258,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		// Ground normal states.
 		if (grounded) {
 			if (input.isPressed(Control.Jump, player) && canJump()) {
-				vel.y = -getJumpSpeed();
+				//vel.y = -getJumpSpeed();
 				isDashing = (
 					isDashing || player.dashPressed(out _) && canDash()
 				);
@@ -298,7 +321,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (xFlinchPushVel != 0) {
 			return 0.25f;
 		}
-		return 1;
+		return 1.35f;
 	}
 
 	public virtual float getDashSpeed() {
@@ -306,7 +329,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (xFlinchPushVel != 0) {
 			return 0.3125f;
 		}
-		return 2.5f;
+		return 2.85f;
 	}
 
 	public virtual float getDashOrRunSpeed() => !isDashing ? getRunSpeed() : getDashSpeed();
@@ -345,8 +368,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		return true;
 	}
 	public virtual void landingCode(bool useSound = true) {
-		if (player == null) return;
-
 		if (useSound) playSound("ridewalk", sendRpc: true);
 		new Anim(pos.addxy(-15 * xDir, 0), "dust", 1, player.getNextActorNetId(), true, true, true);
 		new Anim(pos.addxy(10 * xDir, 0), "dust", 1, player.getNextActorNetId(), true, true, true);
@@ -712,6 +733,17 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		//Fonts.drawText(FontType.Green, state?.ToString(), pos.x, pos.y,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
 		Fonts.drawText(FontType.Green, sprite.name.ToString(), pos.x, pos.y + 10,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
 	}
+	public override List<ShaderWrapper> getShaders() {
+		var shaders = base.getShaders() ?? new List<ShaderWrapper>();
+		if (timeStopTime > timeStopThreshold && player != null) {
+			if (!Global.level.darkHoldProjs.Any(
+				dhp => dhp.screenShader != null && dhp.inRange(this))
+			) {
+				shaders.Add(Player.darkHoldShader);
+			}
+		}
+		return shaders;
+	}
 
 	// All the ride armors in the series.
 	public enum RaTypes {
@@ -754,7 +786,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual void regularHoverCode() {
-		if (player == null) return;
 		if (vanillaLikeHover == false) return;
 
 		if (grounded) {
@@ -785,7 +816,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				regularHovering = false;
 			}
 			if (hoverExhaust == null) {
-				hoverExhaust = new Anim(pos, "ridearmor_hover", xDir, player.getNextActorNetId(), false);
+				hoverExhaust = new Anim(pos, "ra_blackbear_hover", xDir, player.getNextActorNetId(), false);
 				hoverExhaust.setzIndex(ZIndex.Character - 100);
 			}
 			if (hoverExhaust != null) {
@@ -806,7 +837,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		return new Point(pos.x - 25 * xDir, pos.y - 32);
 	}
 	public virtual void hawkFlyingCode() {
-		if (player == null) return;
 		if (flyLikeHawk == false) return;
 		if (character?.flag != null) return;
 
@@ -831,7 +861,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		}
 	}
 	public virtual void swimLikeFrogCode() {
-		if (player == null) return;
 		if (character?.flag != null) return;
 		if (swimLikeFrog == false) return;
 
