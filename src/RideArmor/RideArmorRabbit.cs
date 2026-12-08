@@ -24,9 +24,6 @@ public class RArmorRabbit : RideArmor {
 		}
 	}
     public override string getSprite(string spriteName) => $"ra_rabbit_{spriteName}";
-	public override string explosionPieceName(string spriteName) {
-		return "ra_rabbit_" + "pieces";
-	}
 
 	[RpcCreateActor(CActorIds.RideArmorRabbit)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
@@ -58,7 +55,7 @@ public class RArmorRabbit : RideArmor {
 	}
 	public override bool attackCtrl() {
         if (shootHeld && chainTime >= 30 && state.normalCtrl && grounded) {
-            changeState(new RabbitChainState(), false);
+            changeState(new RabbitChainState());
         }
 		return base.attackCtrl();
 	}
@@ -191,16 +188,17 @@ public class RabbitChainState : RabbitState {
 	public RabbitChainState() : base("charge") {
         exitOnAirborne = true;
     }
+
 	public override void update() {
 		base.update();
 		rabbit.chainTime = 30;
 		if (!rabbit.shootHeld) {
-			rabbit.changeState(new RabbitChainAttack(), true);
+			rabbit.changeState(new RabbitChainAttack());
 			return;
 		}
 
 		if (player.dashPressed(out string dashControl)) {
-			rabbit.changeState(new RabbitChainDash(dashControl), true);
+			rabbit.changeState(new RabbitChainDash(dashControl));
 		}
 		
 		int ixDir = player.input.getXDir(player);
@@ -209,6 +207,7 @@ public class RabbitChainState : RabbitState {
 		}
     }
 }
+
 public class RabbitChainDash: RabbitState {
 	public float dashTime;
 	public float dustTime;
@@ -231,7 +230,7 @@ public class RabbitChainDash: RabbitState {
 	public override void update() {
 		base.update();
 		if (!rabbit.shootHeld) {
-			rabbit.changeState(new RabbitChainAttackdash(), true);
+			rabbit.changeState(new RabbitChainAttackdash());
 			return;
 		}
 
@@ -266,7 +265,7 @@ public class RabbitChainDash: RabbitState {
 		}
 
 		if ((stop && rabbit.isAnimOver()) || dashTime >= 180) {
-			rabbit.changeState(new RabbitChainState(), true);
+			rabbit.changeState(new RabbitChainState());
 			rabbit.vel.x = 0;
 			return;
 		}
@@ -279,7 +278,7 @@ public class RabbitChainDash: RabbitState {
 		if (dustTime >= 6 && !rabbit.isUnderwater()) {
 			dustTime = 0;
 			new Anim(
-				rabbit.getDashDustEffectPos(dashDir),
+				rabbit.pos.addxy(ride.xDir * -15, 0),
 				"dust", dashDir, player.getNextActorNetId(), true,
 				sendRpc: true
 			);
@@ -290,8 +289,9 @@ public class RabbitChainAttack : RabbitState {
     public int dashDir;
 	public RabbitChainAttack() : base("attack_charge_normal") {
 		canJump = true;
-		useDashJumpSpeed = true;
+		useDashSpeed = true;
 	}
+
     public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
 		dashDir = rabbit.xDir;
@@ -314,9 +314,10 @@ public class RabbitChainAttack : RabbitState {
 
 public class RabbitChainAttackdash : RabbitState {
     public int dashDir;
+
 	public RabbitChainAttackdash() : base("attack_charge_forward") {
 		canJump = true;
-		useDashJumpSpeed = true;
+		useDashSpeed = true;
 	}
     public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);

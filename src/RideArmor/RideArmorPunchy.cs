@@ -16,7 +16,7 @@ public class RArmorBlackbear : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorBlackBear;
-		vanillaLikeHover = true;
+		canUseHover = true;
 		
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
@@ -167,9 +167,7 @@ public class RArmorChimera : RideArmor {
 	}
 
 	public override string getSprite(string spriteName) => $"ra_chimera_{spriteName}";
-	public override string explosionPieceName(string spriteName) {
-		return "ra_chimera_" + "pieces";
-	}
+
 	public override int getHitboxMeleeId(Collider hitbox) {
 		bool canDamage = vel.y > 150;
 		if (hitbox.name.Contains("stomp") && canDamage) {

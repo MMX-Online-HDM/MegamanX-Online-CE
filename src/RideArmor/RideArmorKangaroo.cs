@@ -26,9 +26,7 @@ public class RArmorKangaroo : RideArmor {
 		}
 	}
 	public override string getSprite(string spriteName) => $"ra_kangaroo_{spriteName}";
-	public override string explosionPieceName(string spriteName) {
-		return "ra_kangaroo_" + "pieces";
-	}
+
 	[RpcCreateActor(CActorIds.RideArmorKangaroo)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
 		return new RArmorKangaroo(
@@ -153,11 +151,12 @@ public class KangarooChainDash: KangarooState {
 	public int dashDir;
 	public bool stop;
 	public int initialDashDir;
+
 	public KangarooChainDash(string initialDashButton) : base("charge_dash") {
 		this.initialDashButton = initialDashButton;
 		enterSound = "ridedash";
 		exitOnAirborne = true;
-		useDashJumpSpeed = true;
+		useDashSpeed = true;
 	}
 
 	public override void onEnter(RideArmorState oldState) {
@@ -217,7 +216,7 @@ public class KangarooChainDash: KangarooState {
 		if (dustTime >= 6 && !kangaroo.isUnderwater()) {
 			dustTime = 0;
 			new Anim(
-				ride.pos.addxy(ride.xDir * -15, -4),
+				ride.pos.addxy(ride.xDir * -15, 0),
 				"dust", dashDir, player.getNextActorNetId(), true,
 				sendRpc: true
 			);

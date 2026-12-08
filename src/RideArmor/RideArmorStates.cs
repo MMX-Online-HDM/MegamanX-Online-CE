@@ -51,7 +51,7 @@ public class RideArmorState {
 	public bool isJumpStart;
 	public bool exitOnLanding;
 	public bool exitOnAirborne;
-	public bool canUseDashSpeed;
+	public bool useDashSpeed;
 	public bool forceAirborne;
 
 	public RideArmorState(
@@ -72,7 +72,7 @@ public class RideArmorState {
 		if (newState == null) {
 			return;
 		}
-		if (!newState.canUseDashSpeed || ride.grounded && ride.vel.y >= 0) {
+		if (!newState.useDashSpeed || ride.grounded && ride.vel.y >= 0) {
 			ride.isDashing = false;
 		}
 	}
@@ -237,8 +237,7 @@ public class RAJumpStart : RideArmorState {
 	public RAJumpStart() : base("jump_start") {
 		attackCtrl = true;
 		normalCtrl = true;
-		useGravity = true;
-		useDashJumpSpeed = true;
+		useDashSpeed = true;
 	}
 
 	public override void update() {
@@ -257,7 +256,7 @@ public class RAJump : RideArmorState {
 		normalCtrl = true;
 		attackCtrl = true;
 		airMove = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		canStopJump = true;
 		exitOnLanding = true;
 	}
@@ -275,7 +274,7 @@ public class RAFall : RideArmorState {
 		normalCtrl = true;
 		attackCtrl = true;
 		airMove = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		exitOnLanding = true;
 	}
 }
@@ -313,7 +312,7 @@ public class RADash : RideArmorState {
 		normalCtrl = true;
 		attackCtrl = true;
 		exitOnAirborne = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		enterSound = "ridedash";
 	}
 
@@ -329,7 +328,7 @@ public class RADash : RideArmorState {
 		dustTime += ride.speedMul;
 		if (dustTime > 6) {
 			new Anim(
-				ride.pos.addxy(ride.xDir * -15, -4), "dust", ride.xDir,
+				ride.pos.addxy(ride.xDir * -15, 0), "dust", ride.xDir,
 				player.getNextActorNetId(), true, sendRpc: true
 			);
 			dustTime = 0;
@@ -359,7 +358,7 @@ public class RAAttack : RideArmorState {
 		landSprite = "attack";
 		airSprite = "attack_air";
 		airMove = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		canJump = true;
 		canStopJump = true;
 	}

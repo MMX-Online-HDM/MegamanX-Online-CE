@@ -56,7 +56,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	// Controls.
 	public float isSpawningTime;
-	public bool vanillaLikeHover;
+	public bool canUseHover;
 	public bool swimLikeFrog;
 	public bool flyLikeHawk;
 
@@ -188,7 +188,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		base.postUpdate();
 		if (!ownedByLocalPlayer) { return; }
 		// Stop dash on ground.
-		if (grounded && !state.canUseDashSpeed) {
+		if (grounded && !state.useDashSpeed) {
 			isDashing = false;
 		}
 		if (sprite.name.Contains("attack")) {
@@ -230,7 +230,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (state.canJump && grounded) {
 			if (input.isPressed(Control.Jump, player)) {
 				grounded = false;
-				if (input.isHeld(Control.Dash, player) && state.canUseDashSpeed) {
+				if (input.isHeld(Control.Dash, player) && state.useDashSpeed) {
 					isDashing = true;
 				}
 				if (state.canStopJump) {
@@ -254,7 +254,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (xDpadDir != 0) {
 			float moveSpeed = 0;
 			if (canMove()) {
-				if (state.canUseDashSpeed) {
+				if (state.useDashSpeed) {
 					moveSpeed = getDashOrRunSpeed() * xDpadDir;
 				} else {
 					moveSpeed = getRunSpeed() * xDpadDir;
@@ -760,7 +760,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual void regularHoverCode() {
-		if (vanillaLikeHover == false) return;
+		if (canUseHover == false) return;
 
 		if (grounded) {
 			hoveredOnce = false;

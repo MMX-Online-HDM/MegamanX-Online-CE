@@ -32,9 +32,6 @@ public class RArmorFrog : RideArmor {
 	}
 	
 	public override string getSprite(string spriteName) => $"ra_frog_{spriteName}";
-	public override string explosionPieceName(string spriteName) {
-		return "ra_frog_" + "pieces";
-	}
 
 	[RpcCreateActor(CActorIds.RideArmorFrog)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
@@ -51,6 +48,7 @@ public class RArmorFrog : RideArmor {
 			arg.netId, arg.neutralId, sendRpc
 		);
 	}
+
 	public override void update() {
 		base.update();
 		Helpers.decrementFrames(ref groundPoundCooldown);
@@ -275,23 +273,17 @@ public class FrogState : RideArmorState {
 		if (newState == null) {
 			return;
 		}
-		if (!useGravity) {
-			frog.useGravity = true;
-		}
-		
 		// Stop the dash speed on transition to any frame except jump/fall (dash lingers in air) or dash itself
-		if (!newState.canUseDashSpeed || ride.grounded && ride.vel.y >= 0) {
+		if (!newState.useDashSpeed || ride.grounded && ride.vel.y >= 0) {
 			ride.isDashing = false;
 		}
 	}
 }
 public class FrogRunJumpStart : FrogState {
 	public FrogRunJumpStart() : base("jump_start") {
-		canUseDashSpeed = true;
 		attackCtrl = true;
 		normalCtrl = true;
-		useGravity = true;
-		useDashJumpSpeed = true;
+		useDashSpeed = true;
 	}
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
@@ -309,11 +301,10 @@ public class FrogRunJumpStart : FrogState {
 public class FrogRunJump : FrogState {
 	public FrogRunJump() : base("jump") {
 		exitOnLanding = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		canStopJump = true;
 		attackCtrl = true;
 		normalCtrl = true;
-		useGravity = true;
 		enterSound = "ridejump";
 		doGroundPound = true;
 		doMoveCode = true;
@@ -339,7 +330,7 @@ public class FrogRunJump : FrogState {
 public class FrogRunFall : FrogState {
 	public FrogRunFall() : base("fall") {
 		exitOnLanding = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		canStopJump = true;
 		attackCtrl = true;
 		normalCtrl = true;
@@ -363,8 +354,7 @@ public class RideJumpFrogStart : FrogState {
 	public RideJumpFrogStart() : base("jump_start") {
 		attackCtrl = true;
 		normalCtrl = true;
-		useGravity = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 	}
 
 	public override void update() {
@@ -386,7 +376,7 @@ public class RideJumpFrogStart : FrogState {
 public class RideJumpFrog : FrogState {
 	public RideJumpFrog() : base("jump") {
 		exitOnLanding = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		airMove = true;
 		canStopJump = true;
 		attackCtrl = true;
@@ -415,7 +405,7 @@ public class RideJumpFrog : FrogState {
 public class RideFallFrog : FrogState {
 	public RideFallFrog() : base("fall") {
 		exitOnLanding = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		airMove = true;
 		canStopJump = true;
 		attackCtrl = true;
@@ -432,8 +422,9 @@ public class RideFallFrog : FrogState {
 }
 public class FrogGroundPoundStart : FrogState {
 	public FrogGroundPoundStart() : base("groundpound_start") {
-		
+		useGravity = false;
 	}
+
 	public override void update() {
 		base.update();
 		frog.incPos(new Point(0, -200 * Global.spf));
@@ -444,12 +435,7 @@ public class FrogGroundPoundStart : FrogState {
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
 		frog.stopMoving();
-		frog.useGravity = false;
 		frog.groundPoundCooldown = 60;
-	}
-	public override void onExit(RideArmorState? newState) {
-		base.onExit(newState);
-		frog.useGravity = true;
 	}
 }
 public class FrogGroundPound : FrogState {

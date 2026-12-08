@@ -38,9 +38,7 @@ public class RArmorHawk : RideArmor {
 	}
 
 	public override string getSprite(string spriteName) => $"ra_hawk_{spriteName}";
-	public override string explosionPieceName(string spriteName) {
-		return "ra_hawk_" + "pieces";
-	}
+
 
 	[RpcCreateActor(CActorIds.RideArmorHawk)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
@@ -238,7 +236,7 @@ public class HawkAirShootDown : HawkState {
 
 	public HawkAirShootDown() : base("attack_air_down") {
 		airMove = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		exitOnLanding = true;
 	}
 
@@ -269,7 +267,7 @@ public class HawkAirShootDown : HawkState {
 public class HawkAirShootGrenade : HawkState {
 	public HawkAirShootGrenade() : base("attack_air_down2") {
 		airMove = true;
-		canUseDashSpeed = true;
+		useDashSpeed = true;
 		exitOnLanding = true;
 	}
 	public override void update() {
@@ -279,6 +277,7 @@ public class HawkAirShootGrenade : HawkState {
 		}
 	}
 }
+
 public class HawkDash: HawkState {
 	public float dashTime;
 	public float dustTime;
@@ -286,11 +285,12 @@ public class HawkDash: HawkState {
 	public int dashDir;
 	public bool stop;
 	public int initialDashDir;
+
 	public HawkDash(string initialDashButton) : base("dash") {
 		attackCtrl = true;
 		normalCtrl = true;
 		airMove = true;
-		useDashJumpSpeed = true;
+		useDashSpeed = true;
 		this.initialDashButton = initialDashButton;
 		enterSound = "ridedashX3";
 	}
@@ -360,7 +360,7 @@ public class HawkDash: HawkState {
 		if (dustTime >= 6 && !hawk.isUnderwater()) {
 			dustTime = 0;
 			new Anim(
-				ride.pos.addxy(ride.xDir * -15, -4),
+				ride.pos.addxy(ride.xDir * -15, 0),
 				"dust", dashDir, player.getNextActorNetId(), true,
 				sendRpc: true
 			);

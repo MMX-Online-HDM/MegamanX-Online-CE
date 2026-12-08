@@ -28,6 +28,8 @@ public class RArmorGoliath : RideArmor {
 	public bool healedOnEnter;
 	public int shootIndex;
 	public float xMultiplier;
+	private bool onceFilled;
+
 	public RArmorGoliath(
 		Point pos, Player owner, bool isPlatform, ushort? netId,
 		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
@@ -37,8 +39,7 @@ public class RArmorGoliath : RideArmor {
 		cActorId = CActorIds.RideArmorGoliath;
         spriteFrameToSounds["ra_goliath_run/3"] = "ridewalk2X3";
 		spriteFrameToSounds["ra_goliath_run/9"] = "ridewalkX3";
-		onceFilled = false;
-        vanillaLikeHover = true;
+		canUseHover = true;
 		busterAmmo = busterAmmoMax;
 		trapAmmo = trapAmmoMax;
         health = 1;
@@ -48,11 +49,12 @@ public class RArmorGoliath : RideArmor {
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
+		// Disable HP refill for neutral rides.
+		if (neutralId != null) {
+			onceFilled = true;
+		}
 	}
 	public override string getSprite(string spriteName) => $"ra_goliath_{spriteName}";
-	public override string explosionPieceName(string spriteName) {
-		return "ra_goliath_" + "pieces";
-	}
 
 	[RpcCreateActor(CActorIds.RideArmorGoliath)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
@@ -179,7 +181,7 @@ public class RArmorGoliath : RideArmor {
 				return true;
 			}
 			if (state is not GoliathDash) {
-				changeState(new RAAttack(), true);
+				changeState(new RAAttack());
 				return true;
 			}
 		}
@@ -325,7 +327,7 @@ public class GoliathDash: GoliathState {
 	public GoliathDash(string initialDashButton) : base("dash") {
 		attackCtrl = true;
 		normalCtrl = true;
-		useDashJumpSpeed = true;
+		useDashSpeed = true;
 		this.initialDashButton = initialDashButton;
 		enterSound = "ridedash";
 	}
@@ -371,7 +373,7 @@ public class GoliathDash: GoliathState {
 			brownBear.moveXY(brownBear.getDashSpeed() * dashDir, 0);
 		} else if (stop && inputXDir != 0) {
 			brownBear.vel.x = 0;
-			brownBear.changeState(brownBear.getRunState("dash_stop"), true);
+			brownBear.changeToIdleOrFall("dash_stop");
 			return;
 		}
 		if (!stop && inputXDir != 0 && inputXDir != dashDir) {
@@ -396,7 +398,7 @@ public class GoliathDash: GoliathState {
 		if (dustTime >= 6 && !brownBear.isUnderwater()) {
 			dustTime = 0;
 			new Anim(
-				brownBear.getDashDustEffectPos(dashDir),
+				brownBear.pos.addxy(ride.xDir * -15, 0),
 				"dust", dashDir, player.getNextActorNetId(), true,
 				sendRpc: true
 			);
