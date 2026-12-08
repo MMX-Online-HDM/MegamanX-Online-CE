@@ -557,13 +557,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				getSprite(state.sprite), 1, zIndex, false, 15, 0.5f, false)
 			);
 			Anim.createGibEffect(
-				explosionPieceName(spriteName), getCenterPos(), netOwner, sendRpc: true
+				getSprite("pieces"), getCenterPos(), netOwner, sendRpc: true
 			);
 		} 
-	}
-
-	public virtual string explosionPieceName(string spriteName) {
-		return spriteName + "pieces";
 	}
 
 	public virtual bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {

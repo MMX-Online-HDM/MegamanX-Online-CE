@@ -21,20 +21,18 @@ public class RArmorBlackbear : RideArmor {
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
-		spriteFrameToSounds["ridearmor_run/2"] = "ridewalk";
-		spriteFrameToSounds["ridearmor_run/6"] = "ridewalk2";
+
+		spriteFrameToSounds["ra_blackbear_run/2"] = "ridewalk";
+		spriteFrameToSounds["ra_blackbear_run/6"] = "ridewalk2";
 	}
-	
-	// TODO: Rename this to a proper name.
+
 	public override string getSprite(string spriteName) => $"ridearmor_{spriteName}";
-	public override string explosionPieceName(string spriteName) {
-		return "ridearmor_" + "pieces";
-	}
+
 	public override int getHitboxMeleeId(Collider hitbox) {
 		return (int)(sprite.name switch {
-			"ridearmor_attack" => MeleeIds.Punch,
-			"ridearmor_attack_air" => MeleeIds.Punch,
-			"ridearmor_attack_dash" => MeleeIds.Punch,
+			"ra_blackbear_attack" => MeleeIds.Punch,
+			"ra_blackbear_attack_air" => MeleeIds.Punch,
+			"ra_blackbear_attack_dash" => MeleeIds.Punch,
 			"ridearmor_fall" => MeleeIds.Stomp,
 			_ => MeleeIds.None
 		});
@@ -71,7 +69,6 @@ public class RArmorBlackbear : RideArmor {
 		);
 	}
 
-	// Both black bear and the default.
 	[CreateLocalActor("ride_armor_b", "ride_armor")]
 	public static Actor localInvoke(ActorLocalParameters arg, bool sendRpc) {
 		return new RArmorBlackbear(
@@ -93,9 +90,11 @@ public class RArmorEG01 : RideArmor {
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
+		spriteFrameToSounds["*_run/2"] = "ridewalk";
+		spriteFrameToSounds["*_run/6"] = "ridewalk2";
 	}
 
-	public override string getSprite(string spriteName) => $"ridearmor_{spriteName}";
+	public override string getSprite(string spriteName) => $"ra_eg01_{spriteName}";
 
 	[RpcCreateActor(CActorIds.RideArmorEG01)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
