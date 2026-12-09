@@ -468,7 +468,7 @@ public enum ProjIds {
 	LongshotGizmo,
 	FatBoy,
 	MechChain,
-	MechMissile,
+	RAHawkMissile,
 	MechBuster,
 	MechBuster2,
 	VileBomb,

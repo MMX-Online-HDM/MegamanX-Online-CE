@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 namespace MMXOnline;
+
 public class RArmorKangaroo : RideArmor {
     public float chainTime;
 	public MechKangarooPunchWeapon meleeWeapon = new();
@@ -16,14 +17,15 @@ public class RArmorKangaroo : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorKangaroo;
-        spriteFrameToSounds["ra_kangaroo_run/4"] = "ridewalk2X3";
-		spriteFrameToSounds["ra_kangaroo_run/9"] = "ridewalkX3";
-		spriteFrameToSounds["ra_kangaroo_charge_run/5"] = "ridewalk2X3";
-		spriteFrameToSounds["ra_kangaroo_charge_run/0"] = "ridewalkX3";
+		useDefaultHover = true;
 
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
+        spriteFrameToSounds["ra_kangaroo_run/4"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_kangaroo_run/9"] = "ridewalkX3";
+		spriteFrameToSounds["ra_kangaroo_charge_run/5"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_kangaroo_charge_run/0"] = "ridewalkX3";
 	}
 	public override string getSprite(string spriteName) => $"ra_kangaroo_{spriteName}";
 
@@ -42,6 +44,7 @@ public class RArmorKangaroo : RideArmor {
 			arg.netId, arg.neutralId, sendRpc
 		);
 	}
+
     public override void update() {
 		base.update();
 		if (state.attackCtrl) {
@@ -52,38 +55,30 @@ public class RArmorKangaroo : RideArmor {
 			chainTime = 0;
 		}
 	}
+
 	public override bool attackCtrl() {
         if (input.isHeld(Control.Shoot, player) && chainTime >= 30 && state.normalCtrl && grounded) {
             changeState(new KangarooChainState());
         }
+		if (input.isPressed(Control.Shoot, player) && state is not RADash) {
+			changeState(new RAAttack());
+			return true;
+		}
 		return base.attackCtrl();
 	}
-	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
-		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
-		float scale = 3;
-		GameMode.renderAmmo(
-			ammoPosition.x, ammoPosition.y,
-			59, 57, chainTime, 0, 30, false,
-			"hud_weapon_full", "hud_weapon_base",
-			ammoDisplayScale: scale
-		);
-		return true;
-	}
+
 	public override int getHitboxMeleeId(Collider hitbox) {
-		bool canDamage = vel.y > 150;
-		if (hitbox.name.Contains("stomp") && canDamage) {
-			return (int)MeleeIds.Stomp;
-		}
 		if (hitbox.name.Contains("charge")) {
 			return (int)MeleeIds.Charge;
 		}
 		return (int)(sprite.name switch {
-			"ra_kangaroo_attack" => MeleeIds.Punch,
-			"ra_kangaroo_attack_air" => MeleeIds.Punch,
-			"ra_kangaroo_attack_dash" => MeleeIds.Punch,
+			"ra_kangaroo_punch" => MeleeIds.Punch,
+			"ra_kangaroo_punch_air" => MeleeIds.Punch,
+			"ra_kangaroo_punch_dash" => MeleeIds.Punch,
 			_ => MeleeIds.None
 		});
 	}
+
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
 		return id switch {
 			(int)MeleeIds.Punch => new GenericMeleeProj(
@@ -101,6 +96,7 @@ public class RArmorKangaroo : RideArmor {
 			_ => null
 		};
 	}
+
 	public enum MeleeIds {
 		None = -1,
 		Punch,
@@ -123,6 +119,7 @@ public class KangarooState : RideArmorState {
 		kangaroo = ride as RArmorKangaroo ?? throw new NullReferenceException();
 	}
 }
+
 public class KangarooChainState : KangarooState {
 	public KangarooChainState() : base("charge") {
         exitOnAirborne = true;
@@ -138,12 +135,9 @@ public class KangarooChainState : KangarooState {
 		if (player.dashPressed(out string dashControl)) {
 			kangaroo.changeState(new KangarooChainDash(dashControl));
 		}
-
-		if (kangaroo.ixDir != 0) {
-			kangaroo.changeState(new KangarooChainRun());
-		}
     }
 }
+
 public class KangarooChainDash: KangarooState {
 	public float dashTime;
 	public float dustTime;
@@ -223,65 +217,7 @@ public class KangarooChainDash: KangarooState {
 		}
 	}
 }
-public class KangarooChainRun : KangarooState {
-	Anim? anim1, anim2;
-	public KangarooChainRun(string transitionSprite = "") : base("charge_run", transitionSprite) {
-		exitOnAirborne = true;
-	}
-	public override void postUpdate() {
-		base.postUpdate();
-		string projSprite = "ra_kangaroo_charge_run_proj";
-		if (anim1 == null && anim2 == null) {
-			anim1 = new Anim(kangaroo.getFirstPOIOrDefault("a", 0), projSprite, kangaroo.xDir, player.getNextActorNetId(), false, sendRpc: true);
-			anim2 = new Anim(kangaroo.getFirstPOIOrDefault("b", 0), projSprite, kangaroo.xDir, player.getNextActorNetId(), false, sendRpc: true);
-		}
-		if (anim1 != null && anim2 != null) {
-			anim2.xDir = kangaroo.xDir;
-			anim1.xDir = kangaroo.xDir;
-			anim1.changePos(kangaroo.getFirstPOIOrDefault("a", 0));
-			anim2.changePos(kangaroo.getFirstPOIOrDefault("b", 0));
-		}
-	}
-	public override void update() {
-		base.update();
-		if (!kangaroo.input.isHeld(Control.Shoot, player)) {
-			kangaroo.changeState(new KangarooChainAttack());
-			return;
-		}
 
-		Point move = new Point(0, 0);
-		float runSpeed = kangaroo.getRunSpeed() / 2;
-		if (kangaroo.ixDir != 0) {
-			if (kangaroo.canTurn()) { kangaroo.xDir = kangaroo.ixDir; }
-			if (kangaroo.canMove()) { move.x = runSpeed * kangaroo.ixDir; }
-		}
-		if (kangaroo.ixDir == 0) {
-			destroyAnimations();
-			kangaroo.changeState(new KangarooChainState());
-			return;
-		}
-		if (move.magnitude > 0) {
-			if ((kangaroo.sprite.frameIndex != 0 && kangaroo.sprite.frameIndex != 5)) {
-				kangaroo.movePoint(move);
-			}
-		}
-		if (player.dashPressed(out string dashControl)) {
-			destroyAnimations();
-			kangaroo.changeState(new KangarooChainDash(dashControl));
-			return;
-		}
-	}
-	public void destroyAnimations() {
-		anim1?.destroySelf();
-		anim2?.destroySelf();
-		anim1 = null;
-		anim2 = null;
-	}
-	public override void onExit(RideArmorState? newState) {
-		base.onExit(newState);
-		destroyAnimations();
-	}
-}
 public class KangarooChainAttack : KangarooState {
 	public MechChainProj? mcp;
 	public Point? shootPos => kangaroo.getFirstPOIOrDefault("c", 0);
@@ -297,7 +233,10 @@ public class KangarooChainAttack : KangarooState {
 		}
 
 		if (kangaroo.frameIndex == 2 && mcp == null) {
-			mcp = new MechChainProj(new MechChainWeapon(), shootPos ?? new Point (0,0), kangaroo.xDir, player, player.getNextActorNetId(), rpc: true);
+			mcp = new MechChainProj(
+				new MechChainWeapon(), shootPos ?? new Point (0,0),
+				kangaroo.xDir, player, player.getNextActorNetId(), rpc: true
+			);
 		}
 
 		if (mcp != null) {

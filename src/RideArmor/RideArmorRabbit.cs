@@ -1,3 +1,4 @@
+/* TODO: Fix this later
 using System;
 namespace MMXOnline;
 public class RArmorRabbit : RideArmor {
@@ -33,7 +34,7 @@ public class RArmorRabbit : RideArmor {
 		);
 	}
 
-	[CreateLocalActor("ride_armor_r")]
+	[CreateLocalActor("ride_armor_rabbit")]
 	public static Actor localInvoke(ActorLocalParameters arg, bool sendRpc) {
 		return new RArmorRabbit(
 			arg.pos, arg.player, arg.extraData[0] == 1,
@@ -121,18 +122,15 @@ public class RArmorRabbit : RideArmor {
 	}
 	public override int getHitboxMeleeId(Collider hitbox) {
 		bool canDamage = vel.y > 150;
-		if (hitbox.name.Contains("stomp") && canDamage) {
-			return (int)MeleeIds.Stomp;
-		}
 		if (hitbox.name.Contains("charge")) {
 			return (int)MeleeIds.Charge;
 		}
 		return (int)(sprite.name switch {
-			"ra_rabbit_attack" => MeleeIds.Punch,
-			"ra_rabbit_attack_air" => MeleeIds.Punch,
-			"ra_rabbit_attack_dash" => MeleeIds.Punch,
-			"ra_rabbit_attack_charge_forward" => MeleeIds.ChargeAttack2,
-			"ra_rabbit_attack_charge_normal" => MeleeIds.ChargeAttack,
+			"ra_rabbit_punch" => MeleeIds.Punch,
+			"ra_rabbit_punch_air" => MeleeIds.Punch,
+			"ra_rabbit_punch_dash" => MeleeIds.Punch,
+			"ra_rabbit_punch_charge_forward" => MeleeIds.ChargeAttack2,
+			"ra_rabbit_punch_charge_normal" => MeleeIds.ChargeAttack,
 			_ => MeleeIds.None
 		});
 	}
@@ -338,3 +336,4 @@ public class RabbitChainAttackdash : RabbitState {
 		rabbit.isDashing = true;
 	}
 }
+*/

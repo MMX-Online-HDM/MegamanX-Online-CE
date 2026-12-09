@@ -1,22 +1,16 @@
 using System;
+using System.Collections.Generic;
 
 namespace MMXOnline;
 
 public class RArmorHawk : RideArmor {
-	public MechHawkStompWeapon stompWeapon = new();
-	public MechMissileWeapon missileWeapon = new();
-	public float missileCount, missileCount2;
-	public float shootCooldown, reload, reload2;
-	public bool ignoreAttack;
-	public Point? shootPosA => getFirstPOIOrDefault("a", 0);
-	public Point? shootPosB => getFirstPOIOrDefault("b", 0);
-	public Point? shootPosGrenadeA => getFirstPOIOrDefault("grenade1", 0);
-	public Point? shootPosGrenadeB => getFirstPOIOrDefault("grenade2", 0);
-	public int grenadesStocked;
-	public bool shootPressed => player?.input.isPressed(Control.Shoot, player) ?? false;
-	public bool downHeld => player?.input.isHeld(Control.Down, player) ?? false;
-	public bool specialHeld => player?.input.isHeld(Control.Special1, player) ?? false;
-	public bool jumpHeld => player?.input.isHeld(Control.Jump, player) ?? false;
+	// Cooldowns.
+	public float bombsCooldown;
+	public float shootCooldown;
+	public List<float> streamCooldowns = [];
+	// Fly.
+	public RaHawkFlyModule flyModule = new();
+	
 	public RArmorHawk(
 		Point pos, Player owner, bool isPlatform, ushort? netId,
 		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
@@ -24,21 +18,12 @@ public class RArmorHawk : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorHawk;
-		flyLikeHawk = true;
-		grenadesStocked = 3;
-		missileCount = 3;
-		flyMaxTime = 300;
-		spriteFrameToSounds["ra_hawk_run/4"] = "ridewalk2X3";
-		spriteFrameToSounds["ra_hawk_run/9"] = "ridewalkX3";
-		zIndex = ZIndex.Character - 1000;
-
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
+		spriteFrameToSounds["ra_hawk_run/4"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_hawk_run/9"] = "ridewalkX3";
 	}
-
-	public override string getSprite(string spriteName) => $"ra_hawk_{spriteName}";
-
 
 	[RpcCreateActor(CActorIds.RideArmorHawk)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
@@ -55,143 +40,98 @@ public class RArmorHawk : RideArmor {
 			arg.netId, arg.neutralId, sendRpc
 		);
 	}
+
+	public override string getSprite(string spriteName) => $"ra_hawk_{spriteName}";
+	public override Point hoverExhaustPos() => new Point(pos.x - 20 * xDir, pos.y - 45);
+
+	public override void preUpdate() {
+		for (int i = streamCooldowns.Count -1; i >= 0; i--) {
+			streamCooldowns[i] -= speedMul;
+			if (streamCooldowns[i] <= 0) { streamCooldowns.RemoveAt(i); }
+		}
+		Helpers.decrementFrames(ref shootCooldown);
+		base.preUpdate();
+	}
+
 	public override void update() {
 		base.update();
-
-		Helpers.decrementFrames(ref shootCooldown);
-
-		if (state is not HawkShoot and not HawkAirShootDown and not HawkDash) {
-			ignoreAttack = false;
-		}
-
-		if (missileCount < 3) {
-			reload += Global.speedMul;
-			if (reload >= 60) {
-				missileCount += Global.speedMul;
-			}
-		} else {
-			missileCount = 3;
-			reload = 0;
-		}
-
-		if (state is not RAIdle && !ignoreAttack) {
- 			shoot();
-		}
+		flyModule.update(this);
 	}
-	public void shoot() {
-		if (shootPressed && 
-			shootCooldown <= 0 &&
-			missileCount > 0 &&
-			shootPosA != null &&
-			shootPosB != null &&  
-			player != null
-		) {
-			shootCooldown = 10;
-			reload = 0;
-			missileCount--;
-			new MechMissileProj(missileWeapon, shootPosA.Value, xDir, false, player, player.getNextActorNetId(), rpc: true);
-			new MechMissileProj(missileWeapon, shootPosB.Value, xDir, false, player, player.getNextActorNetId(), rpc: true);
-			new Anim(shootPosA.Value, "dust", 1, player.getNextActorNetId(), true, true, true) { vel = new Point(0, -100) };
-			new Anim(shootPosB.Value, "dust", 1, player.getNextActorNetId(), true, true, true) { vel = new Point(0, -100) };
-			playSound("hawkShootX3", forcePlay: false, sendRpc: true);
-		}
-	}
+
 	public override bool attackCtrl() {
-		if (shootPressed && shootCooldown <= 0 && missileCount > 0) {
-			if (grounded && state is not HawkDash and not RAWalk and not RAJumpStart) {
-				changeState(new HawkShoot());
+		if (input.isPressed(Control.Shoot, player) &&
+			shootCooldown <= 0 && streamCooldowns.Count < 3
+		) {
+			if (!grounded && input.isHeld(Control.Down, player)) {
+				changeState(new HawkAirShootDown());
 				return true;
-			} else if (!grounded) {
-				if (downHeld) {
-					changeState(new HawkAirShootDown());
-					return true;
-				}
 			}
+			changeState(new HawkShoot());
+			return true;
 		}
-		if (grenadesStocked > 0 && !grounded && specialHeld) {
+		if (!grounded && bombsCooldown <= 0 && input.isPressed(Control.Shoot, player)) {
+			bombsCooldown = 60 * 2;
 			changeState(new HawkAirShootGrenade());
 		}
-		return false;
+		return base.attackCtrl();
 	}
+
+	public void shoot() {
+		Point? shootPosA = getFirstPOIOrDefault("a");
+		Point? shootPosB = getFirstPOIOrDefault("b");
+		if (shootPosA == null || shootPosB == null) {
+			return;
+		}
+		shootCooldown = 6;
+		streamCooldowns.Add(45);
+		new RAHawkMissile(
+			shootPosA.Value, xDir, this, false,
+			player.getNextActorNetId(), sendRpc: true
+		);
+		new RAHawkMissile(
+			shootPosB.Value, xDir, this, false,
+			player.getNextActorNetId(), sendRpc: true
+		);
+		new Anim(
+			shootPosA.Value, "dust", 1, player.getNextActorNetId(), true, true, true
+		) { vel = new Point(0, -100) };
+		new Anim(
+			shootPosB.Value, "dust", 1, player.getNextActorNetId(), true, true, true
+		) { vel = new Point(0, -100) };
+		playSound("hawkShootX3", forcePlay: false, sendRpc: true);
+	}
+
 	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
 		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
 		GameMode.renderAmmo(
 			ammoPosition.x, ammoPosition.y,
-			59, 47, flyMaxTime - flyTime, 0, flyMaxTime, false,
+			59, 47, flyModule.timeLeft, 0, flyModule.maxTime, false,
 			"hud_weapon_full", "hud_weapon_base",
-			ammoDisplayScale: 16
+			ammoDisplayScale: 6
 		);
 		return true;
 	}
-	public override void hawkFlyingCode() {
-		if (flyLikeHawk == false) return;
-		if (character?.flag != null) return;
 
-		if (grounded && flyTime > 0) {
-			Helpers.decrementFrames(ref flyTime);
-		}
-		if (flyTime >= flyMaxTime) {
-			hawkHovering = false;
-			destroyHoverAnim();
-			return;
-		}
-		if (hoverExhaust != null) {
-			destroyHoverAnim();
-		}
-		if (state is not RAFall) return;
-
-		if (jumpHeld && pos.y > -5) {
-			hawkHovering = true;
-		} else {
-			hawkHovering = false;
-		}
-
-		if (hawkHovering) {
-			flyTime += Global.speedMul;
-			vel.y = getHoverVelY(-106);
-			if (hoverExhaust == null) {
-				hoverExhaust = new Anim(pos, "ra_hawk_fly_sprite", xDir, player.getNextActorNetId(), false);
-				hoverExhaust.setzIndex(ZIndex.Character - 2000);
-			}
-			if (hoverExhaust != null) {
-				hoverExhaust.changePos(hoverExhaustPos());
-				if (Global.isOnFrameCycle(4)) {
-					hoverExhaust.visible = false;
-				} else {
-					hoverExhaust.visible = true;
-				}
-			}
-		}
-	}
-	public override Point hoverExhaustPos() {
-		return new Point(pos.x - 19 * xDir, pos.y - 32);
-	}
-	public override RideArmorState getDashState(string dashControl) => new HawkDash(dashControl);
-	public override int getHitboxMeleeId(Collider hitbox) {
-		bool canDamage = vel.y > 150;
-		if (hitbox.name.Contains("stomp") && canDamage) {
-			return (int)MeleeIds.Stomp;
-		}
-        return -1;
-	}
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
 		return id switch {
 			(int)MeleeIds.Stomp => new GenericMeleeProj(
-				stompWeapon, projPos, ProjIds.MechStomp, player,
+				MechHawkStompWeapon.netWeapon,
+				projPos, ProjIds.MechStomp, player,
 				3, Global.defFlinch, 30, addToLevel: addToLevel
 			),
 			_ => null
 		};
 	}
+
 	public enum MeleeIds {
 		None = -1,
 		Stomp
 	}
 }
 
-public class HawkState : RideArmorState {
+public class RideArmorHawkState : RideArmorState {
 	public RArmorHawk hawk = null!;
-	public HawkState(
+	public RideArmorHawkState(
 		string sprite, string shootSprite = "",
 		string transitionSprite = ""
 	) : base(
@@ -203,32 +143,39 @@ public class HawkState : RideArmorState {
 		hawk = ride as RArmorHawk ?? throw new NullReferenceException();
 	}
 }
-public class HawkShoot : HawkState {
-	public bool once;
 
-	public HawkShoot() : base("attack") {
-		exitOnAirborne = true;
-		attackCtrl = true;
+public class HawkShoot : RideArmorHawkState {
+	public bool shot;
+
+	public HawkShoot() : base("shoot") {
+		landSprite = "shoot";
+		airSprite = "shoot_air";
+		canJump = true;
+		airMove = true;
 		normalCtrl = true;
+		attackCtrl = true;
+		useDashSpeed = true;
 	}
+
 	public override void update() {
 		base.update();
-		if (!once) {
+		if (!shot) {
+			shot = true;
 			hawk.shoot();
 		}
-		if (hawk.isAnimOver()) {
-			hawk.changeToIdleOrFall();
+		if (ride.isAnimOver()) {
+			ride.changeToIdleOrFall();
 		}
 	}
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-		hawk.ignoreAttack = true;
-	}
 }
-public class HawkAirShootDown : HawkState {
-	public bool once;
 
-	public HawkAirShootDown() : base("attack_air_down") {
+public class HawkAirShootDown : RideArmorHawkState {
+	public Point? shootPosA => ride.getFirstPOIOrDefault("a");
+	public Point? shootPosB => ride.getFirstPOIOrDefault("b");
+	public bool shot;
+
+	public HawkAirShootDown() : base("shoot_air_down") {
+		canJump = true;
 		airMove = true;
 		useDashSpeed = true;
 		exitOnLanding = true;
@@ -236,30 +183,34 @@ public class HawkAirShootDown : HawkState {
 
 	public override void update() {
 		base.update();
-		if (hawk.shootPosA != null && hawk.shootPosB != null && !once && hawk.sprite.frameIndex == 1) {
-			once = true;
-			hawk.shootCooldown = 10;
-			hawk.reload = 0;
-			hawk.missileCount--;
-			new MechMissileProj(hawk.missileWeapon, hawk.shootPosA.Value, hawk.xDir, true, player, player.getNextActorNetId(), rpc: true);
-			new MechMissileProj(hawk.missileWeapon, hawk.shootPosB.Value, hawk.xDir, true, player, player.getNextActorNetId(), rpc: true);
-			new Anim(hawk.shootPosA.Value, "dust", 1, player.getNextActorNetId(), true, true, true) { vel = new Point(0, -100) };
-			new Anim(hawk.shootPosB.Value, "dust", 1, player.getNextActorNetId(), true, true, true) { vel = new Point(0, -100) };
+		if (shootPosA != null && shootPosB != null && !shot && ride.sprite.frameIndex >= 1) {
+			shot = true;
+			hawk.shootCooldown = 9;
+			hawk.streamCooldowns.Add(60);
+			new RAHawkMissile(
+				shootPosA.Value, hawk.xDir, ride, true,
+				player.getNextActorNetId(), sendRpc: true
+			);
+			new RAHawkMissile(
+				shootPosB.Value, hawk.xDir, ride, true,
+				player.getNextActorNetId(), sendRpc: true
+			);
+			new Anim(
+				shootPosA.Value, "dust", ride.xDir, player.getNextActorNetId(), true, true
+			) { vel = new Point(0, -100) };
+			new Anim(
+				shootPosB.Value, "dust", ride.xDir, player.getNextActorNetId(), true, true
+			) { vel = new Point(0, -100) };
 			hawk.playSound("hawkShootX3", forcePlay: false, sendRpc: true);
 		}
-
 		if (hawk.isAnimOver()) {
 			hawk.changeToIdleOrFall();
 		}
-
-	}
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-		hawk.ignoreAttack = true;
 	}
 }
-public class HawkAirShootGrenade : HawkState {
-	public HawkAirShootGrenade() : base("attack_air_down2") {
+
+public class HawkAirShootGrenade : RideArmorHawkState {
+	public HawkAirShootGrenade() : base("shoot_air_down2") {
 		airMove = true;
 		useDashSpeed = true;
 		exitOnLanding = true;
@@ -271,102 +222,3 @@ public class HawkAirShootGrenade : HawkState {
 		}
 	}
 }
-
-public class HawkDash: HawkState {
-	public float dashTime;
-	public float dustTime;
-	public string initialDashButton;
-	public int dashDir;
-	public bool stop;
-	public int initialDashDir;
-
-	public HawkDash(string initialDashButton) : base("dash") {
-		attackCtrl = true;
-		normalCtrl = true;
-		airMove = true;
-		useDashSpeed = true;
-		this.initialDashButton = initialDashButton;
-		enterSound = "ridedashX3";
-	}
-	public override void update() {
-		base.update();
-		dashTime += hawk.speedMul;
-		dustTime += hawk.speedMul;
-
-		int inputXDir = player.input.getXDir(player);
-		bool dashHeld = player.input.isHeld(initialDashButton, player);
-
-		if (!dashHeld) {
-			stop = true;
-		}
-		if (dashTime > 48 && !stop) {
-			hawk.isDashing = false;
-			dashTime = 0;
-			stop = true;
-		}
-
-		if (dashTime < 4 || stop) {
-			if (inputXDir != 0 && inputXDir != dashDir && hawk.canTurn()) {
-				hawk.xDir = inputXDir;
-				dashDir = hawk.xDir;
-			}
-		}
-
-		if (!stop || dashHeld) {
-			hawk.moveXY(hawk.getDashSpeed() * dashDir, 0);
-		} else if (stop && inputXDir != 0) {
-			hawk.vel.x = 0;
-			hawk.changeState(hawk.getWalkState());
-			return;
-		}
-		if (!stop && inputXDir != 0 && inputXDir != dashDir) {
-			stop = true;
-		}
-
-		if ((stop && hawk.isAnimOver()) || dashTime >= 48) {
-			hawk.changeToIdleOrFall(transitionSprite: "dash_stop");
-			hawk.vel.x = 0;
-			return;
-		}
-		
-		if (hawk.sprite.name.Contains("attack_dash") && hawk.isAnimOver()) {
-			hawk.changeSpriteFromName("dash", false);
-		}
-
-		if (hawk.shootPressed &&
-		 	!hawk.sprite.name.Contains("attack_dash") &&
-			hawk.shootCooldown <= 0 && 
-			hawk.shootPosA != null && 
-			hawk.shootPosB != null &&
-			hawk.missileCount > 0
-		) {
-			hawk.changeSpriteFromName("attack_dash", true);
-			hawk.reload = 0;
-			hawk.shootCooldown = 10;
-			hawk.missileCount--;
-			new MechMissileProj(hawk.missileWeapon, hawk.shootPosA.Value, hawk.xDir, false, player, player.getNextActorNetId(), rpc: true);
-			new MechMissileProj(hawk.missileWeapon, hawk.shootPosB.Value, hawk.xDir, false, player, player.getNextActorNetId(), rpc: true);
-			new Anim(hawk.shootPosA.Value, "dust", 1, player.getNextActorNetId(), true, true, true) { vel = new Point(0, -100) };
-			new Anim(hawk.shootPosB.Value, "dust", 1, player.getNextActorNetId(), true, true, true) { vel = new Point(0, -100) };
-			hawk.playSound("hawkShootX3", forcePlay: false, sendRpc: true);	
-		}
-		// Dust effect.
-		if (dustTime >= 6 && !hawk.isUnderwater()) {
-			dustTime = 0;
-			new Anim(
-				ride.pos.addxy(ride.xDir * -15, 0),
-				"dust", dashDir, player.getNextActorNetId(), true,
-				sendRpc: true
-			);
-		}
-		
-	}
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-		hawk.ignoreAttack = true;
-		hawk.isDashing = true;
-		dashDir = hawk.xDir;
-		hawk.vel.x = 0;
-	}
-}
-

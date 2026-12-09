@@ -833,7 +833,7 @@ public class AnimData {
 			float offsetY = (float)Convert.ToDouble(hitboxJson["offset"]["y"]);
 			bool isTrigger = Convert.ToBoolean(hitboxJson["isTrigger"]);
 			int flag = Convert.ToInt32(hitboxJson["flag"]);
-			string hitboxName = Convert.ToString(hitboxJson["name"]);
+			string? hitboxName = Convert.ToString(hitboxJson["name"]);
 
 			Collider hitbox = new Collider(
 				new List<Point>() {
@@ -847,7 +847,7 @@ public class AnimData {
 				(HitboxFlag)flag,
 				new Point(offsetX, offsetY)
 			);
-			hitbox.name = hitboxName;
+			hitbox.name = hitboxName ?? "";
 			hitbox.originalSprite = this.name;
 			hitboxes.Add(hitbox);
 		}

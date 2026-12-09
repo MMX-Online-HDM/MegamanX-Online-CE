@@ -381,7 +381,7 @@ public class CrackedWall : Actor, IDamagable {
 			or ProjIds.MechDevilBearPunch
 			or ProjIds.MechStomp
 			or ProjIds.MechChain
-			or ProjIds.MechMissile
+			or ProjIds.RAHawkMissile
 			or ProjIds.Torpedo
 			or ProjIds.TorpedoCharged
 			or ProjIds.MechTorpedo

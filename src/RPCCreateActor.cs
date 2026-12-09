@@ -25,6 +25,7 @@ public enum CActorIds {
 	RideArmorHawk,
 	RideArmorFrog,
 	RideArmorGoliath,
+	RideArmorMiniGoliath,
 	RideArmorCyclops,
 	RideArmorDevilBear,
 	// Ride Chasers.

@@ -14,6 +14,8 @@ public class RArmorFrog : RideArmor {
 	public bool dashHeld => player?.input.isHeld(Control.Dash, player) ?? false;
 	public bool shootHeld => player?.input.isHeld(Control.Shoot, player) ?? false;
 	public int ixDir => player?.input.getXDir(player) ?? 1;
+	public RaFrogSwimModule swimModule = new();
+
 	public RArmorFrog(
 		Point pos, Player owner, bool isPlatform, ushort? netId,
 		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
@@ -21,7 +23,6 @@ public class RArmorFrog : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorFrog;
-		swimLikeFrog = true;
 
 		spriteFrameToSounds["ra_frog_run/4"] = "ridewalk2X3";
 		spriteFrameToSounds["ra_frog_run/9"] = "ridewalkX3";
@@ -89,7 +90,7 @@ public class RArmorFrog : RideArmor {
 
 		string shootSprite = getSprite(state.shootSpriteEx);
 		if (!Global.sprites.ContainsKey(shootSprite)) {
-			if (grounded) { shootSprite = getSprite("attack"); } else { shootSprite = getSprite("attack_air"); }
+			if (grounded) { shootSprite = getSprite("shoot"); } else { shootSprite = getSprite("shoot_air"); }
 		}
 		if (shootAnimTime == 0) {
 			changeSprite(shootSprite, false);
@@ -109,16 +110,18 @@ public class RArmorFrog : RideArmor {
 		}
 		return false;
 	}
+
 	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
 		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
 		GameMode.renderAmmo(
 			ammoPosition.x, ammoPosition.y,
-			59, 47, swimMaxTime - swimTime, 0, swimMaxTime, false,
+			59, 47, swimModule.swimTime, 0, swimModule.swimMaxTime, false,
 			"hud_weapon_full", "hud_weapon_base",
 			ammoDisplayScale: 16
 		);	
 		return true;
 	}
+
 	public override RideArmorState getWalkState() {
 		return dashHeld && ixDir != 0  ? new FrogRunJumpStart() : new RAWalk();
 	}
@@ -134,63 +137,18 @@ public class RArmorFrog : RideArmor {
 		if (consecutiveJump >= 4) modifier = 2.25f;
 		return jumpPower * modifier;
 	}
+
     public override float getDashSpeed() {
         if (isUnderwater()) return 3f;
 		if (isFrogRun) return 2.85f;
 		return 2f;
 	}
+
     public override float getRunSpeed() {
         if (isUnderwater()) return 1.75f;
 		return 1f;
 	}
-	public override void swimLikeFrogCode() {
-		if (character?.flag != null) return;
-		if (swimLikeFrog == false) return;
 
-		if (!isUnderwater()) {
-			if (lastFrameWasUnderwater && input.isHeld(Control.Jump, player)) {
-				vel.y = -425;
-				if (input.isHeld(Control.Dash, player)) {
-					vel.y *= 1.5f;
-				}
-			}
-		}
-		lastFrameWasUnderwater = isUnderwater();
-		
-		Helpers.decrementFrames(ref bounceSwimTime);
-		if (grounded && swimTime > 0) {
-			Helpers.decrementFrames(ref swimTime);
-		}
-		
-		if (isUnderwater()) {
-			if (swimTime >= swimMaxTime) {
-				changeSpriteFromName("fall", true);
-				isSwimming = false;
-				return;
-			}
-
-            if (state is not FrogRunFall and not RideFallFrog) return;
-
-			if (input.isHeld(Control.Jump, player)) {
-				isSwimming = true;
-			} else {
-				isSwimming = false;
-			}
-
-			if (isSwimming && bounceSwim) {
-				bounceSwim = false;
-				swimTime += 10;
-				vel.y = getHoverVelY(-160);
-				bounceSwimTime += 30;
-			}
-			if (isSwimming && bounceSwimTime <= 0) {
-				bounceSwim = true;
-			}
-			if (isSwimming && bounceSwim) {
-                changeSpriteFromName("swim", false);
-			}
-		}
-	}
 	public override int getHitboxMeleeId(Collider hitbox) {
 		bool canDamage = vel.y > 150;
 		if ((sprite.name is "ra_frog_fall") && hitbox.name.Contains("stomp2") && canDamage) {

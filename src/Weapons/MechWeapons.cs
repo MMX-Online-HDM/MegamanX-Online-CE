@@ -58,6 +58,8 @@ public class MechMenuWeapon : Weapon {
 }
 
 public class MechPunchWeapon : Weapon {
+	public static MechPunchWeapon netWeapon = new();
+
 	public MechPunchWeapon() : base() {
 		index = (int)WeaponIds.MechPunch;
 		killFeedIndex = 18;
@@ -65,6 +67,8 @@ public class MechPunchWeapon : Weapon {
 }
 
 public class MechKangarooPunchWeapon : Weapon {
+	public static MechKangarooPunchWeapon netWeapon = new();
+
 	public MechKangarooPunchWeapon() : base() {
 		index = (int)WeaponIds.MechKangarooPunch;
 		killFeedIndex = 49;
@@ -72,6 +76,8 @@ public class MechKangarooPunchWeapon : Weapon {
 }
 
 public class MechGoliathPunchWeapon : Weapon {
+	public static MechGoliathPunchWeapon netWeapon = new();
+
 	public MechGoliathPunchWeapon() : base() {
 		index = (int)WeaponIds.MechGoliathPunch;
 		killFeedIndex = 57;
@@ -79,6 +85,8 @@ public class MechGoliathPunchWeapon : Weapon {
 }
 
 public class MechDevilBearPunchWeapon : Weapon {
+	public static MechDevilBearPunchWeapon netWeapon = new();
+
 	public MechDevilBearPunchWeapon() : base() {
 		index = (int)WeaponIds.MechDevilBearPunch;
 		killFeedIndex = 176;
@@ -86,13 +94,17 @@ public class MechDevilBearPunchWeapon : Weapon {
 }
 
 public class MechStompWeapon : Weapon {
+	public static MechStompWeapon netWeapon = new();
+
 	public MechStompWeapon() : base() {
 		index = (int)WeaponIds.MechStomp;
 		killFeedIndex = 19;
 	}
 }
 
-public class MechKangarooStompWeapon : Weapon {
+public class MechKangarooStompWeapon : Weapon {	
+	public static MechStompWeapon netWeapon = new();
+
 	public MechKangarooStompWeapon() : base() {
 		index = (int)WeaponIds.MechKangarooStomp;
 		killFeedIndex = 58;
@@ -100,6 +112,8 @@ public class MechKangarooStompWeapon : Weapon {
 }
 
 public class MechFrogStompWeapon : Weapon {
+	public static MechFrogStompWeapon netWeapon = new();
+
 	public MechFrogStompWeapon() : base() {
 		index = (int)WeaponIds.MechFrogStomp;
 		killFeedIndex = 51;
@@ -135,6 +149,8 @@ public class MechFrogStompShockwave : Projectile {
 }
 
 public class MechHawkStompWeapon : Weapon {
+	public static MechHawkStompWeapon netWeapon = new();
+
 	public MechHawkStompWeapon() : base() {
 		index = (int)WeaponIds.MechHawkStomp;
 		killFeedIndex = 59;
@@ -142,6 +158,8 @@ public class MechHawkStompWeapon : Weapon {
 }
 
 public class MechGoliathStompWeapon : Weapon {
+	public static MechGoliathStompWeapon netWeapon = new();
+
 	public MechGoliathStompWeapon() : base() {
 		index = (int)WeaponIds.MechGoliathStomp;
 		killFeedIndex = 60;
@@ -149,6 +167,8 @@ public class MechGoliathStompWeapon : Weapon {
 }
 
 public class MechDevilBearStompWeapon : Weapon {
+	public static MechDevilBearStompWeapon netWeapon = new();
+
 	public MechDevilBearStompWeapon() : base() {
 		index = (int)WeaponIds.MechDevilBearStomp;
 		killFeedIndex = 177;
@@ -156,6 +176,8 @@ public class MechDevilBearStompWeapon : Weapon {
 }
 
 public class MechChainChargeWeapon : Weapon {
+	public static MechChainChargeWeapon netWeapon = new();
+
 	public MechChainChargeWeapon() : base() {
 		index = (int)WeaponIds.MechChainCharge;
 		killFeedIndex = 49;
@@ -163,6 +185,8 @@ public class MechChainChargeWeapon : Weapon {
 }
 
 public class MechChainWeapon : Weapon {
+	public static MechChainWeapon netWeapon = new();
+
 	public MechChainWeapon() : base() {
 		index = (int)WeaponIds.MechChain;
 		killFeedIndex = 49;
@@ -170,19 +194,28 @@ public class MechChainWeapon : Weapon {
 }
 
 public class MechMissileWeapon : Weapon {
+	public static MechMissileWeapon netWeapon = new();
+
 	public MechMissileWeapon() : base() {
 		index = (int)WeaponIds.MechMissile;
 		killFeedIndex = 50;
 	}
 }
 
-public class MechMissileProj : Projectile, IDamagable {
+public class RAHawkMissile : Projectile, IDamagable {
 	public Character? target;
 	public float smokeTime = 0;
 	public bool isDown;
-	public MechMissileProj(Weapon weapon, Point pos, int xDir, bool isDown, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 400, 2, player, "ra_hawk_missile", 0, 0f, netProjId, player.ownedByLocalPlayer) {
-		projId = (int)ProjIds.MechMissile;
+	public RAHawkMissile(
+		Point pos, int xDir, Actor owner, bool isDown, ushort? netId,
+		bool sendRpc = false, Player? altPlayer = null
+	) : base(
+		pos, xDir, owner, "ra_hawk_missile", netId, altPlayer
+	) {
+		weapon = MechMissileWeapon.netWeapon;
+		vel.x = 400 * xDir;
+		damager.damage = 2;
+		projId = (int)ProjIds.RAHawkMissile;
 		maxTime = 0.5f;
 		fadeOnAutoDestroy = true;
 		fadeSprite = "explosion";
@@ -190,15 +223,20 @@ public class MechMissileProj : Projectile, IDamagable {
 		reflectableFBurner = true;
 		this.isDown = isDown;
 		if (isDown) {
-			this.xDir = 1;
-			angle = 90;
+			angle = 90 * xDir;
 			vel.x = 0;
 			vel.y = 400;
 		}
-
-		if (rpc) {
-			rpcCreate(pos, player, netProjId, xDir);
+		if (sendRpc) {
+			rpcCreate(pos, owner, ownerPlayer, netId, xDir, (byte)(isDown ? 1 : 0));
 		}
+	}
+
+	[RPCCreateProj(ProjIds.RAHawkMissile)]
+	public static Projectile rpcInvoke(ProjParameters args) {
+		return new RAHawkMissile(
+			args.pos, args.xDir, args.owner, args.extraData[0] == 1, args.netId, altPlayer: args.player
+		);
 	}
 
 	public override void preUpdate() {
@@ -257,6 +295,7 @@ public class MechChainProj : Projectile {
 
 public class MechBusterWeapon : Weapon {
 	public static MechBusterWeapon netWeapon = new();
+
 	public MechBusterWeapon() : base() {
 		index = (int)WeaponIds.MechBuster;
 		weaponBarBaseIndex = 53;

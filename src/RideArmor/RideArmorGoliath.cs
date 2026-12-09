@@ -37,9 +37,9 @@ public class RArmorGoliath : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorGoliath;
-		canUseHover = true;
 		busterAmmo = busterAmmoMax;
 		trapAmmo = trapAmmoMax;
+		useDefaultHover = true;
         health = 1;
 		shieldHealth = 1;
 		fillHealthToMax();
@@ -76,7 +76,7 @@ public class RArmorGoliath : RideArmor {
 	public override void update() {
 		base.update();
 
-		if (character != null) {
+		if (pilot != null) {
 			if (health < maxHealth && !onceFilled) {
 				if (musicSource == null) {
 					addMusicSource("nothing", getCenterPos(), true);
@@ -130,7 +130,7 @@ public class RArmorGoliath : RideArmor {
 	public override void preUpdate() {
 		base.preUpdate();
 		destroyAnims();
-		if (character == null) {
+		if (pilot == null) {
 			destroyAnimsNOW();
 		}
 		if (!sprite.name.Contains("attack") && !sprite.name.Contains("taunt")) {
@@ -259,9 +259,9 @@ public class RArmorGoliath : RideArmor {
 			return (int)MeleeIds.Stomp;
 		}
 		return (int)(sprite.name switch {
-			"ra_goliath_attack" => MeleeIds.Punch,
-			"ra_goliath_attack_air" => MeleeIds.Punch,
-			"ra_goliath_attack_dash2" => MeleeIds.Punch,
+			"ra_goliath_punch" => MeleeIds.Punch,
+			"ra_goliath_punch_air" => MeleeIds.Punch,
+			"ra_goliath_punch_dash2" => MeleeIds.Punch,
 			_ => MeleeIds.None
 		});
 	}

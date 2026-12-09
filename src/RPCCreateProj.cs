@@ -153,9 +153,6 @@ public partial class RPCCreateProj : RPC {
 			//case (int)ProjIds.VileBombSplit:
 			//	proj = new VileBombProj(new VileBall(VileBallType.ExplosiveRound), pos, xDir, player, 1, netProjByte);
 			//	break;
-			case (int)ProjIds.MechMissile:
-				proj = new MechMissileProj(new MechMissileWeapon(), pos, xDir, false, player, netProjByte);
-				break;
 		//	case (int)ProjIds.MechTorpedo:
 			//	proj = new TorpedoProj(new MechTorpedoWeapon(), pos, xDir, player, 2, netProjByte);
 		//		break;

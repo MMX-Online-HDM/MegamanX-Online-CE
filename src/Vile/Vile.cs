@@ -354,11 +354,11 @@ public class Vile : Character {
 		// Link code.
 		if (isPuppeteer && linkedRideArmor != null) {
 			if (canLinkMK5()) {
-				if (linkedRideArmor.character == null) {
+				if (linkedRideArmor.pilot == null) {
 					linkedRideArmor.setRemote(this);
 				}
 			} else {
-				if (linkedRideArmor.character != null) {
+				if (linkedRideArmor.pilot != null) {
 					linkedRideArmor.disableRemote();
 				}
 			}
@@ -375,7 +375,7 @@ public class Vile : Character {
 	}
 
 	public bool isVileMK5Linked() {
-		return isPuppeteer && linkedRideArmor?.character == this;
+		return isPuppeteer && linkedRideArmor?.pilot == this;
 	}
 
 	public bool canVileHover() {

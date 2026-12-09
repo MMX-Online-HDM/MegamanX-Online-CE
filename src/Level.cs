@@ -728,15 +728,19 @@ public partial class Level {
 						"k" => ("k", 0),
 						"h" => ("h", 0),
 						"f" => ("f", 0),
-						"g" => ("g", 0),
+						"g" => ("g", 1),
+						"mg" => ("mg", 1),
 						"d" => ("d", 0),
-						"b" => ("b", 2),
+						"b" => ("b", 0),
+						"b2" => ("b2", 1),
+						"eg" => ("eg01", 1),
+						"r" => ("rabbit", 0),
 						_ => ("n", 0)
 					};
 					var spawner = new ActorSpawner(
 						[$"ride_armor_{rideArmorType}", "ride_armor"],
 						pos, xDir, -1, 60 * 60,
-						[1, (byte)(isPlat ? 1 : 0)], true
+						[1, (byte)(isPlat ? 1 : 0), (byte)altRide], true
 					);
 					vehicleSpawners.Add(spawner);
 				}

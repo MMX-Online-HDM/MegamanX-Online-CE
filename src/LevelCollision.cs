@@ -421,7 +421,7 @@ public partial class Level {
 		}
 		*/
 		var ra = gameObject as RideArmor;
-		if (actor is ShotgunIceProjSled && ra != null && (ra.character == null || ra.character.player.alliance == (actor as ShotgunIceProjSled).damager.owner.alliance)) {
+		if (actor is ShotgunIceProjSled && ra != null && (ra.pilot == null || ra.pilot.player.alliance == (actor as ShotgunIceProjSled).damager.owner.alliance)) {
 			return true;
 		}
 		if (actor is ShotgunIceProjSled && gameObject is Projectile) {

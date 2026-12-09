@@ -25,7 +25,7 @@ public class RideArmorState {
 	public RideArmor ride = null!;
 	public Input input => ride.input;
 	public Player player => ride.player;
-	public Character? pilot => ride.character;
+	public Character? pilot => ride.pilot;
 
 	// Status effects.
 	public bool invincible;
@@ -269,6 +269,60 @@ public class RAJump : RideArmorState {
 	}
 }
 
+// Generic hover state for the default ride armors.
+public class RAHover : RideArmorState {
+	public float hoverVel = -60;
+	public Anim? hoverExhaust = null;
+
+	public RAHover() : base("jump") {
+		normalCtrl = true;
+		attackCtrl = true;
+		airMove = true;
+		canStopJump = true;
+		exitOnLanding = true;
+	}
+
+	public override void update() {
+		base.update();
+		// Exit if falling.
+		if (!input.isHeld(Control.Jump, player)) {
+			ride.changeState(ride.getFallState());
+			return;
+		}
+		// Exit if out of hover.
+		ride.genericHoverTime -= ride.speedMul;
+		if (ride.genericHoverTime <= 0) {
+			ride.genericHoverTime = 0;
+			ride.changeState(ride.getFallState());
+			return;
+		}
+		// Apply hover if under it.
+		if (ride.vel.y > hoverVel) {
+			ride.vel.y = hoverVel;
+		}
+		if (hoverExhaust != null) {
+			hoverExhaust.changePos(ride.hoverExhaustPos());
+			hoverExhaust.xDir = ride.xDir;
+			hoverExhaust.visible = Global.isOnFrameCycle(4);
+		}
+	}
+
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		hoverExhaust = new Anim(
+			ride.hoverExhaustPos(), ride.hoverExhaustAnim(),
+			ride.xDir, player.getNextActorNetId(), false
+		);
+		hoverExhaust.setzIndex(ride.zIndex - 2);
+	}
+
+	public override void onExit(RideArmorState? newState) {
+		base.onExit(newState);
+		hoverExhaust?.destroySelf();
+	}
+}
+
+
 public class RAFall : RideArmorState {
 	public RAFall() : base("fall") {
 		normalCtrl = true;
@@ -333,10 +387,10 @@ public class RADash : RideArmorState {
 			);
 			dustTime = 0;
 		}
-		if (input.isPressed(Control.Shoot, player) && !ride.sprite.name.Contains("attack_dash")) {
-			ride.changeSpriteFromName("attack_dash", false);
+		if (input.isPressed(Control.Shoot, player) && !ride.sprite.name.Contains("punch_dash")) {
+			ride.changeSpriteFromName("punch_dash", false);
 		}
-		if (ride.sprite.name.Contains("attack_dash") && ride.isAnimOver()) {
+		if (ride.sprite.name.Contains("punch_dash") && ride.isAnimOver()) {
 			ride.changeSpriteFromName("dash", false);
 		}
 	}
@@ -354,9 +408,9 @@ public class RADash : RideArmorState {
 
 // Generic punch.
 public class RAAttack : RideArmorState {
-	public RAAttack(string transitionSprite = "") : base("attack", transitionSprite: transitionSprite) {
-		landSprite = "attack";
-		airSprite = "attack_air";
+	public RAAttack(string transitionSprite = "") : base("punch", transitionSprite: transitionSprite) {
+		landSprite = "punch";
+		airSprite = "punch_air";
 		airMove = true;
 		useDashSpeed = true;
 		canJump = true;
