@@ -1,11 +1,8 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using SFML.Graphics;
 
 namespace MMXOnline;
 
-// Hawk code code in a ways multiples RA can have it.
+// Hawk hover code in a ways multiples RA can have it.
 public class RaHawkFlyModule {
 	public float flySpeed = -1.75f * 60;
 	public float timeLeft;
