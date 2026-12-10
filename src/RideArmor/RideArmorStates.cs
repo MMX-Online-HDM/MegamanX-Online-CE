@@ -158,7 +158,57 @@ public class RALimbo : RideArmorState {
 }
 
 public class RACalldown : RideArmorState {
-	public RACalldown(Point pos, bool isNew) : base("idle") {
+	const float warpHeight = 150;
+	float origYPos;
+	int phase = 0;
+	Point pos;
+	bool isNew;
+	public RACalldown(Point pos, bool isNew) : base("vile_warp_beam2") {
+		this.pos = pos;
+		this.isNew = isNew;
+		enterSound = "warpIn";
+	}
+	public override void update() {
+		base.update();
+		if (phase == 0) {
+			ride.incPos(new Point(0, -Global.spf * 450));
+			if (ride.pos.y < origYPos - warpHeight) {
+				ride.changePos(pos.addxy(0, -warpHeight));
+				phase = 1;
+			}
+		} else if (phase == 1) {
+			ride.incPos(new Point(0, Global.spf * 450));
+			if (ride.pos.y >= pos.y) {
+				if ((ride.pilot as Vile)?.isVileMK5 == true) {
+					ride.changeState(new RADeactive());
+				} else {
+					ride.changeState(new RADeactive());
+				}
+			}
+		}
+	}
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		ride.vel = Point.zero;
+		ride.xIceVel = 0;
+		ride.xPushVel = 0;
+		ride.xFlinchPushVel = 0;
+		ride.useGravity = false;
+		origYPos = ride.pos.y;
+		if (ride.pilot != null) {
+			ride.pilot?.changeState(ride.pilot.getFallState(), false);
+			ride.pilot?.changePos(ride.pos.addxy(0, -10));
+			ride.ejectPilot(ride.pilot);
+		}
+		if (isNew) {
+			ride.changePos(pos.addxy(0, -warpHeight));
+			phase = 1;
+		}
+	}
+
+	public override void onExit(RideArmorState? newState) {
+		base.onExit(newState);
+		ride.useGravity = true;
 	}
 }
 
