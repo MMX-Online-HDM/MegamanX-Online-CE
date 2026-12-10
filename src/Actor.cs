@@ -1387,13 +1387,14 @@ public partial class Actor : GameObject {
 			}
 		}
 		if (this is RideArmor ra) {
+			text.Add($"{ra.state.GetType().Name}");
 			text.Add($"Flags [{(ra.shutdown ? 1 : 0)}{(ra.neutralClaimed ? 1 : 0)}, {ra.neutralId ?? 0}]");
 		}
 		for (int i = 0; i < text.Count; i++) {
 			Fonts.drawText(
 				FontType.WhiteMini, text[i],
 				textPosX, textPosY - (i * 7), Alignment.Center, true,
-				depth: ZIndex.HUD, alpha: 128
+				depth: ZIndex.HUD, alpha: 192
 			);
 		}
 	}

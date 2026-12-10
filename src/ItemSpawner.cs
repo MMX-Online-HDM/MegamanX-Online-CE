@@ -52,7 +52,7 @@ public class ItemSpawner {
 				neutralId: (byte)id, sendRpc: true
 			);
 			ra.xDir = xDir;
-			ra.isPlatformRide = isPlat;
+			ra.isPenta = isPlat;
 		}
 	}
 

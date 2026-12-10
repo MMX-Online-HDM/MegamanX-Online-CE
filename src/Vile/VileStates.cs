@@ -120,7 +120,7 @@ public class VileRevive : VileState {
 			drDopplerAnim = new Anim(character.pos.addxy(30 * character.xDir, -15), "vilemk5_lumine", character.xDir, null, false);
 			drDopplerAnim.blink = true;
 			if (vile.linkedRideArmor != null) {
-				vile.linkedRideArmor.isPlatformRide = true;
+				vile.linkedRideArmor.isPenta = true;
 			}
 		}
 	}

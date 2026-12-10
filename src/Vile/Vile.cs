@@ -488,7 +488,7 @@ public class Vile : Character {
 			raIndex, pos, player, (isVileMK5 || isPuppeteer), player.getNextActorNetId(), sendRpc: true
 		);
 		if (isVileMK5 || isPuppeteer) {
-			linkedRideArmor.isPlatformRide = true;
+			linkedRideArmor.isPenta = true;
 			linkedRideArmor.zIndex = zIndex - 1;
 		}
 		changeState(new CallDownMech(linkedRideArmor, true), true);
@@ -741,7 +741,7 @@ public class Vile : Character {
 		base.render(x, y);
 	}
 
-	public override (string, int) getBaseHpSprite() => ("hud_health_base", 3);
+	public override (string, int) getBaseHpSprite() => ("hud_health_base", 4);
 	public override Weapon? getHudWeapon() => energy;
 
 	public override Point getAimCenterPos() {

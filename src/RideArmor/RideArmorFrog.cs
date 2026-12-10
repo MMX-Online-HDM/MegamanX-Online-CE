@@ -7,13 +7,6 @@ public class RArmorFrog : RideArmor {
 	public float missileCooldown;
 	public int consecutiveJump;
 	public float consecutiveJumpTime;
-	public bool isFrogRun;
-	public MechFrogStompWeapon stompWeapon = new();
-	public bool downHeld => player?.input.isHeld(Control.Down, player) ?? false;
-	public bool jumpHeld => player?.input.isHeld(Control.Jump, player) ?? false;
-	public bool dashHeld => player?.input.isHeld(Control.Dash, player) ?? false;
-	public bool shootHeld => player?.input.isHeld(Control.Shoot, player) ?? false;
-	public int ixDir => player?.input.getXDir(player) ?? 1;
 	public RaFrogSwimModule swimModule = new();
 
 	public RArmorFrog(
@@ -24,15 +17,18 @@ public class RArmorFrog : RideArmor {
 	) {
 		cActorId = CActorIds.RideArmorFrog;
 
-		spriteFrameToSounds["ra_frog_run/4"] = "ridewalk2X3";
-		spriteFrameToSounds["ra_frog_run/9"] = "ridewalkX3";
-
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
+		spriteFrameToSounds["ra_frog_run/4"] = "ridewalk2X3";
+		spriteFrameToSounds["ra_frog_run/9"] = "ridewalkX3";
 	}
-	
+
 	public override string getSprite(string spriteName) => $"ra_frog_{spriteName}";
+	public override bool canMove() => true;
+	public override RideArmorState getIdleState(string tspr = "") => new RAFrogIdle(tspr);
+	public override RideArmorState getWalkState() => new RAFrogIdle();
+	public override RideArmorState getLandState() => new RAFrogLand();
 
 	[RpcCreateActor(CActorIds.RideArmorFrog)]
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
@@ -50,97 +46,95 @@ public class RArmorFrog : RideArmor {
 		);
 	}
 
-	public override void update() {
-		base.update();
+	public override void preUpdate() {
+		base.preUpdate();
+		if (!ownedByLocalPlayer) { return; }
 		Helpers.decrementFrames(ref groundPoundCooldown);
 		Helpers.decrementFrames(ref missileCooldown);
-		Fonts.drawText(FontType.Green, isFrogRun.ToString(), pos.x, pos.y + 20,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
-		Fonts.drawText(FontType.Green, vel.y.ToString(), pos.x, pos.y + 30,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
-		Fonts.drawText(FontType.Green, consecutiveJump.ToString(), pos.x, pos.y + 40,Alignment.Center, isWorldPos: true, depth: ZIndex.HUD);
-		if (state is not FrogRunJumpStart and not FrogRunJump and not FrogRunFall) {
-			isFrogRun = false;
-		}
-		if (consecutiveJumpTime >= 120) {
-			consecutiveJumpTime = 120;
-		}
-		if (!jumpHeld && isFrogRun) {
-			consecutiveJump = 0;
-		}
-		if (consecutiveJumpTime > 0) {
+	}
+
+	public override void update() {
+		base.update();
+		if (!ownedByLocalPlayer) { return; }
+		swimModule.update(this);
+		if (consecutiveJumpTime > 0 && grounded) {
 			Helpers.decrementFrames(ref consecutiveJumpTime);
 			if (consecutiveJumpTime <= 0) {
 				consecutiveJumpTime = 0;
 				consecutiveJump = 0;
 			}
 		}
-		if (shootAnimTime > 0) {
-			shootAnimTime -= speedMul;
-			if (shootAnimTime <= 0) {
-				shootAnimTime = 0;
-				if (sprite.name == getSprite(state.shootSpriteEx)) {
-					changeSpriteFromName(state.defaultSprite, false);
-				}
-			}
-		}
 	}
-	public void setShootAnim() {
-		if (state is RAWalk || sprite.name.Contains("dash") ||
-		sprite.name.Contains("start") || sprite.name.Contains("swim") ||
-		sprite.name.Contains("taunt")) return;
 
-		string shootSprite = getSprite(state.shootSpriteEx);
-		if (!Global.sprites.ContainsKey(shootSprite)) {
-			if (grounded) { shootSprite = getSprite("shoot"); } else { shootSprite = getSprite("shoot_air"); }
-		}
-		if (shootAnimTime == 0) {
-			changeSprite(shootSprite, false);
-		} else if (state is RAIdle && !state.inTransition()) {
-			frameIndex = 0;
-			frameTime = 0;
-		}
+	public void addJump() {
+		consecutiveJumpTime = 20;
+		consecutiveJump++;
 	}
-	public override bool attackCtrl() {
-		if (shootHeld && missileCooldown <= 0) {
-			new TorpedoProjMech(pos.addxy(0, -35), xDir, this, player, player.getNextActorNetId(), rpc: true);
-			new TorpedoProjMech(pos.addxy(30 * xDir, -35), xDir, this, player, player.getNextActorNetId(), rpc: true);
-			setShootAnim();
-			shootAnimTime = 8;
-			missileCooldown = 60;
-			playSound("frogShootX3", forcePlay: false, sendRpc: true);
+
+	
+	public override bool normalCtrl() {
+		if (grounded) {
+			if (input.isHeld(Control.Jump, player) && canJump()) {
+				vel.y = -getJumpSpeed();
+				isDashing = (
+					isDashing || player.input.isHeld(Control.Dash, player) ||
+					player.dashPressed(out _) && canDash()
+				);
+				changeState(getJumpState());
+				addJump();
+				return true;
+			}
+			if (input.isPressed(Control.Taunt, player)) {
+				changeState(getTauntState());
+				return true;
+			}
 		}
 		return false;
 	}
 
-	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
-		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
-		GameMode.renderAmmo(
-			ammoPosition.x, ammoPosition.y,
-			59, 47, swimModule.swimTime, 0, swimModule.swimMaxTime, false,
-			"hud_weapon_full", "hud_weapon_base",
-			ammoDisplayScale: 16
-		);	
-		return true;
+	public override bool attackCtrl() {
+		bool shootPressed = input.isPressed(Control.Shoot, player);
+		int iyDir =  input.getYDir(player);
+
+		if (shootPressed && !grounded && iyDir == 1) {
+			if (groundPoundCooldown <= 0) {
+				changeState(new RAFrogGroundPoundStart());
+				return true;
+			}
+			return false;
+		}
+
+		if (input.isPressed(Control.Shoot, player) && missileCooldown <= 0) {
+			changeState(new RAFrogShoot());
+			return true;
+		}
+		return false;
 	}
 
-	public override RideArmorState getWalkState() {
-		return dashHeld && ixDir != 0  ? new FrogRunJumpStart() : new RAWalk();
+	public void shoot() {
+		new TorpedoProjMech(
+			pos.addxy(0, -35), xDir, this, player.getNextActorNetId(), sendRpc: true
+		);
+		new TorpedoProjMech(
+			pos.addxy(30 * xDir, -35), xDir, this, player.getNextActorNetId(), sendRpc: true
+		);
+		missileCooldown = 60;
+		playSound("frogShootX3", forcePlay: false, sendRpc: true);
 	}
-	public override RideArmorState getJumpState() => new RideJumpFrogStart();
-	public override RideArmorState getFallState() => isFrogRun ? new FrogRunFall() : new RideFallFrog();
 
-	public override float getJumpPower() {
-		float jumpPower = Physics.JumpSpeed;
-		float modifier = 1;
-		if (consecutiveJump == 1) modifier = 1.5f;
-		if (consecutiveJump == 2) modifier = 1.75f;
-		if (consecutiveJump == 3) modifier = 2f;
-		if (consecutiveJump >= 4) modifier = 2.25f;
-		return jumpPower * modifier;
+	public override float getJumpSpeed() {
+		return Physics.JumpSpeed * consecutiveJump switch {
+			0 => 1,
+			1 => 1.25f,
+			2 => 1.5f,
+			_ => 1.75f,
+		};
 	}
 
     public override float getDashSpeed() {
-        if (isUnderwater()) return 3f;
-		if (isFrogRun) return 2.85f;
+        if (isUnderwater()) {
+			return 3f;
+		}
 		return 2f;
 	}
 
@@ -149,245 +143,165 @@ public class RArmorFrog : RideArmor {
 		return 1f;
 	}
 
-	public override int getHitboxMeleeId(Collider hitbox) {
-		bool canDamage = vel.y > 150;
-		if ((sprite.name is "ra_frog_fall") && hitbox.name.Contains("stomp2") && canDamage) {
-			return (int)MeleeIds.Stomp;
-		}
-		if ((sprite.name is "ra_frog_groundpound") && hitbox.name.Contains("stomp2") && canDamage) {
-			return (int)MeleeIds.Stomp2;
-		}
-		return (int)MeleeIds.None;
-	}
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
 		return id switch {
 			(int)MeleeIds.Stomp => new GenericMeleeProj(
-				stompWeapon, projPos, ProjIds.MechStomp, player,
+				MechFrogStompWeapon.netWeapon, projPos, ProjIds.MechStomp, player,
 				3, 0, 30, addToLevel: addToLevel
 			),
 			(int)MeleeIds.Stomp2 => new GenericMeleeProj(
-				stompWeapon, projPos, ProjIds.MechFrogGroundPound, player,
+				MechFrogStompWeapon.netWeapon, projPos, ProjIds.MechFrogGroundPound, player,
 				4, Global.defFlinch, 30, addToLevel: addToLevel
 			),
 			_ => null
 		};
 	}
+
 	public enum MeleeIds {
 		None = -1,
 		Stomp,
 		Stomp2
 	}
-}
-public class FrogState : RideArmorState {
-	public RArmorFrog frog = null!;
-	public bool doGroundPound;
-	public bool doMoveCode;
 
-	public FrogState(
+	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
+		if (!ownedByLocalPlayer || !isUnderwater()) {
+			return false;
+		}
+		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
+		GameMode.renderAmmo(
+			ammoPosition.x, ammoPosition.y,
+			59, 47, swimModule.swimTime, 0, swimModule.swimMaxTime, false,
+			"hud_weapon_full", "hud_weapon_base",
+			ammoDisplayScale: 3
+		);	
+		return true;
+	}
+}
+
+public class RideArmorFrogState : RideArmorState {
+	public RArmorFrog frog = null!;
+
+	public RideArmorFrogState(
 		string sprite, string shootSprite = "",
 		string transitionSprite = ""
 	) : base(
 		sprite, shootSprite, transitionSprite
 	) {
 	}
+
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		frog = ride as RArmorFrog ?? throw new NullReferenceException();		
+	}
+}
+
+// Unlike regular rides.
+// Frog cannot walk during landing.
+public class RAFrogLand : RideArmorState {
+	public RAFrogLand() : base("land") {
+		attackCtrl = true;
+		exitOnAirborne = true;
+	}
+
 	public override void update() {
 		base.update();
-		if (doGroundPound) {
-			if (frog.downHeld && frog.dashHeld && frog.groundPoundCooldown <= 0) {
-				frog.changeState(new FrogGroundPoundStart());
-			}
-		}
-
-		if (doMoveCode) {
-			int ixDir = input.getXDir(player);
-			if (ixDir == 0 || !ride.canMove()) {
-				ride.changeState(new RAIdle());
-				return;
-			}
+		// Can turn but not move.
+		int ixDir = input.getXDir(player);
+		if (ixDir != 0) {
 			if (ride.canTurn()) {
 				ride.xDir = ixDir;
 			}
-			ride.moveXY(ride.getDashOrRunSpeed() * ixDir, 0);
 		}
-	}
-	public override void onEnter(RideArmorState oldState) {
-		frog = ride as RArmorFrog ?? throw new NullReferenceException();
-		if (oldState == null) {
-			return;
-		}
-		if (!string.IsNullOrEmpty(enterSound)) {
-			frog.playSound(enterSound, sendRpc: true);
-		}
-		if (!useGravity) {
-			frog.useGravity = false;
-			frog.stopMoving();
-		}
-		if (this is not RideJumpFrog && (!oldState.canStopJump || oldState.stoppedJump)) {
-			stoppedJump = true;
-		}
-		
-	}
-	public override void onExit(RideArmorState? newState) {
-		if (newState == null) {
-			return;
-		}
-		// Stop the dash speed on transition to any frame except jump/fall (dash lingers in air) or dash itself
-		if (!newState.useDashSpeed || ride.grounded && ride.vel.y >= 0) {
-			ride.isDashing = false;
+		if (ride.isAnimOver()) {
+			ride.changeToIdleOrFall();
 		}
 	}
 }
-public class FrogRunJumpStart : FrogState {
-	public FrogRunJumpStart() : base("jump_start") {
-		attackCtrl = true;
+
+public class RAFrogIdle : RideArmorState {
+	public RAFrogIdle(string transitionSprite = "") : base("idle", transitionSprite: transitionSprite) {
 		normalCtrl = true;
-		useDashSpeed = true;
+		attackCtrl = true;
+		exitOnAirborne = true;
 	}
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-		frog.isFrogRun = true;
-		frog.isDashing = true;
-	}
+
 	public override void update() {
 		base.update();
-		frog.sprite.frameSpeed = 2;
-		if (frog.isAnimOver()) {
-			frog.changeState(new FrogRunJump());
+		int ixDir = input.getXDir(player);
+		// Walking makes you jump.
+		if (ixDir != 0) {
+			if (ride.canTurn()) {
+				ride.xDir = ixDir;
+			}
+			ride.changeState(new RAFrogWalkJump());
 		}
 	}
 }
-public class FrogRunJump : FrogState {
-	public FrogRunJump() : base("jump") {
-		exitOnLanding = true;
+
+public class RAFrogShoot : RideArmorFrogState {
+	public bool shot;
+
+	public RAFrogShoot() : base("shoot") {
+		landSprite = "shoot";
+		airSprite = "shoot_air";
+		airMove = true;
+		normalCtrl = true;
+		attackCtrl = true;
 		useDashSpeed = true;
-		canStopJump = true;
+	}
+
+	public override void update() {
+		base.update();
+		if (ride.frameIndex >= 1 && !shot) {
+			shot = true;
+			frog.shoot();
+		}
+		if (ride.isAnimOver()) {
+			ride.changeToIdleOrFall();
+		}
+	}
+}
+
+public class RAFrogWalkJump : RideArmorFrogState {
+	public RAFrogWalkJump() : base("jump") {
+		useDashSpeed = true;
+		airMove = true;
 		attackCtrl = true;
 		normalCtrl = true;
 		enterSound = "ridejump";
-		doGroundPound = true;
-		doMoveCode = true;
 	}
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-		frog.isFrogRun = true;
-		frog.useGravity = true;
-		frog.vel.y = -frog.getJumpPower();
-		if (frog.jumpHeld) {
-			frog.consecutiveJump++;
-			frog.consecutiveJumpTime += 70;
-		}
-	}
+
 	public override void update() {
 		base.update();
-		if (frog.vel.y > 0) {
+		if (frog.vel.y >= 0) {
 			frog.changeState(frog.getFallState());
 			return;
 		}
 	}
-}
-public class FrogRunFall : FrogState {
-	public FrogRunFall() : base("fall") {
-		exitOnLanding = true;
-		useDashSpeed = true;
-		canStopJump = true;
-		attackCtrl = true;
-		normalCtrl = true;
-		doGroundPound = true;
-		doMoveCode = true;
-	}
-	public override void update() {
-		base.update();
-	}
+
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
-		frog.isFrogRun = true;
-	}
-
-	public override void onExit(RideArmorState? newState) {
-		base.onExit(newState);
-		frog.useGravity = true;
-	}
-}
-public class RideJumpFrogStart : FrogState {
-	public RideJumpFrogStart() : base("jump_start") {
-		attackCtrl = true;
-		normalCtrl = true;
-		useDashSpeed = true;
-	}
-
-	public override void update() {
-		base.update();
-		if (frog.dashHeld) {
+		if (input.isHeld(Control.Dash, player)) {
 			frog.isDashing = true;
+			frog.consecutiveJump = 0;
+			frog.vel.y = -frog.getJumpSpeed() * 0.5f;
+		} else {
+			frog.vel.y = -frog.getJumpSpeed();
+			frog.addJump();
 		}
-		if (frog.isAnimOver()) {
-			frog.changeState(new RideJumpFrog());
-		}
-	}
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-	}
-	public override void onExit(RideArmorState? newState) {
-		base.onExit(newState);
 	}
 }
-public class RideJumpFrog : FrogState {
-	public RideJumpFrog() : base("jump") {
-		exitOnLanding = true;
-		useDashSpeed = true;
-		airMove = true;
-		canStopJump = true;
-		attackCtrl = true;
-		normalCtrl = true;
-		enterSound = "ridejump";
-		doGroundPound = true;
-	}
-	public override void update() {
-		base.update();
-		if (frog.vel.y > 0) {
-			frog.changeState(frog.getFallState());
-			return;
-		}
-	}
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-		frog.useGravity = true;
-		frog.vel.y = -frog.getJumpPower();
-		frog.consecutiveJump++;
-		frog.consecutiveJumpTime += 70;
-	}
-	public override void onExit(RideArmorState? newState) {
-		base.onExit(newState);
-	}
-}
-public class RideFallFrog : FrogState {
-	public RideFallFrog() : base("fall") {
-		exitOnLanding = true;
-		useDashSpeed = true;
-		airMove = true;
-		canStopJump = true;
-		attackCtrl = true;
-		normalCtrl = true;
-		doGroundPound = true;
-	}
 
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-	}
-	public override void onExit(RideArmorState? newState) {
-		base.onExit(newState);
-	}
-}
-public class FrogGroundPoundStart : FrogState {
-	public FrogGroundPoundStart() : base("groundpound_start") {
+public class RAFrogGroundPoundStart : RideArmorFrogState {
+	public RAFrogGroundPoundStart() : base("groundpound_start") {
 		useGravity = false;
 	}
 
 	public override void update() {
 		base.update();
-		frog.incPos(new Point(0, -200 * Global.spf));
+		frog.moveXY(0, -3);
 		if (frog.isAnimOver()) {
-			frog.changeState(new FrogGroundPound());
+			frog.changeState(new RAFrogGroundPound());
 		}
 	}
 	public override void onEnter(RideArmorState oldState) {
@@ -396,15 +310,15 @@ public class FrogGroundPoundStart : FrogState {
 		frog.groundPoundCooldown = 60;
 	}
 }
-public class FrogGroundPound : FrogState {
-	public FrogGroundPound() : base("groundpound") {
 
+public class RAFrogGroundPound : RideArmorFrogState {
+	public RAFrogGroundPound() : base("groundpound") {
 	}
 
 	public override void update() {
 		base.update();
 		if (frog.grounded) {
-			frog.changeState(new FrogGroundPoundLand());
+			frog.changeState(new RAFrogGroundPoundLand());
 		}
 	}
 	public override void onEnter(RideArmorState oldState) {
@@ -412,9 +326,11 @@ public class FrogGroundPound : FrogState {
 		frog.vel = new Point(0, 400);
 	}
 }
-public class FrogGroundPoundLand : FrogState {
-	public FrogGroundPoundLand() : base("groundpound_land") {
+
+public class RAFrogGroundPoundLand : RideArmorFrogState {
+	public RAFrogGroundPoundLand() : base("groundpound_land") {
 		enterSound = "crash";
+		exitOnAirborne= true;
 	}
 
 	public override void update() {
@@ -425,7 +341,10 @@ public class FrogGroundPoundLand : FrogState {
 	}
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
-		new MechFrogStompShockwave(new MechFrogStompWeapon(), frog.pos.addxy(6 * frog.xDir, 0), frog.xDir, player, player.getNextActorNetId(), rpc: true);
+		new MechFrogStompShockwave(
+			MechFrogStompWeapon.netWeapon, frog.pos.addxy(6 * frog.xDir, 0),
+			frog.xDir, player, player.getNextActorNetId(), rpc: true
+		);
 		frog.consecutiveJump = 0;
 		
 	}

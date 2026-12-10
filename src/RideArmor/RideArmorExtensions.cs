@@ -6,26 +6,34 @@ namespace MMXOnline;
 public class RaHawkFlyModule {
 	public float flySpeed = -1.75f * 60;
 	public float timeLeft;
-	public float maxTime = 150;
+	public float maxTime = 300;
+	public bool jumpPressed;
+	public bool hasFlew;
 
 	public virtual void update(RideArmor ride) {
 		// Disable if we have a flag or out of ammo.
 		if (ride.grounded || !ride.state.normalCtrl ||
 			ride.pilot?.flag != null || timeLeft <= 0 ||
-			!ride.input.isHeld(Control.Jump, ride.player)
+			(!jumpPressed || !ride.input.isHeld(Control.Jump, ride.player)) &&
+			!ride.input.isPressed(Control.Jump, ride.player)
 		) {
 			// Reload fly time.
-			if (ride.grounded) {
-				timeLeft = Math.Clamp(timeLeft + ride.speedMul * 2, 0, maxTime);
+			if (ride.grounded || !hasFlew) {
+				hasFlew = false;
+				jumpPressed = false;
+				timeLeft = Math.Clamp(timeLeft + ride.speedMul, 0, maxTime);
 			}
 			ride.hoverExhaust?.destroySelf();
 			ride.hoverExhaust = null;
 			return;
 		}
+		// Save for later.
+		jumpPressed = true;
 		// Use fly if our speed is less than it.
 		if (ride.pos.y > -5 && ride.vel.y > flySpeed) {
 			timeLeft -= ride.speedMul;
 			ride.vel.y = flySpeed;
+			hasFlew = true;
 
 			ride.hoverExhaust ??= new Anim(
 				ride.hoverExhaustPos(), ride.hoverExhaustAnim(),
@@ -42,29 +50,35 @@ public class RaHawkFlyModule {
 
 // Frog swim code in a ways multiples RA can have it.
 public class RaFrogSwimModule {
-	public float swimMaxTime = 300f;
-	public float swimVel = -2.5f * 60f;
-	public float waterExitJumpVel = -7 * 69;
+	public float swimMaxTime = 56;
+	public float swimVel = 2.5f * 60;
+	public float waterExitJumpVel = 7 * 60;
 	public float dashExitMultiplier = 1.5f;
 	public float swimBounceCooldown = 3;
 	public float swimTime;
 	public float bounceSwimTime;
+	public bool hasSwim;
+	public bool jumpPressed;
 	public bool isSwimming;
 	public bool lastFrameWasUnderwater;
 
 	public virtual void update(RideArmor ride) {
 		// Timers.
 		Helpers.decrementFrames(ref bounceSwimTime);
-		if (ride.grounded && swimTime > 0) {
-			Helpers.decrementFrames(ref swimTime);
+		if ((ride.grounded || !hasSwim) && swimTime < swimMaxTime) {
+			hasSwim = false;
+			swimTime += ride.speedMul * 0.25f;
+			if (swimTime > swimMaxTime) { swimTime = swimMaxTime; }
 		}
 		// Activation checks.
-		if (ride.pilot?.flag != null ||
-			!ride.input.isHeld(Control.Jump, ride.player) ||
-			ride.vel.y <= swimVel
+		if (ride.grounded || ride.pilot?.flag != null ||
+			(!jumpPressed || !ride.input.isHeld(Control.Jump, ride.player)) &&
+			!ride.input.isPressed(Control.Jump, ride.player)
 		) {
+			jumpPressed = false;
 			return;
 		}
+		jumpPressed = true;
 		// Main swim logic.
 		bool isUnderwater = ride.isUnderwater();
 		if (isUnderwater) {
@@ -80,16 +94,17 @@ public class RaFrogSwimModule {
 	
 	// Regular swimming.
 	private void handleUnderwaterMovement(RideArmor ride) {
-		if (swimTime >= swimMaxTime || !ride.state.normalCtrl) {
+		if (swimTime <= 0 || !ride.state.normalCtrl || ride.grounded) {
 			isSwimming = false;
 			return;
 		}
 		isSwimming = ride.input.isHeld(Control.Jump, ride.player);
 
 		if (isSwimming && bounceSwimTime <= 0) {
-			swimTime += ride.speedMul;
-			ride.vel.y = -swimVel;
+			hasSwim = true;
+			swimTime -= ride.speedMul;
 			bounceSwimTime = ride.speedMul * swimBounceCooldown;
+			ride.vel.y = -swimVel;
 		}
 	}
 
@@ -105,7 +120,7 @@ public class RaFrogSwimModule {
 			if (ride.input.isHeld(Control.Dash, ride.player)) {
 				exitVel *= dashExitMultiplier;
 			}
-			ride.vel.y = exitVel;
+			ride.vel.y = -exitVel;
 		}
 	}
 }

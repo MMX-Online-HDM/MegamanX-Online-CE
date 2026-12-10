@@ -1061,7 +1061,7 @@ public partial class Level {
 						}
 					}
 				} else {
-					charNum = charList[Helpers.randomRange(0, charList.Length)];
+					charNum = charList[Helpers.randomRange(0, charList.Length - 1)];
 				}
 
 				PlayerCharData playerData = null;

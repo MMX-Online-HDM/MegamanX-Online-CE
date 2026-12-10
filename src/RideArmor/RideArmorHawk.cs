@@ -107,7 +107,7 @@ public class RArmorHawk : RideArmor {
 			ammoPosition.x, ammoPosition.y,
 			59, 47, flyModule.timeLeft, 0, flyModule.maxTime, false,
 			"hud_weapon_full", "hud_weapon_base",
-			ammoDisplayScale: 6
+			ammoDisplayScale: 12
 		);
 		return true;
 	}

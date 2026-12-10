@@ -47,6 +47,7 @@ public class RArmorKangaroo : RideArmor {
 
     public override void update() {
 		base.update();
+		if (!ownedByLocalPlayer) { return; }
 		if (state.attackCtrl) {
 			if (input.isHeld(Control.Shoot, player)) chainTime += Global.speedMul;
 			else Helpers.decrementFrames(ref chainTime);

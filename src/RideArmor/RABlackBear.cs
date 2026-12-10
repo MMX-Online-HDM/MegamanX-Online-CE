@@ -265,10 +265,6 @@ public class RABaribalChargePunch : RABaribalMK2State {
 			ride.changeState(new RABaribalChargeEnd());
 		}
 	}
-
-	public override void onExit(RideArmorState? newState) {
-		base.onExit(newState);
-	}
 }
 
 public class RABaribalChargeEnd : RABaribalMK2State {

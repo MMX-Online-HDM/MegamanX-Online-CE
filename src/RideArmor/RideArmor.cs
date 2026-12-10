@@ -38,7 +38,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public float defensePoints;
 
 	// Mode flags.
-	public bool isPlatformRide;
+	public bool isPenta;
 	public bool neutralClaimed;
 	public byte? neutralId;
 
@@ -46,6 +46,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public bool isDashing;
 	public bool shutdown = true;
 	public bool manualShutdown;
+	public bool stompActive;
 
 	// Etc.
 	public bool isExploding;
@@ -83,7 +84,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (neutralId != 255) {
 			this.neutralId = neutralId;
 		}
-		isPlatformRide = isPlatform;
+		isPenta = isPlatform;
 		state = new RALimbo();
 		state.ride = this;
 		if (ownedByLocalPlayer) {
@@ -164,6 +165,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				if (genericHoverTime > 60) { genericHoverTime = 60; }
 			}
 		}
+		stompActive = !grounded && vel.y > 0;
 	}
 
 	public override void update() {
@@ -251,10 +253,10 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (grounded) {
 			if (input.isPressed(Control.Jump, player) && canJump()) {
 				vel.y = -getJumpSpeed();
+				changeState(getJumpState());
 				isDashing = (
 					isDashing || player.dashPressed(out _) && canDash()
 				);
-				changeState(getJumpState());
 				return true;
 			}
 			if (player.dashPressed(out string dashControl) && canDash()) {
@@ -279,16 +281,16 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 
 	// Control flags.
-	public bool canTurn() {
+	public virtual bool canTurn() {
 		return true;
 	}
-	public bool canMove() {
+	public virtual bool canMove() {
 		return true;
 	}
-	public bool canJump() {
+	public virtual bool canJump() {
 		return true;
 	}
-	public bool canDash() {
+	public virtual bool canDash() {
 		return true;
 	}
 
@@ -399,10 +401,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		changeState(new RAActivating());
 	}
 
-	public virtual void ejectPilot(Character? chara) {
+	public virtual void ejectPilot(Character? chara = null) {
 		enterCooldown = 6;
 		shutdown = true;
-		stopMoving();
 		changeState(new RADeactive());
 		if (pilot != null && (pilot == chara || chara == null)) {
 			pilot.rideArmor = null;
@@ -429,9 +430,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	public virtual Point getMK5Pos() {
 		return pos;
-	}
-	public virtual float getJumpPower() {
-		return Physics.JumpSpeed;
 	}
 
 	// For collision
@@ -758,7 +756,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			Helpers.boolArrayToByte([
 				alive,
 				shutdown,
-				neutralClaimed
+				neutralClaimed,
+				stompActive,
 			]),
 			(byte)MathF.Ceiling(health),
 		];
@@ -770,6 +769,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		alive = boolData[0];
 		shutdown = boolData[1];
 		neutralClaimed = boolData[2];
+		stompActive = boolData[3];
 
 		// Other vars.
 		health = data[1];
@@ -779,9 +779,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 // State for the character itself.
 public class InRideArmor : CharState {
 	public bool isHiding;
-	public float stunTime;
 	public float frozenTime;
+	public float stunTime;
 	public float crystalizeTime;
+	public Anim? stunAnim;
+	public Anim? freezeAnim;
 	public bool queueExit;
 	public long savedZIndex;
 	public RideArmor? ride => character?.rideArmor;
@@ -822,6 +824,9 @@ public class InRideArmor : CharState {
 			character.changeToIdleOrFall();
 			return;
 		}
+		if (character is Vile vile) {
+			setHiding(vile.player.input.isHeld(Control.Down, player));
+		}
 	}
 
 	public override void postUpdate() {
@@ -835,15 +840,17 @@ public class InRideArmor : CharState {
 			}
 			character.xDir = ride.xDir;
 
-			// Sync anim.
-			var anim = ride.getPilotAnim();
-			if (character.sprite.name != character.getSprite(anim.name)) {
-				character.changeSpriteFromName(anim.name, true);
+			if (!isHiding && (!character.sprite.name.Contains("ra_show") || !character.isAnimOver())) {
+				// Sync anim.
+				var anim = ride.getPilotAnim();
+				if (character.sprite.name != character.getSprite(anim.name)) {
+					character.changeSpriteFromName(anim.name, true);
+				}
+				if (anim.frameIndex != null && anim.frameIndex < character.sprite.totalFrameNum) {
+					character.sprite.frameIndex = anim.frameIndex.Value;
+				}
+				character.zIndex = ride.zIndex + (anim.isFront ? 1 : -1);
 			}
-			if (anim.frameIndex != null && anim.frameIndex < character.sprite.totalFrameNum) {
-				character.sprite.frameIndex = anim.frameIndex.Value;
-			}
-			character.zIndex = ride.zIndex + (anim.isFront ? 1 : -1);
 		}
 	}
 
@@ -856,20 +863,100 @@ public class InRideArmor : CharState {
 		base.onExit(newState);
 		character.zIndex = savedZIndex;
 		character.move(new Point(0, 8), false);
-		if (character.rideArmor != null) {
-			character.rideArmor.ejectPilot(character);
+		character.rideArmor?.ejectPilot(character);
+		if (character.isCrystalized) {
+			character.crystalizeEnd();
+			Global.serverClient?.rpc(RPC.playerToggle, (byte)player.id, (byte)RPCToggleType.StopCrystalize);
+		}
+	}
+
+	public void setHiding(bool hide) {
+		if (isHiding == hide) {
+			return;
+		}
+		if (character.sprite.name.Contains("ra_show")) {
+			return;
+		}
+		isHiding = hide;
+		character.changeSpriteFromName(isHiding ? "ra_hide" : "ra_show", true);
+	}
+
+	public void handleStuns() {
+		float healthPercent = (float)(character.health / character.maxHealth);
+		if (frozenTime > 0) {
+			if (freezeAnim == null) {
+				freezeAnim = new Anim(
+					character.pos, "frozen_block_head", character.xDir,
+					character.player.getNextActorNetId(), false, sendRpc: true);
+			}
+			freezeAnim.pos = character.pos;
+			frozenTime -= (Global.spf + (healthPercent * player.input.mashCount * 0.25f));
+			if (frozenTime <= 0) {
+				frozenTime = 0;
+				character.freezeInvulnTime = 2;
+				character.breakFreeze(player, sendRpc: true);
+				if (freezeAnim != null) {
+					freezeAnim.destroySelf();
+					freezeAnim = null;
+				}
+			}
+		}
+
+		if (stunTime > 0) {
+			stunTime -= (Global.spf + (healthPercent * player.input.mashCount * 0.25f));
+			if (stunTime <= 0) {
+				character.stunInvulnTime = 2;
+				stunTime = 0;
+			}
+		}
+
+		if (crystalizeTime > 0) {
+			crystalizeTime -= (Global.spf + (healthPercent * player.input.mashCount * 0.25f));
+			checkCrystalizeTime();
+		}
+
+		if (stunTime > 0) {
+			if (stunAnim == null) stunAnim = new Anim(
+				character.getCenterPos(), "vile_stun_static", 1,
+				character.player.getNextActorNetId(), false, sendRpc: true
+			);
+			stunAnim.pos = character.getCenterPos();
+		} else if (stunAnim != null) {
+			stunAnim.destroySelf();
+			stunAnim = null;
+		}
+	}
+
+	public void freeze(float freezeTime) {
+		if (freezeTime > frozenTime) {
+			frozenTime = freezeTime;
+		}
+	}
+
+	public void stun(float timeToStun) {
+		if (timeToStun > stunTime) {
+			stunTime = timeToStun;
+		}
+	}
+
+	public void crystalize(float timeToCrystalize) {
+		if (timeToCrystalize > crystalizeTime) {
+			crystalizeTime = timeToCrystalize;
+			character.crystalizeStart();
+			Global.serverClient?.rpc(
+				RPC.playerToggle, (byte)player.id, (byte)RPCToggleType.StartCrystalize
+			);
 		}
 	}
 
 	public void checkCrystalizeTime() {
-	}
-
-	public void crystalize(float v) {
-	}
-
-	public void freeze(float v) {
-	}
-
-	public void stun(float v) {
+		if (crystalizeTime <= 0) {
+			character.crystalizeInvulnTime = 2;
+			crystalizeTime = 0;
+			character.crystalizeEnd();
+			Global.serverClient?.rpc(
+				RPC.playerToggle, (byte)player.id, (byte)RPCToggleType.StopCrystalize
+			);
+		}
 	}
 }

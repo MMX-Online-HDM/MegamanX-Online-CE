@@ -346,10 +346,13 @@ public class TorpedoProjMech : Projectile, IDamagable {
 	public Actor? target;
 	public float smokeTime = 0;
 	public float maxSpeed = 150;
+	public bool homing = true;
+
 	public TorpedoProjMech(
-		Point pos, int xDir, Actor owner, Player player, ushort? netId, float? angle = null, bool rpc = false
+		Point pos, int xDir, Actor owner, ushort? netId, float? angle = null,
+		Player? altPlayer = null, bool sendRpc = false
 	) : base(
-		pos, xDir, owner, "ra_frog_torpedo", netId, player	
+		pos, xDir, owner, "ra_frog_torpedo", netId, altPlayer	
 	) {
 		weapon = RideArmor.netWeapon;
 		damager.damage = 2;
@@ -365,17 +368,18 @@ public class TorpedoProjMech : Projectile, IDamagable {
 		if (angle != null) {
 			this.angle = angle.Value + (this.xDir == -1 ? 180 : 0);
 		}
-		if (rpc) {
+		if (sendRpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
 		}
 		canBeLocal = false;
 	}
+
 	public static Projectile rpcInvoke(ProjParameters args) {
 		return new TorpedoProjMech(
-			args.pos, args.xDir, args.owner, args.player, args.netId
+			args.pos, args.xDir, args.owner, args.netId, altPlayer: args.player
 		);
 	}
-	bool homing = true;
+
 	public void checkLandFrogTorpedo() {
 		if (!isUnderwater()) {
 			useGravity = true;
