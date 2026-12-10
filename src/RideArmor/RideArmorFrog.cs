@@ -172,7 +172,7 @@ public class RArmorFrog : RideArmor {
 			ammoPosition.x, ammoPosition.y,
 			59, 47, swimModule.swimTime, 0, swimModule.swimMaxTime, false,
 			"hud_weapon_full", "hud_weapon_base",
-			ammoDisplayScale: 3
+			ammoDisplayScale: 2
 		);	
 		return true;
 	}
