@@ -159,12 +159,13 @@ public class RALimbo : RideArmorState {
 
 public class RACalldown : RideArmorState {
 	public float warpHeight = 150;
+	public float warpXPos = 150;
 	public float origYPos;
 	public Point summonPos;
 	public bool isNew;
 	public int phase;
 
-	public RACalldown(Point summonPos, bool isNew) : base("vile_warp_beam2") {
+	public RACalldown(Point summonPos, bool isNew) : base("idle") {
 		useGravity = false;
 		this.summonPos = summonPos;
 		this.isNew = isNew;
@@ -176,28 +177,28 @@ public class RACalldown : RideArmorState {
 		if (phase == 0) {
 			ride.incPos(new Point(0, -Global.spf * 450));
 			if (ride.pos.y < origYPos - warpHeight) {
-				ride.changePos(summonPos.addxy(0, -warpHeight));
+				ride.changePos(ride.pos.addxy(0, -warpHeight));
 				phase = 1;
 			}
 		} else if (phase == 1) {
-			ride.incPos(new Point(0, Global.spf * 450));
-			if (ride.pos.y >= summonPos.y) {
+			if (warpXPos <= 0) {
+				ride.changePos(summonPos);
 				if (!ride.isPenta) {
 					ride.changeState(new RADeactive());
 				} else {
 					ride.changeToIdleOrFall();
 				}
+			} else {
+				int dir = Global.flFrameCount % 2 == 0 ? 1 : -1;
+				ride.changePos(summonPos.addxy(0, warpXPos * dir));
+				warpXPos -= 7.5f * ride.speedMul;
 			}
 		}
 	}
 
-	public override void onEnter(RideArmorState? oldState) {
+	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
-		ride.vel = Point.zero;
-		ride.xIceVel = 0;
-		ride.xPushVel = 0;
-		ride.xFlinchPushVel = 0;
-		ride.useGravity = false;
+		ride.stopMovingS();
 		origYPos = ride.pos.y;
 		if (ride.pilot != null && !ride.isPenta && (ride.pilot as Vile)?.isVileMK5 != true) {
 			ride.pilot.changeState(ride.pilot.getFallState(), false);
