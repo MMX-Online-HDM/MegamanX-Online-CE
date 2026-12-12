@@ -263,6 +263,7 @@ public class RArmorGoliath : RideArmor {
 			"ra_goliath_punch" => MeleeIds.Punch,
 			"ra_goliath_punch_air" => MeleeIds.Punch,
 			"ra_goliath_punch_dash2" => MeleeIds.Punch,
+			"ra_goliath_punch_dash" => MeleeIds.Punch,
 			_ => MeleeIds.None
 		});
 	}
@@ -344,68 +345,31 @@ public class GoliathDash: GoliathState {
 
 	public override void update() {
 		base.update();
-		dashTime += brownBear.speedMul;
-		dustTime += brownBear.speedMul;
+		bool isPunchDashSprite = brownBear.sprite.name.Contains("punch_dash");
 
-		int inputXDir = player.input.getXDir(player);
-		bool dashHeld = player.input.isHeld(initialDashButton, player);
-
-		if (!dashHeld) {
-			stop = true;
-		}
-
-		if (dashTime > 48 && !stop && !brownBear.sprite.name.Contains("attack_dash")) {
-			brownBear.isDashing = false;
-			dashTime = 0;
-			stop = true;
-		} else if (dashTime > 144 && !stop && brownBear.sprite.name.Contains("attack_dash")) {
-			brownBear.isDashing = false;
-			dashTime = 0;
-			stop = true;
+		if ((stateFrames > 48 || !input.isHeld(Control.Dash, player)) && !isPunchDashSprite) {
+			ride.changeToIdleOrFall(transitionSprite: "dash_stop");
+			return;
 		} 
-
-
-		if (dashTime < 4 || stop) {
-			if (inputXDir != 0 && inputXDir != dashDir && brownBear.canTurn()) {
-				brownBear.xDir = inputXDir;
-				dashDir = brownBear.xDir;
-			}
-		}
-
-		if (!stop || dashHeld) {
-			brownBear.moveXY(brownBear.getDashSpeed() * dashDir, 0);
-		} else if (stop && inputXDir != 0) {
-			brownBear.vel.x = 0;
-			brownBear.changeToIdleOrFall("dash_stop");
+		if ((stateFrames > 144 || !input.isHeld(Control.Dash, player)) && isPunchDashSprite) {
+			ride.changeToIdleOrFall(transitionSprite: "punch_dash2");
 			return;
 		}
-		if (!stop && inputXDir != 0 && inputXDir != dashDir) {
-			stop = true;
+		if (ride.canMove()) {
+			ride.moveXY(ride.getDashSpeed() * ride.xDir, 0);
 		}
-
-		if ((stop && brownBear.isAnimOver())) {
-			brownBear.changeToIdleOrFall(transitionSprite: "dash_stop");
-			brownBear.vel.x = 0;
-			return;
+		dustTime += ride.speedMul;
+		if (dustTime > 6) {
+			new Anim(
+				ride.pos.addxy(ride.xDir * -15, 0), "dust", ride.xDir,
+				player.getNextActorNetId(), true, sendRpc: true
+			);
+			dustTime = 0;
+		}
+		if (input.isPressed(Control.Shoot, player) && !isPunchDashSprite) {
+			ride.changeSpriteFromName("punch_dash", true);
 		}
 		
-		if (brownBear.input.isPressed(Control.Shoot, player) && !brownBear.sprite.name.Contains("attack_dash2")) {
-			brownBear.changeSpriteFromName("attack_dash2", true);
-		}
-
-		if (!brownBear.grounded) {
-			brownBear.changeToIdleOrFall();
-			return;
-		}
-		// Dust effect.
-		if (dustTime >= 6 && !brownBear.isUnderwater()) {
-			dustTime = 0;
-			new Anim(
-				brownBear.pos.addxy(ride.xDir * -15, 0),
-				"dust", dashDir, player.getNextActorNetId(), true,
-				sendRpc: true
-			);
-		}
 	}
 }
 
