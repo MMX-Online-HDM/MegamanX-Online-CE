@@ -572,7 +572,7 @@ public class StormEagleWeapon : MaverickWeapon {
 		MaverickState? overrideState = null, bool addToLevel = true,
 		byte[]? extraArgs = null
 	) {
-		return new ChillPenguin(
+		return new StormEagle(
 			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
 		);
 	}
