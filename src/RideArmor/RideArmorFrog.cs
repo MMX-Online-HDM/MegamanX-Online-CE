@@ -199,6 +199,7 @@ public class RideArmorFrogState : RideArmorState {
 // Frog cannot walk during landing.
 public class RAFrogLand : RideArmorState {
 	public RAFrogLand() : base("land") {
+		normalCtrl = true;
 		attackCtrl = true;
 		exitOnAirborne = true;
 	}
