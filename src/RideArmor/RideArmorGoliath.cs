@@ -40,6 +40,7 @@ public class RArmorGoliath : RideArmor {
 		busterAmmo = busterAmmoMax;
 		trapAmmo = trapAmmoMax;
 		useDefaultHover = true;
+		shieldMaxHealth = 32;
         health = 1;
 		shieldHealth = 1;
 		fillHealthToMax();
