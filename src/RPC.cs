@@ -1974,12 +1974,17 @@ public class RPCRAEnter : RPC {
 			raNum, pos, player, false, player.getNextActorNetId(), neutralId, sendRpc: true
 		);
 		if (oldRa != null) {
+			ra.isPenta = oldRa.isPenta;
 			ra.pos = oldRa.pos;
 			ra.xDir = oldRa.xDir;
 			ra.health = oldRa.health;
 			oldRa.destroySelf(doRpcEvenIfNotOwned: true);
 		}
-		ra.setPilot(player.character);
+		if (ra.isPenta) {
+			ra.setPlatform(player.character);
+		} else {
+			ra.setPilot(player.character);
+		}
 	}
 
 	public void sendRpc(Player player, RideArmor rideArmor) {

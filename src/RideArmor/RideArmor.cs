@@ -322,6 +322,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (!isPenta) {
 			return;
 		}
+		if (!ownedByLocalPlayer) {
+			return;
+		}
 		Point platPos = getPilotPos();
 		List<CollideData> hitsAbove = Global.level.getTriggerList(this, 0, -4);
 		foreach (CollideData hit in hitsAbove) {
@@ -516,8 +519,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	public override void onCollision(CollideData other) {
 		base.onCollision(other);
-		if (!isPenta && shutdown && other.myCollider?.isHurtBox() != true &&
-			other.gameObject is Character chara && chara.ownedByLocalPlayer) {
+		if ((!isPenta || neutralId != null) && shutdown && other.myCollider?.isHurtBox() != true &&
+			other.gameObject is Character chara && chara.ownedByLocalPlayer
+		) {
 			enterCode(chara);
 		}
 		if (!ownedByLocalPlayer) { return; }
@@ -557,7 +561,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			}
 		}
 		// Owner check.
-		if (chara.charState.normalCtrl && chara.vel.y > 0) {
+		if (!isPenta && chara.charState.normalCtrl && chara.vel.y > 0) {
 			setPilot(chara);
 		}
 	}
