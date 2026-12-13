@@ -362,7 +362,7 @@ public class RideArmor : BaseRideArmor, IDamagable, IHudDrawable {
 				changeSprite(rideArmorState.sprite, true);
 			}
 			
-			if (grabbedCharacter != null && (!Global.level.gameObjects.Contains(grabbedCharacter) || !(grabbedCharacter.charState is VileMK2Grabbed))) {
+			if (grabbedCharacter != null && (!Global.level.hasGameObject(grabbedCharacter) || !(grabbedCharacter.charState is VileMK2Grabbed))) {
 				grabbedCharacter = null;
 				rideArmorState.sprite = rideArmorState.defaultSprite;
 				changeSprite(rideArmorState.sprite, true);

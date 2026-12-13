@@ -1732,8 +1732,8 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 	public virtual (string, int) getBaseHpSprite() => ("hud_health_base", 4);
 	public virtual (string, int) getTopHpSprite() => ("hud_health_top", 0);
 
-	public virtual bool renderAmmo(Point offset, HUDHealthPosition position) {
-		bool didDraw = false;
+	public virtual int renderAmmo(Point offset, HUDHealthPosition position) {
+		int barsDrawn = 0;
 		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
 		if (usesAmmo) {
 			GameMode.renderAmmo(
@@ -1743,7 +1743,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 				"hud_weapon_full", "hud_weapon_base",
 				ammoDisplayScale: ammoDisplayScale
 			);
-			didDraw = true;
+			barsDrawn++;
 		}
 		if (canFly) {
 			float scale = maxFlyBar / 28;
@@ -1754,9 +1754,9 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 				"hud_weapon_full", "hud_weapon_base",
 				ammoDisplayScale: scale
 			);
-			didDraw = true;
+			barsDrawn++;
 		}
-		return didDraw;
+		return barsDrawn;
 	}
 
 	public virtual Point renderMiniHUD(Point offset) {

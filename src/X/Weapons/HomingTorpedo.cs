@@ -96,7 +96,7 @@ public class TorpedoProjX : Projectile, IDamagable {
 		base.update();
 		if (ownedByLocalPlayer && homing) {
 			if (target != null) {
-				if (!Global.level.gameObjects.Contains(target)) {
+				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
 			}
@@ -214,7 +214,7 @@ public class TorpedoProjChargedX : Projectile, IDamagable {
 		base.update();
 		if (ownedByLocalPlayer && homing) {
 			if (target != null) {
-				if (!Global.level.gameObjects.Contains(target)) {
+				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
 			}

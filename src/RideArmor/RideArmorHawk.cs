@@ -101,7 +101,7 @@ public class RArmorHawk : RideArmor {
 		playSound("hawkShootX3", forcePlay: false, sendRpc: true);
 	}
 
-	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
+	public override int renderAmmo(Point offset, HUDHealthPosition position) {
 		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
 		GameMode.renderAmmo(
 			ammoPosition.x, ammoPosition.y,
@@ -109,7 +109,7 @@ public class RArmorHawk : RideArmor {
 			"hud_weapon_full", "hud_weapon_base",
 			ammoDisplayScale: 12
 		);
-		return true;
+		return 1;
 	}
 
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {

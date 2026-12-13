@@ -529,7 +529,7 @@ public class KaiserSigmaMissileProj : Projectile {
 
 		if (ownedByLocalPlayer) {
 			if (target != null) {
-				if (!Global.level.gameObjects.Contains(target)) {
+				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
 			}

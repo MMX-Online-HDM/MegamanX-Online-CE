@@ -1239,9 +1239,10 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 
 		// This overrides the ground checks made by Actor.update();
 		if (rideArmorPlatform != null) {
-			changePos(rideArmorPlatform.getMK5Pos().addxy(0, 1));
+			changePos(rideArmorPlatform.getPilotPos());
 			xDir = rideArmorPlatform.xDir;
 			grounded = true;
+			stopMoving();
 
 			if (rideArmorPlatform.destroyed) {
 				rideArmorPlatform = null;
@@ -1269,7 +1270,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 
 		// Update again to prevent jittering.
 		if (rideArmorPlatform != null) {
-			changePos(rideArmorPlatform.getMK5Pos().addxy(-4 * xDir, 1));
+			changePos(rideArmorPlatform.getPilotPos());
 		}
 	}
 
@@ -2187,6 +2188,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		}
 		currentLabelY = -getLabelOffY();
 
+		long? savedZIndex = null;
 		float? savedAlpha = null;
 		if (invulnTime > 0) {
 			savedAlpha = alpha;
@@ -2196,13 +2198,20 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				alpha *= 0.85f;
 			}
 		}
+		if (rideArmorPlatform != null) {
+			savedZIndex = zIndex;
+			zIndex = rideArmorPlatform.zIndex + 100;
+		}
 		base.render(x, y);
+		charState.render(x, y);
+		chargeEffect?.render(getParasitePos().add(new Point(x, y)));
 		if (savedAlpha != null) {
 			alpha = savedAlpha.Value;
 		}
+		if (savedZIndex != null) {
+			zIndex = savedZIndex.Value;
+		}
 
-		charState.render(x, y);
-		chargeEffect?.render(getParasitePos().add(new Point(x, y)));
 
 		if (isCrystalized) {
 			float yOff = 0;
@@ -3712,30 +3721,42 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	public float lifebarSecondRenderOff;
 
 	public virtual void renderHud(Point offset, HUDHealthPosition position) {
+		Point ogOffset = offset;
+		float targetOff = 0;
 		renderLifebar(offset, position);
-		renderAmmo(offset.addxy(-lifebarSecondRenderOff, 0), position);
-		bool drawExtra = false;
 		RideArmor? ride = rideArmorPlatform ?? rideArmor;
 		if (ride != null) {
-			drawExtra = true;
-			offset.x += 16;
+			offset.x += 6;
+			targetOff += 6;
 			ride.renderLifebar(offset, position);
-			ride.renderAmmo(offset, position);
 		}
 		if (currentMaverick != null) {
-			drawExtra = true;
-			offset.x += 16;
+			offset.x += 6;
+			targetOff += 6;
 			currentMaverick.renderLifebar(offset, position);
-			currentMaverick.renderAmmo(offset, position);
 		}
-		if (drawExtra) {
+		offset = ogOffset.addxy(lifebarSecondRenderOff, 0);
+		// Ammo.
+		int ammoBarsDrawn = renderAmmo(offset, position);
+		offset.x += 6 * ammoBarsDrawn;
+		if (ammoBarsDrawn == 0) {
+			offset = ogOffset.addxy(targetOff, 0);
+		}
+		if (ride != null) {
+			offset.x += 6 * ride.renderAmmo(offset, position) ;
+		}
+		if (currentMaverick != null) {
+			offset.x += 6 * currentMaverick.renderAmmo(offset, position);
+		}
+		// Render.
+		if (targetOff > 0) {
 			lifebarSecondRenderOff += 2;
-			if (lifebarSecondRenderOff >= 8) { lifebarSecondRenderOff = 8; }
+			if (lifebarSecondRenderOff >= targetOff) { lifebarSecondRenderOff = targetOff; }
 		} else {
 			lifebarSecondRenderOff -= 2;
 			if (lifebarSecondRenderOff <= 0) { lifebarSecondRenderOff = 0; }
 		}
-		renderBuffs(offset, position);
+		renderBuffs(ogOffset, position);
 	}
 
 	public virtual void renderBuffs(Point offset, HUDHealthPosition position) {
@@ -3773,8 +3794,12 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		);
 	}
 
-	public virtual bool renderAmmo(Point offset, HUDHealthPosition position) {
-		return HudDraw.renderAmmo(offset, position, getHudWeapon());
+	public virtual int renderAmmo(Point offset, HUDHealthPosition position) {
+		if (getHudWeapon() != null) {
+			HudDraw.renderAmmo(offset, position, getHudWeapon());
+			return 1;
+		}
+		return 0;
 	}
 
 	public virtual Weapon? getHudWeapon() => currentWeapon;

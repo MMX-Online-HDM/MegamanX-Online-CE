@@ -74,7 +74,10 @@ public class RArmorFrog : RideArmor {
 	
 	public override bool normalCtrl() {
 		if (grounded) {
-			if (input.isHeld(Control.Jump, player) && canJump()) {
+			if (canJump() && (
+				input.isHeld(Control.Jump, player) && state is not RALand ||
+				input.isPressed(Control.Jump, player)
+			)) {
 				vel.y = -getJumpSpeed();
 				isDashing = (
 					isDashing || player.input.isHeld(Control.Dash, player) ||
@@ -163,9 +166,9 @@ public class RArmorFrog : RideArmor {
 		Stomp2
 	}
 
-	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
+	public override int renderAmmo(Point offset, HUDHealthPosition position) {
 		if (!ownedByLocalPlayer || !isUnderwater()) {
-			return false;
+			return 0;
 		}
 		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
 		GameMode.renderAmmo(
@@ -174,7 +177,7 @@ public class RArmorFrog : RideArmor {
 			"hud_weapon_full", "hud_weapon_base",
 			ammoDisplayScale: 2
 		);	
-		return true;
+		return 1;
 	}
 }
 
@@ -199,6 +202,7 @@ public class RideArmorFrogState : RideArmorState {
 // Frog cannot walk during landing.
 public class RAFrogLand : RideArmorState {
 	public RAFrogLand() : base("land") {
+		normalCtrl = true;
 		attackCtrl = true;
 		exitOnAirborne = true;
 	}

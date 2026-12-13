@@ -45,6 +45,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	// Movements
 	public bool isDashing;
 	public bool shutdown = true;
+	public bool remoteLinked;
 	public bool manualShutdown;
 	public bool stompActive;
 
@@ -174,7 +175,13 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (!shutdown) {
 			updateCtrl();
 		}
-		heal();
+		healLogic();
+		platformLogic();
+
+		if (pilot?.destroyed == true) {
+			unlinkRide(pilot);
+			pilot = null;
+		}
 	}
 
 	public override void postUpdate() {
@@ -251,7 +258,10 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public virtual bool normalCtrl() {
 		// Ground normal states.
 		if (grounded) {
-			if (input.isPressed(Control.Jump, player) && canJump()) {
+			if (input.isPressed(Control.Jump, player) &&
+				!input.isHeld(Control.Up, player) &&
+				canJump()
+			) {
 				vel.y = -getJumpSpeed();
 				changeState(getJumpState());
 				isDashing = (
@@ -303,6 +313,27 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				changeState(getJumpState());
 			} else {
 				changeState(getFallState());
+			}
+		}
+	}
+
+	// Platform rides logic.
+	public void platformLogic() {
+		if (!isPenta) {
+			return;
+		}
+		Point platPos = getPilotPos();
+		List<CollideData> hitsAbove = Global.level.getTriggerList(this, 0, -4);
+		foreach (CollideData hit in hitsAbove) {
+			if (enterCooldown == 0 && hit.gameObject is Character chr &&
+				chr.player == netOwner && chr.pos.y <= platPos.y + 10 &&
+				chr.rideArmorPlatform == null && chr.canLandOnRideArmor()
+			) {
+				setPlatform(chr);
+				if (shutdown) {
+					changeState(new RAActivating());
+				}
+				break;
 			}
 		}
 	}
@@ -390,46 +421,87 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		changeSprite(getSprite(spriteName), resetFrame);
 	}
 
+	// -------------------------
 	// General Vehicle stuff.
+	// -------------------------
+
+	// Links a pilot and sets it physically in the piloting state.
 	public virtual void setPilot(Character chara) {
-		shutdown = false;
-		manualShutdown = false;
-		neutralClaimed = false;
 		pilot = chara;
 		pilot.rideArmor = this;
 		pilot.changeState(new InRideArmor());
-		changeState(new RAActivating());
+		afterLink(chara);
 	}
-
 	public virtual void ejectPilot(Character? chara = null) {
 		enterCooldown = 6;
-		shutdown = true;
-		changeState(new RADeactive());
 		if (pilot != null && (pilot == chara || chara == null)) {
-			pilot.rideArmor = null;
-			if (pilot.charState is InRideArmor) {
+			if (pilot?.charState is InRideArmor) {
 				pilot.changeToIdleOrFall();
 			}
 			pilot = null;
 		}
+		unlinkRide(pilot);
 	}
 
-	public virtual void setRemote(Character character) {
-		
+	// Links a pilot setting the ride as platform.
+	public void setPlatform(Character chara) {
+		pilot = chara;
+		chara.rideArmorPlatform = this;
+		afterLink(chara);
+	}
+	public void leavePlatform(Character? chara) {
+		if (pilot == chara || chara == null) {
+			pilot = null;
+		}
+		unlinkRide(chara);
+	}
+
+	// Links a pilot without setting it as part of a ride armor.
+	public virtual void setRemote(Character chara) {
+		pilot = chara;
+		remoteLinked = true;
+		afterLink(chara);
 	}
 	public virtual void disableRemote() {
-		
-	}
-	public void leavePlatform(Character character) {
-		
-	}
-
-	public virtual Point getPilotPos(Character? character) {
-		return getFirstPOIOrDefault();
+		unlinkRide(pilot);
+		pilot = null;
+		remoteLinked = false;
 	}
 
-	public virtual Point getMK5Pos() {
-		return pos;
+	// Generic stuff to do after linkage.
+	public void afterLink(Character chara) {
+		// Activation variables.
+		if (shutdown || manualShutdown) {
+			changeState(new RAActivating());
+		}
+		shutdown = false;
+		manualShutdown = false;
+		neutralClaimed = false;
+	}
+	// Removes any physical link if such exists.
+	public void unlinkRide(Character? chara) {
+		if (chara == null) {
+			return;
+		}
+		if (chara.rideArmorPlatform == this) {
+			chara.rideArmorPlatform = null;
+		}
+		if (chara.rideArmor == this) {
+			chara.rideArmor = null;
+		}
+		if (pilot == null && !remoteLinked) {
+			shutdown = true;
+			changeState(new RADeactive());
+		}
+	}
+
+	public virtual Point getPilotPos(Character? character = null) {
+		if (currentFrame.POIs.Length != 0) {
+			Point pilotPos = currentFrame.POIs[0];
+			pilotPos.x *= xDir;
+			return pos + pilotPos.round();
+		}
+		return getCenterPos();
 	}
 
 	// For collision
@@ -444,7 +516,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	public override void onCollision(CollideData other) {
 		base.onCollision(other);
-		if (shutdown && !other.myCollider.isHurtBox() &&
+		if (!isPenta && shutdown && other.myCollider?.isHurtBox() != true &&
 			other.gameObject is Character chara && chara.ownedByLocalPlayer) {
 			enterCode(chara);
 		}
@@ -588,32 +660,30 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public virtual bool canBeHealed(int healerAlliance) => healerAlliance != alliance && canBeHealed();
 	public virtual bool canBeHealed() => alive && health < maxHealth;
 	public virtual bool isPlayableDamagable() => true;
-	public virtual void heal() {
-		if (pilot != null) {
-			if (health >= maxHealth) {
-				healAmount = 0;
-			}
-			if (healAmount > 0 && health > 0) {
-				healTime += Global.spf;
-				if (healTime > 0.05) {
-					healTime = 0;
-					healAmount--;
-					health = Helpers.clampMax(health + 1, maxHealth);
-					if (player == Global.level.mainPlayer || playHealSound) {
-						playSound(healSound, forcePlay: true, sendRpc: true);
-					}
+	public virtual void healLogic() {
+		if (health >= maxHealth) {
+			healAmount = 0;
+		}
+		if (healAmount > 0 && health > 0) {
+			healTime += Global.spf;
+			if (healTime > 0.05) {
+				healTime = 0;
+				healAmount--;
+				health = Helpers.clampMax(health + 1, maxHealth);
+				if (player == Global.level.mainPlayer || playHealSound) {
+					playSound(healSound, forcePlay: true, sendRpc: true);
 				}
 			}
-			if (shieldHealth >= shieldMaxHealth) {
-				shieldHealAmount = 0;
-			}
-			if (shieldHealAmount > 0 && shieldHealth > 0) {
-				shieldhealTime += Global.spf;
-				if (shieldhealTime > 0.05) {
-					shieldhealTime = 0;
-					shieldHealAmount--;
-					shieldHealth = Helpers.clampMax(shieldHealth + 1, shieldMaxHealth);
-				}
+		}
+		if (shieldHealth >= shieldMaxHealth) {
+			shieldHealAmount = 0;
+		}
+		if (shieldHealAmount > 0 && shieldHealth > 0) {
+			shieldhealTime += Global.spf;
+			if (shieldhealTime > 0.05) {
+				shieldhealTime = 0;
+				shieldHealAmount--;
+				shieldHealth = Helpers.clampMax(shieldHealth + 1, shieldMaxHealth);
 			}
 		}
 	}
@@ -678,19 +748,19 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		);
 	}
 	// Usually the fly bar. Skip otherwise.
-	public virtual bool renderAmmo(Point offset, HUDHealthPosition position) {
+	public virtual int renderAmmo(Point offset, HUDHealthPosition position) {
 		if (!useDefaultHover) {
-			return false;
+			return 0;
 		}
 		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
-		
+
 		GameMode.renderAmmo(
 			ammoPosition.x, ammoPosition.y,
 			59, 57, genericHoverTime, 0, 60, false,
 			"hud_weapon_full", "hud_weapon_base",
 			ammoDisplayScale: 3
 		);
-		return true;
+		return 1;
 	}
 	// We do not want to render this for the most part.
 	// Only if the character is not null.
@@ -721,9 +791,10 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		}
 		renderDamageText(35);
 	}
+
 	public override List<ShaderWrapper> getShaders() {
 		var shaders = base.getShaders() ?? new List<ShaderWrapper>();
-		if (timeStopTime > timeStopThreshold && player != null) {
+		if (timeStopTime > timeStopThreshold) {
 			if (!Global.level.darkHoldProjs.Any(
 				dhp => dhp.screenShader != null && dhp.inRange(this))
 			) {
@@ -815,6 +886,7 @@ public class InRideArmor : CharState {
 		if (queueExit) {
 			character.stopMoving();
 			character.vel.y = -character.getJumpPower();
+			character.changePosX(ride.pos.x);
 			character.changeState(character.getJumpState());
 			character.charState.stoppedJump = false;
 			return;

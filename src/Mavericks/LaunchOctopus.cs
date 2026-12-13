@@ -361,7 +361,7 @@ public class TorpedoProjChargedOcto : Projectile, IDamagable {
 		base.update();
 		if (ownedByLocalPlayer && homing) {
 			if (target != null) {
-				if (!Global.level.gameObjects.Contains(target)) {
+				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
 			}

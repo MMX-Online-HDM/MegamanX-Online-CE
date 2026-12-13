@@ -209,21 +209,21 @@ public class RArmorGoliath : RideArmor {
 			healthTopSprite, baseTopIndex
 		);
 	}
-	public override bool renderAmmo(Point offset, HUDHealthPosition position) {
+	public override int renderAmmo(Point offset, HUDHealthPosition position) {
 		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
 		GameMode.renderAmmo(
-			ammoPosition.x + 7, ammoPosition.y,
+			ammoPosition.x, ammoPosition.y,
 			58, 60, trapAmmo, 7, trapAmmoMax, false,
 			"hud_weapon_full", "hud_weapon_base",
 			ammoDisplayScale: 1.85f
 		);
 		GameMode.renderAmmo(
-			ammoPosition.x, ammoPosition.y,
+			ammoPosition.x + 6, ammoPosition.y,
 			59, 35, busterAmmo, 15, busterAmmoMax, false,
 			"hud_weapon_full", "hud_weapon_base",
 			ammoDisplayScale: 1.5f
 		);
-		return true;
+		return 2;
 	}
 	public override void fillHealthToMax() {
 		base.fillHealthToMax();

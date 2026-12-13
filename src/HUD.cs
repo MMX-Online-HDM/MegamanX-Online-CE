@@ -173,7 +173,7 @@ public class HUD {
 public interface IHudDrawable {
 	void renderHud(Point offset, HUDHealthPosition position);
 	void renderLifebar(Point offset, HUDHealthPosition position);
-	bool renderAmmo(Point offset, HUDHealthPosition position);
+	int renderAmmo(Point offset, HUDHealthPosition position);
 	Point renderName(Point offset);
 	Point renderMiniHUD(Point offset);
 }

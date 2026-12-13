@@ -57,7 +57,7 @@ public class Flag : Actor {
 		if (linkedChar != null) {
 			changePos(linkedChar.getCenterPos());
 			xDir = -linkedChar.xDir;
-			if (!Global.level.gameObjects.Contains(linkedChar) ||
+			if (!Global.level.hasGameObject(linkedChar) ||
 				linkedChar.isWarpOut() ||
 				linkedChar.isInvulnerable() ||
 				linkedChar.destroyed

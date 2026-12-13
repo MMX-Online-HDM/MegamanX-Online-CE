@@ -2918,7 +2918,8 @@ public partial class Player {
 			return null;
 		}
 		if (lastHudChar is Character chara &&
-			chara.currentMaverick != null
+			chara.currentMaverick != null &&
+			chara.currentMaverick.controlMode == MaverickModeId.TagTeam
 		) {
 			return chara.currentMaverick;
 		}

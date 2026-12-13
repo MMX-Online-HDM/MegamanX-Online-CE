@@ -240,7 +240,7 @@ public class AI {
 			if (target != null && (
 					target.destroyed ||
 					character.pos.distanceTo(target.pos) > 400 ||
-					!Global.level.gameObjects.Contains(target)
+					!Global.level.hasGameObject(target)
 				)
 			) {
 				target = null;
