@@ -78,7 +78,7 @@ public class VileWeaponSystem : Weapon {
 		// Fixed slot weapons.
 		chargeWeapon = extraWeapons[0];
 		rideWeapon = extraWeapons[1];
-		rideGrenade = extraWeapons[1];
+		rideGrenade = extraWeapons[2];
 
 		// Generic weapon stuff.
 		index = (int)WeaponIds.VileWeaponSystem;

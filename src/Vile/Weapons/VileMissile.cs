@@ -50,10 +50,11 @@ public class ElectricShock : VileMissile {
 		vava.tryUseVileAmmo(vileAmmoUsage);
 		Point shootVel = vava.getVileShootVel(true);
 		if (vava.getShootXDir() == -1) shootVel = new Point(shootVel.x * vava.getShootXDir(), shootVel.y);
-		bool isMK2 = false;
-		isMK2 = vava.isVileMK2;
+		bool isMK2 = vava.isVileMK2;
 		Point shootPos;
-		if (isMK2) {
+		if (vava.charState is InRideArmor) {
+			shootPos = vava.getFirstPOIOrDefault();
+		} else if (isMK2) {
 			shootPos = vava.getVileMK2StunShotPos();
 		} else {
 			shootPos = vava.setCannonAim(new Point(shootVel.x, shootVel.y));

@@ -61,14 +61,15 @@ public class FireGrenade : VileNapalm {
 		hitcooldown = "1/0.5";
 		effect = "Fire DOT: 0.5/1";
 	}
+
 	public override void vileShoot(Vile vile) {
 		if (shootCooldown > 0) return;
 		if (vile.energy.ammo < vileAmmoUsage) return;
 		vile.changeState(new NapalmAttacks(this), true);
 	}
+
 	public override void shoot(Character character, int[] args) {
-		var poi = character.sprite.getCurrentFrame().POIs[0];
-		poi.x *= character.xDir;
+		Point poi = character.getFirstPOIOrDefault();
 		new MK2NapalmGrenadeProj(
 			character.pos.add(poi), character.xDir, character, character.player,
 			character.player.getNextActorNetId(), rpc: true

@@ -888,6 +888,7 @@ public class InRideArmor : CharState {
 		base.update();
 		// Eject.
 		if (queueExit) {
+			ride?.ejectPilot(character);
 			character.stopMoving();
 			character.vel.y = -character.getJumpPower();
 			character.changePosX(ride.pos.x);
@@ -897,7 +898,7 @@ public class InRideArmor : CharState {
 		}
 		// Exit if our ride explodes.
 		if (ride?.destroyed != false) {
-			character.changeToIdleOrFall();
+			ride?.ejectPilot(character);
 			return;
 		}
 		if (character is Vile vile) {
@@ -939,7 +940,7 @@ public class InRideArmor : CharState {
 		base.onExit(newState);
 		character.zIndex = savedZIndex;
 		character.move(new Point(0, 8), false);
-		character.rideArmor?.ejectPilot(character);
+		ride?.unlinkRide(character);
 		if (character.isCrystalized) {
 			character.crystalizeEnd();
 			Global.serverClient?.rpc(RPC.playerToggle, (byte)player.id, (byte)RPCToggleType.StopCrystalize);

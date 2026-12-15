@@ -231,18 +231,15 @@ public class Vile : Character {
 	}
 
 	public bool rideArmorAttacks() {
-		bool stunShotPressed = player.input.isPressed(Control.Special1, player);
-		bool heldDown = player.input.isHeld(Control.Down, player);
-		bool raStates = rideArmor?.state.attackCtrl ?? false;
-		if (rideArmor != null && charState is InRideArmor raState && !raState.isHiding) {
-			if (raStates) {
-				Weapon rideWeapon = weaponSystem.rideWeapon;
-				if (stunShotPressed && !heldDown && rideWeapon.shootCooldown <= 0) {
-					rideWeapon.vileShoot(this);
-				}
+		if (player.input.isPressed(Control.Special1, player) &&
+			rideArmor?.state.attackCtrl == true &&
+			charState is InRideArmor raState
+		) {
+			if (raState.isHiding && weaponSystem.rideWeapon.shootCooldown <= 0) {
+				weaponSystem.rideWeapon.vileShoot(this);
+			} else if (!raState.isHiding && weaponSystem.rideGrenade.shootCooldown <= 0) {
+				weaponSystem.rideGrenade.vileShoot(this);
 			}
-			player.gridModeHeld = false;
-			player.gridModePos = new Point();
 			return true;
 		}
 		return false;
