@@ -888,10 +888,12 @@ public class InRideArmor : CharState {
 		base.update();
 		// Eject.
 		if (queueExit) {
-			ride?.ejectPilot(character);
+			if (ride != null) {
+				character.changePosX(ride.pos.x);
+				ride.ejectPilot(character);
+			}
 			character.stopMoving();
 			character.vel.y = -character.getJumpPower();
-			character.changePosX(ride.pos.x);
 			character.changeState(character.getJumpState());
 			character.charState.stoppedJump = false;
 			return;
