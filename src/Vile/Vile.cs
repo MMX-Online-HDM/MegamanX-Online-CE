@@ -738,6 +738,37 @@ public class Vile : Character {
 			if (xDir == -1) sx = 90 - 20;
 			drawFuelMeter(healthPct, sx, sy);
 		}
+		if (rideMenuWeapon.isMenuOpened) {
+			int raIndex = weapons.FindIndex(w => w is MechMenuWeapon);
+			float startX1 = 168;
+			if (raIndex == 0) startX1 = 148;
+			if (raIndex == 1) startX1 = 158;
+			if (raIndex == -1) {
+				startX1 = 11;
+			}
+			float startY2 = Global.screenH - 12;
+			bool isMK2 = isVileMK2 == true;
+			bool isMK5 = isVileMK5 == true;
+			bool isMK2Or5 = isMK2 || isMK5;
+			int maxIndex = isMK2Or5 ? 5 : 4;
+			int selected = player.selectedRAIndex;
+
+			// B, K, H, F
+			List<int> baseIcons = new List<int> { 0, 1, 2, 3 };
+			if (isMK2) baseIcons.Add(4); // G
+			if (isMK5) baseIcons.Add(5); // D
+
+			int count = baseIcons.Count;
+			int current = selected % count;
+			int previous = (current - 1 + count) % count;
+			int next = (current + 1) % count;
+
+			DrawWrappers.DrawTextureHUD(Global.textures["vileRidesHUD2"], Global.halfScreenW - 189, startY2 - 26);
+			Global.sprites["hud_vile_rides"].drawToHUD(baseIcons[current], startX1 + 25, startY2 - 6);
+			Global.sprites["hud_vile_rides_off"].drawToHUD(baseIcons[previous], startX1 + 9, startY2 - 6);
+			Global.sprites["hud_vile_rides_off"].drawToHUD(baseIcons[next], startX1 + 41, startY2 - 6);	
+			
+		}
 		base.render(x, y);
 	}
 
