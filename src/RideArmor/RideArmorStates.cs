@@ -158,30 +158,40 @@ public class RALimbo : RideArmorState {
 }
 
 public class RACalldown : RideArmorState {
-	public float warpHeight = 150;
-	public float warpXPos = 150;
+	public float warpMaxHeight = 96;
+	public float warpHeight = 96;
+	public float warpXPos = 0;
+	public float warpSpeed = 8;
 	public float origYPos;
+	public Point startPos;
 	public Point summonPos;
 	public bool isNew;
 	public int phase;
 
-	public RACalldown(Point summonPos, bool isNew) : base("idle") {
-		useGravity = false;
+	public RACalldown(Point summonPos, bool isNew) : base("") {
 		this.summonPos = summonPos;
 		this.isNew = isNew;
+		startPos = summonPos;
 		enterSound = "warpIn";
+		useGravity = false;
+		immortal = true;
 	}
 
 	public override void update() {
 		base.update();
 		if (phase == 0) {
-			ride.incPos(new Point(0, -Global.spf * 450));
-			if (ride.pos.y < origYPos - warpHeight) {
-				ride.changePos(ride.pos.addxy(0, -warpHeight));
+			if (warpXPos >= warpHeight) {
+				warpXPos = warpHeight;
+				ride.changePos(startPos.addxy(0, -warpHeight));
 				phase = 1;
+			} else {
+				int dir = Global.flFrameCount % 2 == 0 ? 1 : -1;
+				ride.changePos(startPos.addxy(0, warpXPos * dir));
+				warpXPos += warpSpeed * ride.speedMul;
 			}
 		} else if (phase == 1) {
 			if (warpXPos <= 0) {
+				warpXPos = 0;
 				ride.changePos(summonPos);
 				if (!ride.isPenta) {
 					ride.changeState(new RADeactive());
@@ -191,7 +201,7 @@ public class RACalldown : RideArmorState {
 			} else {
 				int dir = Global.flFrameCount % 2 == 0 ? 1 : -1;
 				ride.changePos(summonPos.addxy(0, warpXPos * dir));
-				warpXPos -= 7.5f * ride.speedMul;
+				warpXPos -= warpSpeed * ride.speedMul;
 			}
 		}
 	}
@@ -199,15 +209,20 @@ public class RACalldown : RideArmorState {
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
 		ride.stopMovingS();
+		startPos = ride.pos;
 		origYPos = ride.pos.y;
 		if (ride.pilot != null && !ride.isPenta && (ride.pilot as Vile)?.isVileMK5 != true) {
 			ride.pilot.changeState(ride.pilot.getFallState(), false);
 			ride.pilot.changePos(ride.pos.addxy(0, -10));
 			ride.ejectPilot();
+			if (pilot?.charState is InRideArmor) {
+				pilot.changeToIdleOrFall();
+			}
 		}
 		if (isNew) {
 			ride.changePos(summonPos.addxy(0, -warpHeight));
 			phase = 1;
+			warpXPos = warpHeight;
 		}
 	}
 }
@@ -405,7 +420,7 @@ public class RALand : RideArmorState {
 
 public class RADash : RideArmorState {
 	public string dashInput;
-	public float dustTime;
+	public float dustTime = 20;
 
 	public RADash(string dashInput) : base("dash") {
 		this.dashInput = dashInput;

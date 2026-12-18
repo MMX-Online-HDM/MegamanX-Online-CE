@@ -879,7 +879,7 @@ public partial class Player {
 
 		if (character is Vile vile) {
 			if (isSelectingRA()) {
-				int maxRAIndex = vile.isVileMK1 ? 3 : 4;
+				int maxRAIndex = 4;
 				if (input.isPressedMenu(Control.MenuLeft)) {
 					selectedRAIndex--;
 					if (selectedRAIndex < 0) selectedRAIndex = maxRAIndex;
@@ -888,7 +888,6 @@ public partial class Player {
 					if (selectedRAIndex > maxRAIndex) selectedRAIndex = 0;
 				}
 			}
-
 			if (canReviveVile()) {
 				if (input.isPressed(Control.Special1, this) || Global.shouldAiAutoRevive) {
 					reviveVile(false);
@@ -2247,7 +2246,7 @@ public partial class Player {
 			character?.isATrans == true ||
 			character?.charState is not Die ||
 			character is not Vile vile ||
-			vile.isVileMK5 ||
+			vile.isExForm ||
 			vile.deadCooldown > 0
 		) {
 			return false;
@@ -2338,13 +2337,14 @@ public partial class Player {
 		if (character is not Vile vile) {
 			return;
 		}
-
-		if (toMK5) {
+		if (toMK5 && vile.vileForm != 2) {
 			vileFormToRespawnAs = 2;
 		} else if (vile.vileForm == 0) {
 			vileFormToRespawnAs = 1;
 		} else if (vile.vileForm == 1) {
 			vileFormToRespawnAs = 2;
+		} else if (vile.vileForm == 2) {
+			vileFormToRespawnAs = 1;
 		}
 
 		respawnTime = 0;

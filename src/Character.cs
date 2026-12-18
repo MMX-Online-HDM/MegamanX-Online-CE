@@ -3525,16 +3525,14 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				return;
 			}
 		}
-
 		if (linkedRideArmor == null) {
 			if (alreadySummonedNewMech) {
 				Global.level.gameMode.setHUDErrorMessage(player, "Can only summon a mech once per life");
 			} else if (canAffordRideArmor()) {
-				if (!(charState is Idle || charState is Run || charState is Crouch)) return;
-				alreadySummonedNewMech = true;
-				if (linkedRideArmor != null) {
-					linkedRideArmor.selfDestructTime = 1000;
+				if (!charState.normalCtrl) {
+					return;
 				}
+				alreadySummonedNewMech = true;
 				buyRideArmor();
 				mmw.isMenuOpened = false;
 				int raIndex = player.selectedRAIndex;
@@ -3723,8 +3721,19 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	public virtual void renderHud(Point offset, HUDHealthPosition position) {
 		Point ogOffset = offset;
 		float targetOff = 0;
-		renderLifebar(offset, position);
 		RideArmor? ride = rideArmorPlatform ?? rideArmor;
+		RideArmor? pupRide = linkedRideArmor;
+		if (!pupRide.isPenta) {
+			pupRide = null;
+		} else if (ride == pupRide) {
+			ride = null;
+		}
+		if (pupRide != null) {
+			pupRide.renderLifebar(offset, position);
+			offset.x += 6;
+			targetOff += 6;
+		}
+		renderLifebar(offset, position);
 		if (ride != null) {
 			offset.x += 6;
 			targetOff += 6;
@@ -3737,10 +3746,15 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		}
 		offset = ogOffset.addxy(lifebarSecondRenderOff, 0);
 		// Ammo.
-		int ammoBarsDrawn = renderAmmo(offset, position);
+		int ammoBarsDrawn = 0;
+		if (pupRide != null) {
+			ammoBarsDrawn += pupRide.renderAmmo(offset, position);
+			offset.x += 6 * ammoBarsDrawn;
+		}
+		ammoBarsDrawn += renderAmmo(offset, position);
 		offset.x += 6 * ammoBarsDrawn;
 		if (ammoBarsDrawn == 0) {
-			offset = ogOffset.addxy(targetOff, 0);
+			offset += ogOffset.addxy(targetOff, 0);
 		}
 		if (ride != null) {
 			offset.x += 6 * ride.renderAmmo(offset, position) ;

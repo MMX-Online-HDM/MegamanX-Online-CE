@@ -442,7 +442,7 @@ public class X2ChargeShot : XState {
 			if (weapon.shootSounds[3] != "") {
 				character.playSound(weapon.shootSounds[3], sendRpc: true);
 			}
-			weapon.addAmmo(-weapon.getAmmoUsageEX(3, character), player);
+			weapon.addAmmo(-weapon.getAmmoUsage(character, 3), player);
 			mmx.stockedTime = 0;
 		}
 		if (character.isAnimOver()) {

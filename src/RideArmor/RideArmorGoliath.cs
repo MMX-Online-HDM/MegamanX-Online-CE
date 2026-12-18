@@ -40,7 +40,9 @@ public class RArmorGoliath : RideArmor {
 		busterAmmo = busterAmmoMax;
 		trapAmmo = trapAmmoMax;
 		useDefaultHover = true;
-		shieldMaxHealth = 32;
+		if (neutralId != null) {
+			shieldMaxHealth = 32;
+		}
         health = 1;
 		shieldHealth = 1;
 		fillHealthToMax();
@@ -280,6 +282,16 @@ public class RArmorGoliath : RideArmor {
 			_ => null
 		};
 	}
+
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
+	}
+
 	public enum MeleeIds {
 		None = -1,
 		Punch,

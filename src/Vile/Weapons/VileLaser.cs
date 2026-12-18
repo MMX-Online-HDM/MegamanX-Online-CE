@@ -17,6 +17,8 @@ public class VileLaser : Weapon {
 	public VileLaser() : base() {
 		index = (int)WeaponIds.VileLaser;
 	}
+
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
 }
 public class RisingSpecter : VileLaser {
 	public static RisingSpecter netWeapon = new();
@@ -178,7 +180,6 @@ public class LaserAttack : VileState {
 			character.changeSpriteFromName(sprite, true);
 			if (weapon is RisingSpecter) {
 				character.stopMoving();
-				character.vel = new Point();
 				airMove = false;
 			}
 		}

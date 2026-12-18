@@ -543,7 +543,7 @@ public class MegamanX : Character {
 			shootCooldown = weapon.shootCooldown;
 		}
 		// Add ammo.
-		weapon.addAmmo(-weapon.getAmmoUsageEX(chargeLevel, this), player);
+		weapon.addAmmo(-weapon.getAmmoUsage(this, 0), player);
 		// Play sound if any.
 		if (shootSound != "") {
 			playSound(shootSound, sendRpc: true);

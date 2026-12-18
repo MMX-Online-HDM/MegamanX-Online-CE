@@ -173,7 +173,9 @@ public class ZeroUppercut : ZeroState {
 			}
 		}
 
-		if (jumpedYet && character.vel.y * character.gravitySign() >= 0) {
+		if (jumpedYet && character.vel.y * character.gravitySign() >= 0 &&
+			character.rideArmorPlatform == null
+		) {
 			airMove = true;
 			normalCtrl = true;
 			attackCtrl = true;

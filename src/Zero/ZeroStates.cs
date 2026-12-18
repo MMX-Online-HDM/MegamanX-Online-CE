@@ -86,7 +86,7 @@ public class HyperZeroStart : ZeroState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMovingS();
 		character.player.currency -= 10;
 		character.clenaseEverithing();
 		if (zero.hyperMode == 2) {

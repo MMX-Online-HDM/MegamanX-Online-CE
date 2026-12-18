@@ -22,9 +22,7 @@ public class ChameleonSting : Weapon {
 		hitcooldown = "0";
 	}
 
-	public override float getAmmoUsageEX(int chargeLevel, Character character) {
-		MegamanX mmx = character as MegamanX ?? throw new NullReferenceException();
-
+	public override float getAmmoUsage(int chargeLevel) {
 		if (chargeLevel >= 3) {
 			return 0;
 		}
