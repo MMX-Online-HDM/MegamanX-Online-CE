@@ -630,6 +630,9 @@ public class LevelCamera {
 		rCamX = MathF.Ceiling(rCamX);
 		uCamY = MathF.Floor(uCamY);
 		dCamY = MathF.Ceiling(dCamY);
+		// Snap speed.
+		int camSpeed = Math.Max(1, MathInt.Floor(2 * Global.gameSpeed));
+
 		// Check if we are not out of bounds.
 		if (activeCamZones.Count > 0) {
 			bool ajustX = false;
@@ -657,14 +660,14 @@ public class LevelCamera {
 
 			if (ajustX) {
 				int cDelta = 0;
-				if (x < lCamX) { cDelta += MathF.Abs(x - lCamX) >= 2 ? 2 : 1; }
-				if (x > rCamX) { cDelta -= MathF.Abs(x - rCamX) >= 2 ? 2 : 1; }
+				if (x < lCamX) { cDelta += MathF.Abs(x - lCamX) >= camSpeed ? 2 : 1; }
+				if (x > rCamX) { cDelta -= MathF.Abs(x - rCamX) >= camSpeed ? 2 : 1; }
 				x += cDelta;
 			}
 			if (ajustY) {
 				int cDelta = 0;
-				if (y < uCamY) { cDelta += MathF.Abs(y - uCamY) >= 2 ? 2 : 1; }
-				if (y > dCamY) { cDelta -= MathF.Abs(y - dCamY) >= 2 ? 2 : 1; }
+				if (y < uCamY) { cDelta += MathF.Abs(y - uCamY) >= camSpeed ? 2 : 1; }
+				if (y > dCamY) { cDelta -= MathF.Abs(y - dCamY) >= camSpeed ? 2 : 1; }
 				y += cDelta;
 			}
 		}

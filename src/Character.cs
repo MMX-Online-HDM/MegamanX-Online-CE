@@ -3723,7 +3723,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		float targetOff = 0;
 		RideArmor? ride = rideArmorPlatform ?? rideArmor;
 		RideArmor? pupRide = linkedRideArmor;
-		if (!pupRide.isPenta) {
+		if (pupRide?.isPenta == false) {
 			pupRide = null;
 		} else if (ride == pupRide) {
 			ride = null;

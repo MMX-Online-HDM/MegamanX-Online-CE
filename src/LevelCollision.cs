@@ -271,7 +271,8 @@ public partial class Level {
 		debugString2 = orphanedCount.ToString();
 	}
 
-	public bool hasGameObject(GameObject go) {
+	public bool hasGameObject(GameObject? go) {
+		if (go == null) { return false; }
 		return gameObjects.Contains(go);
 	}
 
