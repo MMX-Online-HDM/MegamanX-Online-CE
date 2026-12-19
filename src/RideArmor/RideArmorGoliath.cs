@@ -470,7 +470,7 @@ public class GoliathTrapProj2 : Projectile, IDamagable {
 		if (collideSum >= 20) {
 			return;
 		}
-		collideSum += Global.speedMul - 1;
+		collideSum += Global.gameSpeed;
 		Global.level.removeFromGrid(wall);
 		if (collider != null) {
 			List<Point> rect = collider.shape.getRect().getPoints();
