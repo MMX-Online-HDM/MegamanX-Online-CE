@@ -120,7 +120,7 @@ public class Hover : AxlState {
 		base.onEnter(oldState);
 		axl = character as Axl ?? throw new NullReferenceException() ;
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMoving();
 		hoverExhaust = new Anim(
 			exhaustPos(), "hover_exhaust", axl.getAxlXDir(), player.getNextActorNetId(), false, sendRpc: true
 		);

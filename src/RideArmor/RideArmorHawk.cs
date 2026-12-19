@@ -18,6 +18,8 @@ public class RArmorHawk : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorHawk;
+		useDefaultHover = false;
+
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
 		}
@@ -121,6 +123,15 @@ public class RArmorHawk : RideArmor {
 			),
 			_ => null
 		};
+	}
+
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
 	}
 
 	public enum MeleeIds {

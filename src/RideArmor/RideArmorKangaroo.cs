@@ -98,6 +98,16 @@ public class RArmorKangaroo : RideArmor {
 		};
 	}
 
+	// Stomp code.
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
+	}
+
 	public enum MeleeIds {
 		None = -1,
 		Punch,
@@ -141,7 +151,7 @@ public class KangarooChainState : KangarooState {
 
 public class KangarooChainDash: KangarooState {
 	public float dashTime;
-	public float dustTime;
+	public float dustTime = 20;
 	public string initialDashButton;
 	public int dashDir;
 	public bool stop;
@@ -154,12 +164,6 @@ public class KangarooChainDash: KangarooState {
 		useDashSpeed = true;
 	}
 
-	public override void onEnter(RideArmorState oldState) {
-		base.onEnter(oldState);
-		kangaroo.isDashing = true;
-		dashDir = kangaroo.xDir;
-		kangaroo.vel.x = 0;
-	}
 	public override void update() {
 		base.update();
 		if (!kangaroo.input.isHeld(Control.Shoot, player)) {
@@ -197,7 +201,7 @@ public class KangarooChainDash: KangarooState {
 			stop = true;
 		}
 
-		if ((stop && kangaroo.isAnimOver()) || dashTime >= 90) {
+		if (stop || dashTime >= 90) {
 			kangaroo.changeState(new KangarooChainState());
 			kangaroo.vel.x = 0;
 			return;
@@ -216,6 +220,13 @@ public class KangarooChainDash: KangarooState {
 				sendRpc: true
 			);
 		}
+	}
+	
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		kangaroo.isDashing = true;
+		dashDir = kangaroo.xDir;
+		kangaroo.vel.x = 0;
 	}
 }
 

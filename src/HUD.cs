@@ -274,7 +274,7 @@ public class HudDraw {
 		GameMode.renderAmmo(
 			baseX, baseY, weapon.weaponBarBaseIndex, weapon.weaponBarIndex,
 			ammo, 0, maxAmmo, false, fullBarName, baseBarName,
-			ammoDisplayScale: weapon.ammoDisplayScale
+			ammoDisplayScale: weapon.ammoDisplayScale, drawRoundedDown: weapon.drawRoundedDown
 		);
 		return true;
 	}
@@ -487,6 +487,7 @@ public class LevelCamera {
 	public float shakeXOff;
 	public float shakeYOff;
 	public bool freeFromGround;
+	public List<CameraZone> lastCameraZones = [];
 
 	// Getters
 	public int centerX => posX + MathInt.Round(Global.halfScreenW * Global.viewSize);
@@ -608,6 +609,9 @@ public class LevelCamera {
 					activeCamZones.Add(cameraZone);
 				}
 			}
+			lastCameraZones = activeCamZones;
+		} else {
+			activeCamZones = lastCameraZones;
 		}
 		float lCamX = level.width - scaledCanvasW;
 		float rCamX = 0;

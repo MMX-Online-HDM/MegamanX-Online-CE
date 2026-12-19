@@ -920,7 +920,7 @@ public class GameMode {
 		int barIndex, float ammo, float grayAmmo = 0, float maxAmmo = 32,
 		bool allowSmall = true, string barSprite = "hud_weapon_full",
 		string baseSprite = "hud_weapon_base",
-		int eeStacks = 0, float ammoDisplayScale = 1
+		int eeStacks = 0, float ammoDisplayScale = 1, bool drawRoundedDown = false
 	) {
 		// Draw the base first.
 		Global.sprites[baseSprite].drawToHUD(baseIndex, baseX, baseY);
@@ -938,9 +938,19 @@ public class GameMode {
 		// Main draw step.
 		baseY -= 16;
 		float maxAP = MathF.Ceiling(maxAmmo / ammoDisplayScale);
-		float curAP = MathF.Floor(ammo / ammoDisplayScale);
+		float curAP; float ceilCurAP;
+		if (ammoDisplayScale > 1 && !drawRoundedDown) {
+			curAP = MathF.Floor(ammo / ammoDisplayScale);
+			ceilCurAP = MathF.Ceiling(ammo / ammoDisplayScale);
+		} else {
+			if (!drawRoundedDown) {
+				curAP = MathF.Ceiling(ammo / ammoDisplayScale);
+			} else {
+				curAP = MathF.Floor(ammo / ammoDisplayScale);
+			}
+			ceilCurAP = curAP;
+		}
 		if (ammo == maxAmmo) { curAP = maxAP; }
-		float ceilCurAP = MathF.Ceiling(ammo / ammoDisplayScale);
 		float floatCurAP = ammo / ammoDisplayScale;
 		float fhpAlpha = floatCurAP - curAP;
 
@@ -2403,9 +2413,18 @@ public class GameMode {
 			}
 			#region  ReviveVile HUD
 			if (level.mainPlayer.canReviveVile()) {
-				if (level.mainPlayer.lastDeathWasVileMK2) {
+				if (level.mainPlayer.lastDeathWasVileV) {
 					string reviveText = Helpers.controlText(
-						$"[SPC]: Revive as Vile V (5 {Global.nameCoins})"
+						$"[CMD]: Revive as Vile MK2 (5 {Global.nameCoins})"
+					);
+					Fonts.drawText(
+						FontType.Green, reviveText,
+						Global.screenW / 2, 10 + Global.screenH / 2, Alignment.Center
+					);
+				}
+				else if (level.mainPlayer.lastDeathWasVileMK2) {
+					string reviveText = Helpers.controlText(
+						$"[CMD]: Revive as Vile V (5 {Global.nameCoins})"
 					);
 					Fonts.drawText(
 						FontType.Green, reviveText,

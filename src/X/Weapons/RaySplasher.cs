@@ -404,7 +404,7 @@ public class RaySplasherChargedState : XState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMoving();
 		if (!character.grounded) {
 			sprite = airSprite;
 			character.changeSpriteFromName(sprite, true);

@@ -124,3 +124,17 @@ public class RaFrogSwimModule {
 		}
 	}
 }
+
+public static class RaStompModule {
+	public static Func<Projectile> getStompProj(RideArmor ride, int stompId) {
+		return () => {
+			Projectile proj = ride.getMeleeProjById(stompId, ride.pos);
+			proj.globalCollider = new Collider(
+				new Rect(0f, 0f, 30, 8).getPoints(),
+				false, ride, false, false,
+				HitboxFlag.Hitbox, Point.zero
+			);
+			return proj;
+		};
+	}
+}

@@ -17,6 +17,8 @@ public class VileVulcan : Weapon {
 		isStream = true;
 	}
 
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
+
 	public override void vileShoot(Vile vile) {
 		if (shootCooldown > 0 || vile.energy.ammo < vileAmmoUsage) return;
 		if (vile.charState is VileMK2GrabState) return;

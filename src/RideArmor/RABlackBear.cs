@@ -26,6 +26,7 @@ public class RArmorBlackbear : RideArmor {
 
 	// Sprite.
 	public override string getSprite(string spriteName) => $"ra_blackbear_{spriteName}";
+	public override void onLanding() { base.onLanding(); landingSmokeAnim(); }
 
 	// Literally punching and that's it.
 	// (High skill gameplay)
@@ -59,6 +60,15 @@ public class RArmorBlackbear : RideArmor {
 			),
 			_ => null
 		};
+	}
+
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
 	}
 
 	public enum MeleeIds {
@@ -113,7 +123,7 @@ public class RArmorBlackbearMK2 : RideArmor {
 	}
 
 	public override string getSprite(string spriteName) => $"ra_blackbear_{spriteName}";
-
+	public override void onLanding() { base.onLanding(); landingSmokeAnim(); }
 
 	public override void update() {
 		base.update();
@@ -238,7 +248,11 @@ public class RABaribalChargePunch : RABaribalMK2State {
 	public float dustTime;
 
 	public RABaribalChargePunch() : base("chargepunch") {
-		normalCtrl = true;
+		canJump = true;
+		canStopJump = true;
+		landSprite = "chargepunch";
+		airSprite = "chargepunch_air";
+		enterSound = "ridedash";
 	}
 
 	public override void update() {
@@ -249,7 +263,7 @@ public class RABaribalChargePunch : RABaribalMK2State {
 			return;
 		}
 		if (ride.canMove()) {
-			ride.moveXY(ride.getDashSpeed() * 1.25f * ride.xDir, 0);
+			ride.moveXY(3.5f * ride.xDir, 0);
 		}
 		dustTime += ride.speedMul;
 		if (dustTime > 6) {
@@ -268,10 +282,16 @@ public class RABaribalChargePunch : RABaribalMK2State {
 }
 
 public class RABaribalChargeEnd : RABaribalMK2State {
+	public bool once;
+
 	public RABaribalChargeEnd() : base("chargepunch_end") {
 	}
 
 	public override void update() {
+		if (!once) {
+			once = true;
+			ride.stopMoving();
+		} 
 		base.update();
 		baribal.chargeTime = 0;
 		if (ride.isAnimOver() || ride.frameIndex == ride.sprite.totalFrameNum - 1) {

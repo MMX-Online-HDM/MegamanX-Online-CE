@@ -14,7 +14,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public Player player => pilot?.player ?? owner;
 	public RideArmorState state;
 	public Input nullInput = new(false);
-	public Input input => player?.input ?? nullInput;
+	public Input input => pilot != null && !shutdown ? pilot.player.input : nullInput;
 
 	// Etc.
 	public int raNum = 0;
@@ -53,6 +53,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public bool isExploding;
 	public float enterCooldown;
 	public bool lastFrameWasUnderwater;
+	public bool controlsDisabled;
 
 	// Attacks.
 	public float shootAnimTime;
@@ -160,13 +161,18 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		Helpers.decrementFrames(ref enterCooldown);
 		Helpers.decrementTime(ref invulnTime);
 		if (!ownedByLocalPlayer) { return; }
+		stompActive = false;
 		if (grounded) {
 			if (genericHoverTime < 60) {
 				genericHoverTime += speedMul * 2f;
 				if (genericHoverTime > 60) { genericHoverTime = 60; }
 			}
+			if (vel.y > 0) {
+				stompActive = true;
+			}
 		}
 		stompActive = !grounded && vel.y > 0;
+		controlsDisabled = pilot == null || pilot.charState is InRideArmor iras && !iras.ctrl;
 	}
 
 	public override void update() {
@@ -179,8 +185,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		platformLogic();
 
 		if (pilot?.destroyed == true) {
-			unlinkRide(pilot);
-			pilot = null;
+			unlinkPilot(pilot);
 		}
 	}
 
@@ -197,6 +202,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (!ownedByLocalPlayer) {
 			return false;
 		}
+		controlsDisabled = pilot == null || pilot.charState is InRideArmor iras && !iras.ctrl;
 		if (state.exitOnLanding && grounded) {
 			changeState(getLandState());
 			onLanding();
@@ -205,6 +211,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (state.exitOnAirborne && !grounded) {
 			changeState(getFallState());
 			return true;
+		}
+		if (controlsDisabled) {
+			return false;
 		}
 		if (state.canStopJump &&
 			!state.stoppedJump &&
@@ -292,16 +301,16 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	// Control flags.
 	public virtual bool canTurn() {
-		return true;
+		return !controlsDisabled;
 	}
 	public virtual bool canMove() {
-		return true;
+		return !controlsDisabled;
 	}
 	public virtual bool canJump() {
-		return true;
+		return !controlsDisabled;
 	}
 	public virtual bool canDash() {
-		return true;
+		return !controlsDisabled;
 	}
 
 	public virtual void changeToIdleOrFall(string transitionSprite = "") {
@@ -414,7 +423,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	// Events.
 	public virtual void onLanding() {
 		playSound("crash", sendRpc: true);
-		landingSmokeAnim();
+		//landingSmokeAnim();
 	}
 
 	// Sprites.
@@ -437,13 +446,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 	public virtual void ejectPilot(Character? chara = null) {
 		enterCooldown = 6;
-		if (pilot != null && (pilot == chara || chara == null)) {
-			if (pilot?.charState is InRideArmor) {
-				pilot.changeToIdleOrFall();
-			}
-			pilot = null;
-		}
-		unlinkRide(pilot);
+		unlinkRide(chara);
 	}
 
 	// Links a pilot setting the ride as platform.
@@ -453,10 +456,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		afterLink(chara);
 	}
 	public void leavePlatform(Character? chara) {
-		if (pilot == chara || chara == null) {
-			pilot = null;
-		}
-		unlinkRide(chara);
+		Character? oldPilot = chara ?? pilot;
+		unlinkRide(oldPilot);
 	}
 
 	// Links a pilot without setting it as part of a ride armor.
@@ -466,9 +467,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		afterLink(chara);
 	}
 	public virtual void disableRemote() {
-		unlinkRide(pilot);
-		pilot = null;
 		remoteLinked = false;
+		unlinkPilot(pilot);
 	}
 
 	// Generic stuff to do after linkage.
@@ -483,6 +483,31 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 	// Removes any physical link if such exists.
 	public void unlinkRide(Character? chara) {
+		unlinkRideSub(chara);
+		if (!remoteLinked && (chara == pilot || pilot == null)) {
+			pilot = null;
+			shutdown = true;
+			changeState(new RADeactive());
+		}
+		if (pilot == null) {
+			shutdown = true;
+			changeState(new RADeactive());
+		}
+	}
+	public void unlinkPilot(Character? chara) {
+		unlinkRideSub(chara);
+		if (chara == pilot || pilot == null) {
+			pilot = null;
+			shutdown = true;
+			remoteLinked = false;
+			changeState(new RADeactive());
+		}
+		if (pilot == null) {
+			shutdown = true;
+			changeState(new RADeactive());
+		}
+	}
+	public void unlinkRideSub(Character? chara) {
 		if (chara == null) {
 			return;
 		}
@@ -491,10 +516,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		}
 		if (chara.rideArmor == this) {
 			chara.rideArmor = null;
-		}
-		if (pilot == null && !remoteLinked) {
-			shutdown = true;
-			changeState(new RADeactive());
 		}
 	}
 
@@ -648,7 +669,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 
 	public virtual bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
-		if (shutdown || invulnTime > 0) {
+		if (shutdown || invulnTime > 0 || state.invulnerable || state.immortal) {
 			return false;
 		}
 		return !pilot.isInvulnerable(true) && pilot.player.alliance != damagerAlliance;;
@@ -660,7 +681,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		}
 		this.healAmount = healAmount;
 	}
-	public virtual bool isInvincible(Player attacker, int? projId) => !alive;
+	public virtual bool isInvincible(Player attacker, int? projId) {
+		return !alive || shutdown || state.immortal || state.invincible || state.invulnerable;
+	}
 	public virtual bool canBeHealed(int healerAlliance) => healerAlliance != alliance && canBeHealed();
 	public virtual bool canBeHealed() => alive && health < maxHealth;
 	public virtual bool isPlayableDamagable() => true;
@@ -853,6 +876,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 // State for the character itself.
 public class InRideArmor : CharState {
+	public bool ctrl;
 	public bool isHiding;
 	public float frozenTime;
 	public float stunTime;
@@ -882,6 +906,12 @@ public class InRideArmor : CharState {
 			ride?.shutdown = true;
 			queueExit = true;
 		}
+		ctrl = (
+			!isHiding && !queueExit &&
+			frozenTime <= 0 &&
+			stunTime <= 0 &&
+			crystalizeTime <= 0
+		);
 	}
 
 	public override void update() {
@@ -891,6 +921,7 @@ public class InRideArmor : CharState {
 			if (ride != null) {
 				character.changePosX(ride.pos.x);
 				ride.ejectPilot(character);
+				character.changeToIdleOrFall();
 			}
 			character.stopMoving();
 			character.vel.y = -character.getJumpPower();
@@ -901,9 +932,10 @@ public class InRideArmor : CharState {
 		// Exit if our ride explodes.
 		if (ride?.destroyed != false) {
 			ride?.ejectPilot(character);
+			character.changeToIdleOrFall();
 			return;
 		}
-		if (character is Vile vile) {
+		if ((ride.grounded || isHiding) && character is Vile vile) {
 			setHiding(vile.player.input.isHeld(Control.Down, player));
 		}
 	}
@@ -941,7 +973,7 @@ public class InRideArmor : CharState {
 	public override void onExit(CharState? newState) {
 		base.onExit(newState);
 		character.zIndex = savedZIndex;
-		character.move(new Point(0, 8), false);
+		character.move(new Point(0, 16), false);
 		ride?.unlinkRide(character);
 		if (character.isCrystalized) {
 			character.crystalizeEnd();

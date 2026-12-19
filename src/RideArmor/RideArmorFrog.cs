@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace MMXOnline;
 
@@ -158,6 +159,15 @@ public class RArmorFrog : RideArmor {
 			),
 			_ => null
 		};
+	}
+
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
 	}
 
 	public enum MeleeIds {

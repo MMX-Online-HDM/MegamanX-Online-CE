@@ -366,7 +366,7 @@ public class HyperBusterZeroStart : BusterZeroState {
 		base.onEnter(oldState);
 		character.clenaseEverithing();
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMovingS();
 		LightX3 = new Anim(
 				character.pos.addxy(50 * character.xDir, 0f),
 				"LightX3", -character.xDir,
@@ -463,7 +463,7 @@ public class HyperBusterZeroStart2 : BusterZeroState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMovingS();
 		character.clenaseEverithing();
 		if (zero == null) {
 			throw new NullReferenceException();

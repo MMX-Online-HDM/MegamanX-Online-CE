@@ -311,7 +311,7 @@ public class Weapon {
 		else return 1;
 	}
 
-	public virtual float getAmmoUsageEX(int chargeLevel, Character character) {
+	public virtual float getAmmoUsage(Actor actor, int chargeLevel = 0) {
 		return getAmmoUsage(chargeLevel);
 	}
 

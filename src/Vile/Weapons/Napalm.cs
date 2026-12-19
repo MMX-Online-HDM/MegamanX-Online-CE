@@ -18,6 +18,8 @@ public class VileNapalm : Weapon {
 		killFeedIndex = 30;
 		vileWeight = 0;
 	}
+
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
 }
 
 public class RumblingBang : VileNapalm {
@@ -69,9 +71,8 @@ public class FireGrenade : VileNapalm {
 	}
 
 	public override void shoot(Character character, int[] args) {
-		Point poi = character.getFirstPOIOrDefault();
 		new MK2NapalmGrenadeProj(
-			character.pos.add(poi), character.xDir, character, character.player,
+			character.getFirstPOIOrDefault(), character.xDir, character, character.player,
 			character.player.getNextActorNetId(), rpc: true
 		);
 	}
@@ -590,7 +591,7 @@ public class NapalmAttacks : VileState {
 			sprite = "air_bomb_attack";
 			character.changeSpriteFromName(sprite, true);
 			character.useGravity = false;
-			character.vel = new Point();
+			character.stopMoving();
 		}
 		if (Global.customSettings?.vileAirDashReset == true && vile.canAirDashReset) {
 			vile.dashedInAir = 0;

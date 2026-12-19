@@ -510,7 +510,7 @@ public class HyperPunchyZeroStart : PZeroState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMovingS();
 		character.clenaseEverithing();
 		if (zero == null) {
 			throw new NullReferenceException();

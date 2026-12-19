@@ -26,6 +26,7 @@ public class RArmorEG01 : RideArmor {
 	}
 
 	public override string getSprite(string spriteName) => $"ra_eg01_{spriteName}";
+	public override void onLanding() { base.onLanding(); landingSmokeAnim(); }
 
 	public override bool attackCtrl() {
 		if (input.isPressed(Control.Shoot, player) && state is not RADash) {
@@ -43,6 +44,7 @@ public class RArmorEG01 : RideArmor {
 			_ => MeleeIds.None
 		});
 	}
+
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
 		return id switch {
 			(int)MeleeIds.Punch => new GenericMeleeProj(
@@ -55,6 +57,15 @@ public class RArmorEG01 : RideArmor {
 			),
 			_ => null
 		};
+	}
+
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
 	}
 
 	public enum MeleeIds {
@@ -133,6 +144,15 @@ public class RArmorChimera : RideArmor {
 		};
 	}
 
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
+	}
+
 	public enum MeleeIds {
 		None = -1,
 		Punch,
@@ -209,6 +229,15 @@ public class RArmorDevilBear : RideArmor {
 			),
 			_ => null
 		};
+	}
+
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
 	}
 
 	public enum MeleeIds {
@@ -300,6 +329,15 @@ public class RArmorMiniGoliath : RideArmor {
 			),
 			_ => null
 		};
+	}
+
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (globalCollider != null && !shutdown && stompActive) {
+			return new() {
+				[(int)ProjIds.MechStomp] = RaStompModule.getStompProj(this, (int)MeleeIds.Stomp)
+			};
+		}
+		return base.getGlobalProjs();
 	}
 
 	public enum MeleeIds {

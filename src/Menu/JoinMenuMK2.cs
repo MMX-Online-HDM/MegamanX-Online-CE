@@ -361,9 +361,13 @@ public static class MasterServerData {
 		if (portUrl.Length != 2) {
 			return;
 		}
-		IPAddress[] addresses = System.Net.Dns.GetHostAddresses(
-			portUrl[0], System.Net.Sockets.AddressFamily.InterNetwork
-		);
+		IPAddress[] addresses = [];
+		// TODO: Search why this sometimes does not work.
+		try {
+			addresses = System.Net.Dns.GetHostAddresses(
+				portUrl[0], System.Net.Sockets.AddressFamily.InterNetwork
+			);
+		} catch { }
 		if (addresses.Length == 0) {
 			return;
 		}
