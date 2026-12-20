@@ -9,8 +9,7 @@ public class MegamanX : Character {
 	public float shootCooldown;
 	public float lastShootPressed;
 	public bool bufferedShotPressed => (
-		lastShootPressed <= 12 || player.input.isPressed(Control.Shoot, player)
-		// || !player.input.isHeld(Control.Special1, player) && player == Global.level.mainPlayer
+		lastShootPressed <= 6 || player.input.isPressed(Control.Shoot, player)
 	);
 	public float specialSaberCooldown;
 	public XBuster specialBuster;
