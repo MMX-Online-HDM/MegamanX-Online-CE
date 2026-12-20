@@ -258,6 +258,7 @@ public class GameMode {
 			foreach (var player in Global.level.players) {
 				if (player.character != null && player.character.ownedByLocalPlayer) {
 					player.character.invulnTime = 60;
+					player.character.maxInvulnTime = player.character.invulnTime;
 				}
 			}
 		}

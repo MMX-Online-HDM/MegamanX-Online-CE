@@ -243,7 +243,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		bool isVisible, ushort? netId, bool ownedByLocalPlayer,
 		bool isWarpIn = true, int? heartTanks = null, bool isATrans = false
 	) : base(
-		"", new Point(x, y), netId, ownedByLocalPlayer, addToLevel: true
+		"", new Point(x, y), netId, ownedByLocalPlayer, doNotAddToLevel: true
 	) {
 		hasStateMachine = true;
 		cleanUpOnPlayerLeave = true;
@@ -2833,7 +2833,14 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		float fDamage, Player? attacker,
 		Actor? actor, int? weaponIndex, int? projId
 	) {
-		if (!ownedByLocalPlayer) return;
+		// Return if not owned.
+		if (!ownedByLocalPlayer || fDamage <= 0) {
+			return;
+		}
+		// Chip stuff.
+		fDamage = onDamage(fDamage, attacker, actor, projId);
+
+		// Default values.
 		decimal damage = decimal.Parse(fDamage.ToString());
 		decimal originalDamage = damage;
 		decimal originalHP = health;
@@ -2842,7 +2849,9 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		Vile? vile = this as Vile;
 
 		// For Dark Hold break.
-		if (damage > 0 && charState is DarkHoldState dhs && dhs.stateFrames > 10 && !Damager.isDot(projId)) {
+		if (damage > 0 && charState is DarkHoldState dhs &&
+			dhs.stateFrames > 10 && !Damager.isDot(projId)
+		) {
 			changeToIdleOrFall();
 		}
 		if (Global.level.isRace() &&
@@ -3131,6 +3140,10 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		}
 	}
 
+	public virtual float onDamage(float fDamage, Player? attacker, Actor? actor, int? projId) {
+		return fDamage;
+	}
+
 	public void killPlayer(Player? killer, Player? assister, int? weaponIndex, int? projId) {
 		health = 0;
 		alive = false;
@@ -3273,7 +3286,8 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		this.flag = flag;
 	}
 
-	/// <summary> Pushes the player in a direction, if pushed aganist a jump does disable the jump. </summary>
+	/// <summary> Pushes the player in a direction,
+	/// if pushed aganist a jump does disable the jump. </summary>
 	public void pushEffect(Point speed) {
 		if (MathF.Sign(vel.y) != MathF.Sign(speed.y) || MathF.Abs(speed.y * 60) > MathF.Abs(vel.y)) {
 			vel.y = speed.y * 60f;
@@ -3537,7 +3551,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				mmw.isMenuOpened = false;
 				int raIndex = player.selectedRAIndex;
 				linkedRideArmor = RideArmor.createFromType(
-					raIndex, pos, player, this is Vile { isVileMK5: true },
+					raIndex, pos, player, this is Vile { isPuppeteer: true },
 					player.getNextActorNetId(), sendRpc: true
 				);
 			}
@@ -3770,18 +3784,21 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 			lifebarSecondRenderOff -= 2;
 			if (lifebarSecondRenderOff <= 0) { lifebarSecondRenderOff = 0; }
 		}
-		renderBuffs(ogOffset, position);
+		offset = ogOffset;
+		if (player == Global.level.mainPlayer) {
+			offset.y += 16;
+		}
+		renderBuffs(offset, position);
 	}
 
 	public virtual void renderBuffs(Point offset, HUDHealthPosition position) {
-		return;
 		// Vars.
 		int drawDir = position == HUDHealthPosition.Right ? -1 : 1;
 		Point drawPos = GameMode.getHUDBuffPosition(position) + offset;
 		List<Buff> finalList = buffList;
 		// Spawn invul.
 		if (invulnTime > 0) {
-			Buff invulBuff = new Buff("hud_buffs", 1, true, invulnTime, maxInvulnTime);
+			Buff invulBuff = new Buff("hud_buffs", 0, true, invulnTime, maxInvulnTime);
 			finalList = [invulBuff, ..buffList];
 		}
 		HudDraw.renderBuffs(drawPos, drawDir, finalList);

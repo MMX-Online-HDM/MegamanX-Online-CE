@@ -179,6 +179,9 @@ public class RArmorChimera : RideArmor {
 // Vile V hyper-ride.
 // Really nothing special aside the fact is immortal when summoned by Vile V.
 public class RArmorDevilBear : RideArmor {
+	public Character? brickWallLink;
+	public bool brickWallMode;
+
 	public RArmorDevilBear(
 		Point pos, Player owner, bool isPlatform, ushort? netId,
 		byte? neutralId = null, bool sendRpc = true, bool addToLevel = true
@@ -194,6 +197,17 @@ public class RArmorDevilBear : RideArmor {
 		}
 		spriteFrameToSounds["ra_devilbear_run/2"] = "ridewalk";
 		spriteFrameToSounds["ra_devilbear_run/6"] = "ridewalk2";
+	}
+
+	public override void update() {
+		base.update();
+		if (!ownedByLocalPlayer) { return; }
+		if (brickWallMode || brickWallLink != null) {
+			if (!brickWallMode || brickWallLink?.destroyed != false) {
+				brickWallLink = null;
+				brickWallMode = false;
+			}
+		}
 	}
 
 	// Sprite.

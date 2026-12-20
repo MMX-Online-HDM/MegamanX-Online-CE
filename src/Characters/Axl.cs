@@ -45,6 +45,7 @@ public class Axl : Character {
 	public float zoomCharge;
 	public float savedCamX;
 	public float savedCamY;
+	public float hyperAxlAmmoRelTime;
 	public bool aimingBackwards;
 	public bool isNonOwnerRev;
 	public AxlLoadout loadout;
@@ -454,8 +455,16 @@ public class Axl : Character {
 			xDir = newXDir;
 		}
 
-		if (currentWeapon is DoubleBullet && Global.level.isHyperMatch() && player.axlBulletTypeAmmo[4] < 99) {
-			player.axlBulletTypeAmmo[4] += 1;
+		if (Global.level.isHyperMatch()) {
+			Helpers.decrementFrames(ref hyperAxlAmmoRelTime);
+			if (hyperAxlAmmoRelTime == 0) {
+				for (int i = 0; i < player.axlBulletTypeAmmo.Count - 1; i++) {
+					if (player.axlBulletTypeAmmo[i] < 64) {
+						player.axlBulletTypeAmmo[i]++;
+					}
+				}
+				hyperAxlAmmoRelTime = 20;
+			}
 		}
 
 		if (weapons.Count > 0 && weapons[0].type > 0) {
@@ -472,7 +481,7 @@ public class Axl : Character {
 			if (revTime > 0) RPC.playerToggle.sendRpc(player.id, RPCToggleType.StopRev);
 		}
 
-		if (!altRayGunHeld) {
+		if (!altShootHeld && currentWeapon is RayGun) {
 			rayGunAltProj?.destroySelf();
 			rayGunAltProj = null;
 		}

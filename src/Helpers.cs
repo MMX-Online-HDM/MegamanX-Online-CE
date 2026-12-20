@@ -777,10 +777,10 @@ public class Helpers {
 		return false;
 	}
 
-	public static bool isOfClass(object go, List<Type> classNames) {
-		if (classNames == null || classNames.Count == 0) return true;
-		var found = false;
-		foreach (var className in classNames) {
+	public static bool isOfClass(object go, List<Type>? classNames) {
+		if (classNames == null || classNames.Count == 0) { return true; }
+		bool found = false;
+		foreach (Type className in classNames) {
 			if (go.GetType() == className || go.GetType().IsSubclassOf(className)) {
 				found = true;
 				break;

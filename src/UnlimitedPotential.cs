@@ -660,6 +660,7 @@ public class XRevive : CharState {
 		base.onExit(newState);
 		character.useGravity = true;
 		character.invulnTime = 2;
+		character.maxInvulnTime = character.invulnTime;
 	}
 }
 

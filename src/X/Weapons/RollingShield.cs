@@ -18,8 +18,10 @@ public class RollingShield : Weapon {
 		shootSounds = new string[] { "rollingShield", "rollingShield", "rollingShield", "" };
 		fireRate = 45;
 		damage = "2/1";
-		effect = "U:Mobile Shield That Deletes Projectiles.\nC:Immune to Stuns, DOT and Debuffs.";
+		effect = "U:Mobile Shield That Deletes Projectiles.\nC:Shield that absorbs ranged damage.";
 		hitcooldown = "0/20";	
+		maxAmmo = 28;
+		ammo = 28;
 	}
 
 	public override float getAmmoUsage(int chargeLevel) {
@@ -28,7 +30,7 @@ public class RollingShield : Weapon {
 				freeAmmoNextCharge = false;
 				return 0;
 			}
-			return 8;
+			return 3;
 		}
 		return 1;
 	}
@@ -44,18 +46,17 @@ public class RollingShield : Weapon {
 		if (chargeLevel < 3) {
 			new RollingShieldProj(pos, xDir, mmx, player, player.getNextActorNetId(), true);	
 		} else {
-			if (mmx.chargedRollingShieldProj?.destroyed == false && args.Length >= 1 && args[1] != 0) {
+			if (mmx.rshieldActive) {
 				mmx.specialBuster.shoot(character, [3, 1]);
-				freeAmmoNextCharge = true;
+				if (args.Length >= 1 && args[1] != 0) {
+					freeAmmoNextCharge = true;
+				}
 			} else {
-				mmx.chargedRollingShieldProj = new RollingShieldProjCharged(
-					pos, xDir, mmx, player, player.getNextActorNetId(), true
-				);
+				mmx.rshieldActive = true;
 			}
 		}
 	}
 }
-
 
 public class RollingShieldProj : Projectile {
 	public RollingShieldProj(
@@ -119,93 +120,78 @@ public class RollingShieldProj : Projectile {
 }
 
 public class RollingShieldProjCharged : Projectile {
-	public MegamanX mmx = null!;
+	public MegamanX mmx;
 	public LoopingSound? rollingShieldSound;
-	public float ammoDecCooldown = 0;
+
 	public RollingShieldProjCharged(
-		Point pos, int xDir, Actor owner, Player player, ushort? netId, bool rpc = false
+		Point pos, int xDir, MegamanX owner, ushort? netId = null,
+		Player? altPlayer = null, bool addToLevel = true
 	) : base(
-		pos, xDir, owner, "rolling_shield_charge_flash", netId, player	
+		pos, xDir, owner, "rolling_shield_charge_flash", null,
+		altPlayer, addToLevel: addToLevel
 	) {
 		weapon = RollingShield.netWeapon;
 		damager.damage = 1;
-		damager.hitCooldown = 20;
-		vel = new Point(0 * xDir, 0);
+		damager.hitCooldown = 30;
 		projId = (int)ProjIds.RollingShieldCharged;
 		fadeSprite = "rolling_shield_charge_break";
 		fadeSound = "hit";
-		useGravity = false;
-		mmx = player.character as MegamanX ?? throw new NullReferenceException();
-		rollingShieldSound = new LoopingSound("rollingShieldCharge", "rollingShieldChargeLoop", this);
+		mmx = owner;
 		destroyOnHit = false;
 		shouldShieldBlock = false;
 		shouldVortexSuck = false;
 		neverReflect = true;
-		canBeLocal = false;
-
-		if (rpc) {
-			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
+		canBeLocal = true;
+		isMelee = true;
+		alpha = 0.5f;
+		if (addToLevel) {
+			rollingShieldSound = new LoopingSound(
+				"rollingShieldCharge", "rollingShieldChargeLoop", this
+			);
 		}
-	}
-
-	public static Projectile rpcInvoke(ProjParameters args) {
-		return new RollingShieldProjCharged(
-			args.pos, args.xDir, args.owner, args.player, args.netId
-		);
 	}
 
 	public override void update() {
 		base.update();
-		if (!ownedByLocalPlayer) {
-			if (rollingShieldSound != null) {
-				rollingShieldSound.play();
-			}
-			return;
-		}
 		// In case it gets reflected (somehow) it implodes.
 		// This to prevent it from killing X when reflected.
-		if (mmx?.player != owner) {
+		if (mmx.player != owner || !mmx.rshieldActive) {
 			destroySelf();
 			return;
 		}
+		// Change anim when it ends.
 		if (isAnimOver() && sprite.name == "rolling_shield_charge_flash") {
 			changeSprite("rolling_shield_charge", true);
 		}
-		if (mmx?.currentWeapon is not RollingShield { ammo: >0 }) {
-			destroySelf();
-		}
+		// Sound.
 		if (rollingShieldSound != null) {
 			rollingShieldSound.play();
 		}
-		changePos(mmx?.getCenterPos() ?? new Point(0,0));
-		if (ammoDecCooldown > 0) {
-			ammoDecCooldown -= speedMul;
-			if (ammoDecCooldown <= 0) ammoDecCooldown = 0;
+		// Pos.
+		changePos(mmx.getCenterPos());
+		// Local only variant of the destroy code.
+		if (!ownedByLocalPlayer) {
+			return;
+		}
+		if (!mmx.alive || mmx.charState is Die ||
+			mmx.currentWeapon is not RollingShield { ammo: >0 }
+		) {
+			destroySelf();
 		}
 	}
 
-	public override void onHitDamagable(IDamagable damagable) {
-		if (mmx is not null) {
-			base.onHitDamagable(mmx);
-		}
-	}
-
-	public void decAmmo(float amount = 1) {
-		if (mmx?.currentWeapon is RollingShield && ammoDecCooldown == 0) {
-			ammoDecCooldown = damager.hitCooldown;
-			mmx?.currentWeapon?.addAmmo(-amount, damager.owner);
-		}
+	public override void postUpdate() {
+		base.postUpdate();
+		changePos(mmx.getCenterPos());
 	}
 
 	public override void onDestroy() {
-		if (damager.owner.character != null) {
-			if (mmx is not null) {
-				mmx.chargedRollingShieldProj = null;
-			}
-		}
 		if (rollingShieldSound != null) {
 			rollingShieldSound.destroy();
 			rollingShieldSound = null;
+		}
+		if (ownedByLocalPlayer) {
+			mmx.rshieldActive = false;
 		}
 	}
 }

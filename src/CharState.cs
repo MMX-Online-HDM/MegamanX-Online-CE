@@ -514,6 +514,7 @@ public class WarpIn : CharState {
 		}
 		if (addInvulnFrames && character.ownedByLocalPlayer) {
 			character.invulnTime = (player.warpedInOnce || Global.level.joinedLate) ? 2 : 0;
+			character.maxInvulnTime = character.invulnTime;
 		}
 		player.warpedInOnce = true;
 	}
@@ -569,6 +570,7 @@ public class WarpIdle : CharState {
 		character.useGravity = false;
 		specialId = SpecialStateIds.WarpIdle;
 		character.invulnTime = firstSpawn ? 5 : 0;
+		character.maxInvulnTime = character.invulnTime;
 	}
 
 	public override void onExit(CharState? newState) {
@@ -579,6 +581,7 @@ public class WarpIdle : CharState {
 		specialId = SpecialStateIds.None;
 		if (character.ownedByLocalPlayer) {
 			character.invulnTime = firstSpawn ? 1 : 0;
+			character.maxInvulnTime = character.invulnTime;
 		}
 	}
 }

@@ -4,7 +4,7 @@ public abstract class BaselineHealthPickup : Pickup {
 	public BaselineHealthPickup(
 		Player owner, Point pos, string sprite, ushort? netId,
 		bool ownedByLocalPlayer, CActorIds cActorId,
-		bool sendRpc = false, bool teamOnly = false, bool spawnUp = false, bool isRushPickup = false
+		bool sendRpc = false, bool teamOnly = false, bool spawnUp = false
 	) : base(
 		owner, pos, sprite, netId, ownedByLocalPlayer,
 		cActorId, sendRpc: sendRpc, teamOnly: teamOnly, spawnUp: spawnUp
@@ -32,7 +32,7 @@ public abstract class BaselineHealthPickup : Pickup {
 public class LargeHealthPickup : BaselineHealthPickup {
 	public LargeHealthPickup(
 		Player owner, Point pos, ushort? netId, bool ownedByLocalPlayer,
-		bool sendRpc = false, bool teamOnly = false, bool isRushPickup = false
+		bool sendRpc = false, bool teamOnly = false
 	) : base(
 		owner, pos, "pickup_health_large", netId, ownedByLocalPlayer, 
 		CActorIds.LargeHealthPickup, sendRpc: sendRpc, teamOnly: teamOnly
@@ -50,7 +50,7 @@ public class LargeHealthPickup : BaselineHealthPickup {
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
 		return new LargeHealthPickup(
 			arg.player, arg.pos, arg.netId, false, 
-			teamOnly: arg.extraData[0] == 1, isRushPickup: arg.extraData[2] == 1
+			teamOnly: arg.extraData[0] == 1
 		);
 	}
 }
@@ -58,7 +58,7 @@ public class LargeHealthPickup : BaselineHealthPickup {
 public class SmallHealthPickup : BaselineHealthPickup {
 	public SmallHealthPickup(
 		Player owner, Point pos, ushort? netId, bool ownedByLocalPlayer,
-		bool sendRpc = false, bool teamOnly = false, bool isRushPickup = false
+		bool sendRpc = false, bool teamOnly = false
 	) : base(
 		owner, pos, "pickup_health_small", netId, ownedByLocalPlayer,
 		CActorIds.SmallHealthPickup, sendRpc: sendRpc, teamOnly: teamOnly
@@ -75,7 +75,7 @@ public class SmallHealthPickup : BaselineHealthPickup {
 	public static Actor rpcInvoke(ActorRpcParameters arg) {
 		return new SmallHealthPickup(
 			arg.player, arg.pos, arg.netId, false, 
-			teamOnly: arg.extraData[0] == 1, isRushPickup: arg.extraData[2] == 1
+			teamOnly: arg.extraData[0] == 1
 		);
 	}
 }

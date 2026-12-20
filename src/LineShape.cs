@@ -5,7 +5,7 @@ using SFML.System;
 namespace MMXOnline;
 
 public class LineShape : IDrawable {
-	public Vertex[] vertices = new Vertex[4];
+	public Vertex[] vertices;
 	public float thickness = 1;
 	public Color color = Color.Black;
 
@@ -19,16 +19,25 @@ public class LineShape : IDrawable {
 
 		Vector2f offset = (thickness / 2.0f) * unitPerpendicular;
 
-		vertices[0].Position = point1 + offset;
-		vertices[1].Position = point2 + offset;
-		vertices[2].Position = point2 - offset;
-		vertices[3].Position = point1 - offset;
+		Vector2f ul  = point1 + offset;
+		Vector2f ur = point2 + offset;
+		Vector2f dl  = point1 - offset;
+		Vector2f dr  = point2 - offset;
 
-		for (int i = 0; i < 4; ++i)
+		vertices = new Vertex[6];
+		vertices[0].Position = ul;
+		vertices[1].Position = ur;
+		vertices[2].Position = dl;
+		vertices[3].Position = dl;
+		vertices[4].Position = dr;
+		vertices[5].Position = ur;
+
+		for (int i = 0; i < vertices.Length; ++i) {
 			vertices[i].Color = color;
+		}
 	}
 
 	public void Draw(IRenderTarget target, RenderStates states) {
-		target.Draw(vertices, PrimitiveType.LineStrip);
+		target.Draw(vertices, PrimitiveType.Triangles);
 	}
 }

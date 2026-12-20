@@ -25,7 +25,6 @@ public class RPC {
 	public static RPCSpawnCharacter spawnCharacter = new();
 	public static RPCUpdateActor updateActor = new();
 	public static RPCApplyDamage applyDamage = new();
-	public static RPCDecShieldAmmo decShieldAmmo = new();
 	public static RPCDestroyActor destroyActor = new();
 	public static RPCPlayerToggle playerToggle = new();
 	public static RPCDestroyCharacter destroyCharacter = new();
@@ -163,7 +162,6 @@ public class RPC {
 		syncControlPoints,
 		syncEAltRound,
 		// XOD Only stuff.
-		decShieldAmmo,
 		axlShoot,
 		axlDisguise,
 		setHyperAxlTime,

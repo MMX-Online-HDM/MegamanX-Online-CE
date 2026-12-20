@@ -39,6 +39,7 @@ public class WolfSigmaHeadState : CharState {
 		base.onEnter(oldState);
 		sigma = character as WolfSigma;
 		character.invulnTime = 0.5f;
+		character.maxInvulnTime = character.invulnTime;
 		character.stopMovingS();
 		startPos = character.pos;
 	}

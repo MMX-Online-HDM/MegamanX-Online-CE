@@ -108,16 +108,14 @@ public class PlayerPB {
 	[ProtoMember(9)] public Disguise disguise;
 	[ProtoMember(10)] public ushort charNetId;
 	[ProtoMember(11)] public bool isATrans;
-	[ProtoMember(12)] public ushort charRollingShieldNetId;
-	[ProtoMember(13)] public float charXPos;
-	[ProtoMember(14)] public float charYPos;
-	[ProtoMember(15)] public int charXDir;
-	[ProtoMember(16)] public LoadoutData atransLoadout;
-	[ProtoMember(17)] public int currentCharNum;
-	[ProtoMember(18)] public int preAtransCharId;
-	[ProtoMember(19)] public int alliance;
-
-	[ProtoMember(20)] public ServerPlayer serverPlayer;
+	[ProtoMember(12)] public float charXPos;
+	[ProtoMember(13)] public float charYPos;
+	[ProtoMember(14)] public int charXDir;
+	[ProtoMember(15)] public LoadoutData atransLoadout;
+	[ProtoMember(16)] public int currentCharNum;
+	[ProtoMember(17)] public int preAtransCharId;
+	[ProtoMember(18)] public int alliance;
+	[ProtoMember(19)] public ServerPlayer serverPlayer;
 
 	public PlayerPB() { }
 
@@ -126,7 +124,6 @@ public class PlayerPB {
 		currentCharNum = -1;
 		preAtransCharId = -1;
 		charNetId = ushort.MaxValue;
-		charRollingShieldNetId = ushort.MaxValue;
 		charXDir = 1;
 		// Populate data.
 		serverPlayer = player.serverPlayer;
@@ -145,9 +142,6 @@ public class PlayerPB {
 		if (player.character?.netId != null) {
 			currentCharNum = (int)player.character.charId;
 			charNetId = player.character.netId.Value;
-			charRollingShieldNetId = (
-				(player.character as MegamanX)?.chargedRollingShieldProj?.netId ?? ushort.MaxValue
-			);
 			charXPos = player.character.pos.x;
 			charYPos = player.character.pos.y;
 			charXDir = player.character.xDir;
@@ -156,7 +150,6 @@ public class PlayerPB {
 			if (player.character.linkedATransChar != null) {
 				preAtransCharId = (int)player.character.linkedATransChar.charId;
 			}
-			
 		}
 	}
 }

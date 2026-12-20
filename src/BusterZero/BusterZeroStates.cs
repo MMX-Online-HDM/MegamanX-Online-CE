@@ -383,6 +383,7 @@ public class HyperBusterZeroStart : BusterZeroState {
 		character.useGravity = true;
 		if (character != null) {
 			character.invulnTime = 0.5f;
+			character.maxInvulnTime = character.invulnTime;
 		}
 	}
 
@@ -491,6 +492,7 @@ public class HyperBusterZeroStart2 : BusterZeroState {
 		character.useGravity = true;
 		if (character != null) {
 			character.invulnTime = 0.5f;
+			character.maxInvulnTime = character.invulnTime;
 		}
 		virusEffectParts?.destroySelf();
 		bool playedHitSound = false;

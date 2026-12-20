@@ -28,7 +28,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public float healAmount;
 	public float healTime;
 	public bool playHealSound;
-	public bool alive;
+	public bool alive = true;
 	public int alliance;
 	public float shieldHealth;
 	public float shieldMaxHealth;
@@ -603,20 +603,38 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public virtual (float, float) getGlobalColliderSize() => (28, 48);
 
 	// Damagable stuff.
-	public virtual void applyDamage(float damage, Player owner, Actor? actor, int? weaponIndex, int? projId) {
+	public virtual void applyDamage(
+		float damage, Player owner, Actor? actor, int? weaponIndex, int? projId
+	) {
 		if (!ownedByLocalPlayer) {
 			return;
 		}
+		bool isInstakill = damage >= 200 && damage <= Damager.ohkoDamage;
+
+		float dbred = 0;
+		if (this is RArmorDevilBear devilBear) {
+			// Insakill immunity.
+			if (isInstakill) { damage = maxHealth / 4; }
+			// Penta ones reduce damage by 75%.
+			if (isPenta && devilBear.brickWallMode) { dbred = 0.875f; }
+			// Others by 25/50%.
+			else {
+				dbred = 0.25f;
+				if (!Damager.isArmorPiercing(projId)) { dbred += 0.25f; }
+			}
+		}
+		damage -= dbred;
+
+		// Draw damage.
 		if (damage > 0 && owner != null) {
 			addDamageTextHelper(owner, damage, maxHealth, true);
 		}
-
 		if (shieldHealth > 0) {
 			shieldHealth -= damage;
-			if (shieldHealth >= 0) {
+			if (shieldHealth >= 0 || isInstakill) {
 				damage = 0;
 			} else {
-				damage = - shieldHealth;
+				damage = -shieldHealth;
 				shieldHealth = 0;
 			}
 		}
@@ -667,9 +685,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			);
 		} 
 	}
-
 	public virtual bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
-		if (shutdown || invulnTime > 0 || state.invulnerable || state.immortal) {
+		if (!alive || shutdown || invulnTime > 0 || state.invulnerable || state.immortal) {
 			return false;
 		}
 		return !pilot.isInvulnerable(true) && pilot.player.alliance != damagerAlliance;;

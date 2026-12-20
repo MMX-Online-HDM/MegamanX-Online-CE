@@ -182,9 +182,8 @@ public class Damager {
 			var projIdBytes = BitConverter.GetBytes(projId);
 			byte linkedMeleeId = byte.MaxValue;
 
-			if (damagingActor is GenericMeleeProj gmp &&
-				(gmp.netId == null || gmp.netId == 0) &&
-				gmp.meleeId != -1
+			if (damagingActor is Projectile gmp && gmp.meleeId != -1 &&
+				(gmp.netId == null || gmp.netId == 0)
 			) {
 				linkedMeleeId = (byte)gmp.meleeId;
 				if (gmp.ownerActor?.netId != null) {
@@ -703,13 +702,19 @@ public class Damager {
 		// Ride armor section
 		else if (victim is RideArmor rideArmor) {
 			// Beast Killer damage amp
-			if (projId == (int)ProjIds.BeastKiller || projId == (int)ProjIds.AncientGun) {
+			float rideFlinch = flinch;
+			if (projId == (int)ProjIds.AncientGun) {
+				rideFlinch = 8;
+				damage *= 2;
+			}
+			if (projId == (int)ProjIds.BeastKiller) {
+				rideFlinch = 16;
 				damage *= 2;
 			}
 			// Ride armor flinch push system.
 			float tempPush = 0;
 			if (flinch > 0 && rideArmor.ownedByLocalPlayer) {
-				tempPush = 4f * (flinch / 26f);
+				tempPush = 4f * (rideFlinch / 26f);
 			}
 			// Apply push only if the new push is stronger than the current one.
 			if (tempPush > Math.Abs(rideArmor.xFlinchPushVel)) {

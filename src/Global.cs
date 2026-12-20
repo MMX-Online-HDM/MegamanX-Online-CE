@@ -11,7 +11,6 @@ using DeviceId.Formatters;
 using Newtonsoft.Json;
 using SFML.Graphics;
 using WindowsAPI;
-using static SFML.Window.Keyboard;
 
 namespace MMXOnline;
 
@@ -24,14 +23,14 @@ public partial class Global {
 	// THIS VALUE MUST ALWAYS MANUALLY BE SET AFTER UPDATING ASSETS BEFORE BUILDING A RELEASE BUILD.
 	// Obtain it by pressing F1 in main menu.
 	// This step could be automated as future improvement in build scripts.
-	private const string assetChecksum = "FE0DC72D3A05F57170F14FFCC3EC010E";
+	private const string assetChecksum = "81133E480B459AE9A78BE1B432F0C8F0";
 
 	// For forks/mods of the game, add a prefix here so that different forks
 	// don't conflict with each other or the base game
 	public const string checksumPrefix = "[Community Edition]";
 	// Use this to make sure the checksum varies.
 	// Better to use together with "checksumPrefix" and be diferent from it.
-	public const string checksumPrefix2 = "CE-Beta1-RC1";
+	public const string checksumPrefix2 = "CE-Beta1-RC1-2";
 	// Final checksum key.
 	public const string checksumKey = checksumPrefix + " " + checksumPrefix2;
 	// For displaying the name of the mod in the version string.

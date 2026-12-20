@@ -79,12 +79,9 @@ public class RArmorGoliath : RideArmor {
 	public override void update() {
 		base.update();
 
-		if (pilot != null) {
+		if (pilot != null && neutralId == null) {
 			if (health < maxHealth && !onceFilled) {
-				if (musicSource == null) {
-					addMusicSource("nothing", getCenterPos(), true);
-					invulnTime = 0.5f;
-				}
+				invulnTime = 0.5f;
 			}
 			else if (!onceFilled) {
 				destroyMusicSource();
@@ -364,7 +361,7 @@ public class GoliathDash: GoliathState {
 			return;
 		} 
 		if ((stateFrames > 144 || !input.isHeld(Control.Dash, player)) && isPunchDashSprite) {
-			ride.changeToIdleOrFall(transitionSprite: "punch_dash2");
+			ride.changeToIdleOrFall(transitionSprite: "punch_dash");
 			return;
 		}
 		if (ride.canMove()) {
@@ -379,7 +376,7 @@ public class GoliathDash: GoliathState {
 			dustTime = 0;
 		}
 		if (input.isPressed(Control.Shoot, player) && !isPunchDashSprite) {
-			ride.changeSpriteFromName("punch_dash", true);
+			ride.changeSpriteFromName("punch_dash2", true);
 		}
 		
 	}

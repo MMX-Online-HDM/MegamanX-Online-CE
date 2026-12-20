@@ -538,6 +538,7 @@ public class HyperPunchyZeroStart : PZeroState {
 		character.useGravity = true;
 		if (character != null) {
 			character.invulnTime = 0.5f;
+			character.maxInvulnTime = character.invulnTime;
 		}
 		if (zero.isAwakened || zero.isBlack) {
 			zero.hyperModeTimer = PunchyZero.maxBlackZeroTime + 30;

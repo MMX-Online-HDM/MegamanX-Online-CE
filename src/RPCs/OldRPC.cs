@@ -389,18 +389,3 @@ public class RPCHealDoppler : RPC {
 	}
 }
 
-public class RPCDecShieldAmmo : RPC {
-	public RPCDecShieldAmmo() {
-		netDeliveryMethod = NetDeliveryMethod.ReliableOrdered;
-	}
-
-	public override void invoke(params byte[] arguments) {
-		int playerId = arguments[0];
-		float decAmmoAmount = BitConverter.ToSingle(arguments.AsSpan()[1..5]);
-
-		Player? player = Global.level.getPlayerById(playerId);
-
-		(player?.character as MegamanX)?.chargedRollingShieldProj?.decAmmo(decAmmoAmount);
-	}
-}
-

@@ -500,7 +500,7 @@ public class AI {
 		if (aiState.randomlyChangeWeapon &&
             character is MegamanX or Axl &&
             !player.lockWeapon && player.character?.isStealthy(-1) != null &&
-            (character as MegamanX)?.chargedRollingShieldProj == null
+            (character as MegamanX)?.rshieldActive != true
         ) {
             weaponTime += Global.spf;
 				if (weaponTime > 3) {

@@ -12,7 +12,8 @@ public class GenericMeleeProj : Projectile {
 		bool isZSaberEffect = false, bool isZSaberEffect2 = false, bool isZSaberEffect2B = false,
 		ClashTier clashTier = ClashTier.None
 	) : base(
-		weapon, pos, 1, 0, 2, player, "empty", 0, 0.5f, null, player.ownedByLocalPlayer, addToLevel: addToLevel
+		weapon, pos, 1, 0, 2, player, "empty", 0, 0.5f, null,
+		player.ownedByLocalPlayer, addToLevel: addToLevel
 	) {
 		destroyOnHit = false;
 		shouldVortexSuck = false;

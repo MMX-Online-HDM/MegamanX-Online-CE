@@ -332,7 +332,7 @@ public class KaiserVirusState : CharState {
 	
 		RPC.actorToggle.sendRpc(character.netId, RPCActorToggleType.AddKaiserViralSigmaMusicSource);
 		character.destroyMusicSource();
-		//character.addMusicSource("demo_X3", character.getCenterPos(), true, loop: false);
+		character.addMusicSource("demo_X3", character.getCenterPos(), true, loop: false);
 		character.stopMovingS();
 
 		kaiserSigma = character as KaiserSigma ?? throw new NullReferenceException();
@@ -756,8 +756,6 @@ public class KaiserSigmaRevive : CharState {
 		character.syncScale = true;
 		character.frameIndex = 0;
 		character.frameSpeed = 0;
-		//character.immuneToKnockback = true;
 		character.alpha = 0;
-		KaiserSigma kaiserSigma = (character as KaiserSigma)!;
 	}
 }

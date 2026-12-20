@@ -309,7 +309,7 @@ public class Vile : Character {
 
 	public void rideLinkPenta() {
 		//Do not use if dead
-		if (!alive) {
+		if (!alive && !charState.normalCtrl) {
 			rideMenuWeapon.isMenuOpened = false;
 			return;
 		}
@@ -338,7 +338,7 @@ public class Vile : Character {
 				return;
 			}
 			// Ride Menu
-		} else if (!oldATrans &&
+		} else if (!oldATrans && charState.normalCtrl &&
 			player.input.isPressed(Control.Special2, player) &&
 			!player.input.isHeld(Control.Down, player)
 		) {
@@ -348,7 +348,9 @@ public class Vile : Character {
 		// Menu controls.
 		if (rideMenuWeapon?.isMenuOpened == true) {
 			if (player.input.isPressed(Control.Special1, player) ||
-				player.input.isPressed(Control.WeaponLeft, player)
+				player.input.isPressed(Control.Shoot, player) ||
+				player.input.isPressed(Control.WeaponLeft, player)||
+				player.input.isPressed(Control.WeaponRight, player)
 			) {
 				rideMenuWeapon.isMenuOpened = false;
 			}
@@ -483,8 +485,14 @@ public class Vile : Character {
 		buyRideArmor();
 		mmw.isMenuOpened = false;
 		int raIndex = player.selectedRAIndex;
+		if (!isVileMK1 && raIndex == 0) {
+			raIndex = 10;
+		}
+		if (isVileMK2 && raIndex == 4) {
+			raIndex = 5;
+		}
 		if (isVileMK5 && raIndex == 4) {
-			raIndex++;
+			raIndex = 6;
 		}
 		linkedRideArmor = RideArmor.createFromType(
 			raIndex, pos, player, isPuppeteer, player.getNextActorNetId(), sendRpc: true
@@ -492,6 +500,10 @@ public class Vile : Character {
 		if (isPuppeteer) {
 			linkedRideArmor.isPenta = true;
 			linkedRideArmor.zIndex = zIndex - 1;
+			if (linkedRideArmor is RArmorDevilBear devilBear) {
+				devilBear.brickWallMode = true;
+				devilBear.brickWallLink = this;
+			}
 		}
 		if (rideArmor != null) {
 			rideArmor.unlinkRide(this);
@@ -655,10 +667,9 @@ public class Vile : Character {
 
 	// This can run on both owners and non-owners. So data used must be in sync.
 	public override int getHitboxMeleeId(Collider hitbox) {
-		if (sprite.name.Contains("dash_grab")) {
+		if (sprite.name == getSprite("dash_grab")) {
 			return (int)MeleeIds.Grab;
 		}
-		;
 		return (int)MeleeIds.None;
 	}
 

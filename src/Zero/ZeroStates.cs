@@ -111,6 +111,7 @@ public class HyperZeroStart : ZeroState {
 		character.useGravity = true;
 		if (character != null) {
 			character.invulnTime = 0.5f;
+			character.maxInvulnTime = character.invulnTime;
 		}
 		if (zero.isAwakened || zero.isBlack) {
 			zero.hyperModeTimer = Zero.maxBlackZeroTime + 30;

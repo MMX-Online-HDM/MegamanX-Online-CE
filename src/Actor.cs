@@ -260,7 +260,8 @@ public partial class Actor : GameObject {
 	}
 
 	public Actor(
-		string spriteName, Point pos, ushort? netId, bool ownedByLocalPlayer, bool addToLevel
+		string spriteName, Point pos, ushort? netId,
+		bool ownedByLocalPlayer, bool doNotAddToLevel
 	) {
 		// Intialize sprites as soon as posible to prevent crashes.
 		if (spriteName is not null and not "") {
@@ -316,7 +317,7 @@ public partial class Actor : GameObject {
 			Global.level.actorsById[netId.Value] = this;
 		}
 
-		if (!addToLevel) {
+		if (!doNotAddToLevel) {
 			Global.level.addGameObject(this);
 		}
 

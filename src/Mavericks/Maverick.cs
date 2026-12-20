@@ -200,7 +200,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		"", pos, netId,
 		altPlayer?.ownedByLocalPlayer ?? owner?.ownedByLocalPlayer ??
 		(netId == null || Global.level.getPlayerByIdSafe(netId.Value).ownedByLocalPlayer),
-		addToLevel
+		!addToLevel
 	) {
 		hasStateMachine = true;
 		cleanUpOnPlayerLeave = true;

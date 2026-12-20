@@ -566,21 +566,13 @@ public class Projectile : Actor {
 			}
 
 			var otherRs = other.gameObject as RollingShieldProj;
-			var otherRsc = other.gameObject as RollingShieldProjCharged;
-			if (otherProj != null && (otherRs != null || otherRsc != null) &&
+			if (otherProj != null && (otherRs != null) &&
 				damager.owner.alliance != otherProj.damager.owner.alliance
 			) {
-				if (this is ElectricSparkProj || this is ElectricSparkProjCharged || this is PlasmaGunProj || projId == (int)ProjIds.SparkMSpark) {
+				if (this is ElectricSparkProj || this is ElectricSparkProjCharged ||
+				this is PlasmaGunProj || projId == (int)ProjIds.SparkMSpark) {
 					otherRs?.destroySelf(doRpcEvenIfNotOwned: true);
-					otherRsc?.destroySelf(doRpcEvenIfNotOwned: true);
 				} else {
-					if (otherRsc != null) {
-						float decAmount = damager.damage * 2;
-						otherRsc.decAmmo(decAmount);
-						var bytes = BitConverter.GetBytes(decAmount);
-						Global.serverClient?.rpc(RPC.decShieldAmmo, (byte)otherProj.damager.owner.id, bytes[0], bytes[1], bytes[2], bytes[3]);
-					}
-
 					bool isDestroyable = otherProj is IDamagable;
 					if (destroyOnHit && !isDestroyable && shouldShieldBlock != false) {
 						destroySelf(fadeSprite, fadeSound);

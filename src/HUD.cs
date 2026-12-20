@@ -288,6 +288,11 @@ public class HudDraw {
 	}
 
 	public static void drawBuff(Point drawPos, Buff buff) {
+		if (buff.isBuff) {
+			Global.sprites["hud_iconborder"].drawToHUD(1, drawPos.x, drawPos.y);
+		} else {
+			Global.sprites["hud_iconborder"].drawToHUD(3, drawPos.x, drawPos.y);
+		}
 		Global.sprites[buff.iconName].drawToHUD(buff.iconIndex, drawPos.x, drawPos.y);
 		float maxTime = buff.stackData.time ?? buff.maxTime;
 		float cooldown = Math.Clamp(buff.time / maxTime, 0, 1);

@@ -145,6 +145,7 @@ public class VileRevive : VileState {
 		drDopplerAnim?.destroySelf();
 		if (character != null) {
 			character.invulnTime = 0.5f;
+			character.maxInvulnTime = character.invulnTime;
 		}
 	}
 
@@ -199,10 +200,16 @@ public class VileHover : VileState {
 		if (!character.sprite.name.EndsWith("cannon_air") || character.sprite.time > 0.1f) {
 			if (MathF.Abs(move.x) > 75 && !character.isUnderwater()) {
 				sprite = "hover_forward";
-				character.changeSpriteFromNameIfDifferent("hover_forward", false);
+				shootSprite = "hover_forward_shoot";
+				character.changeSpriteFromNameIfDifferent(
+					vile.shootAnimTime > 0 ? shootSprite : sprite, false
+				);
 			} else {
 				sprite = "hover";
-				character.changeSpriteFromNameIfDifferent("hover", false);
+				shootSprite = "hover_shoot";
+				character.changeSpriteFromNameIfDifferent(
+					vile.shootAnimTime > 0 ? shootSprite : sprite, false
+				);
 			}
 		}
 

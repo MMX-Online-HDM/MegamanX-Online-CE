@@ -358,11 +358,11 @@ public class WSpongeSideChainProj : Projectile {
 		if (hookedChar != null && hookedChar.charState is StrikeChainHooked) {
 			hookedChar.changeToIdleOrFall();
 		}
-		if (hookedActor is Anim) {
-			hookedActor.useGravity = true;
-			hookedActor.vel.x = xDir * 150;
-			hookedActor.vel.y = -100;
-			(hookedActor as Anim)!.ttl = 0.5f;
+		if (hookedActor is Anim ha) {
+			ha.useGravity = true;
+			ha.vel.x = xDir * 150;
+			ha.vel.y = -100;
+			ha.ttl = 0.5f;
 		}
 	}
 

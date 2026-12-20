@@ -197,7 +197,6 @@ public class RayGunAltProj : Projectile {
 		this.player = player;
 		netcodeOverride = NetcodeModel.FavorAttacker;
 		angle = 0;
-
 		axl = (player.character as Axl);
 
 		if (axl != null) {
@@ -210,7 +209,6 @@ public class RayGunAltProj : Projectile {
 			axl.nonOwnerAxlBulletPos = pos;
 		}
 		canBeLocal = false;
-
 		isMelee = true;
 		if (player?.character != null) {
 			ownerActor = player.character;
@@ -219,29 +217,29 @@ public class RayGunAltProj : Projectile {
 
 	public int getChargeLevel() {
 		if (!ownedByLocalPlayer) {
-			if (angle == 0) return 0;
-			else return 1;
-		}
-
-		if (axl?.isWhiteAxl() == true) {
 			return 1;
 		}
-		if (chargeTime >= 1.5f && chargeTime < 3f) return 1;
-		else if (chargeTime >= 3f) return 1;
-		return 0;
+		int level = 0;
+		if (chargeTime >= 1.5f && chargeTime < 3f) {
+			level = 1;
+		} else if (chargeTime >= 3f) {
+			level = 2;
+		}
+		if (axl?.isWhiteAxl() == true) {
+			level += 1;
+		}
+		return level;
 	}
 
 	public override void postUpdate() {
 		base.postUpdate();
-		Character? chr = player?.character;
-
-		if (ownedByLocalPlayer) {
-			if (chr == null || chr.destroyed == true) {
-				destroySelf();
-				return;
-			}
+		if (!ownedByLocalPlayer) {
+			return;
 		}
-
+		if (axl == null || axl.destroyed == true) {
+			destroySelf();
+			return;
+		}
 		Helpers.decrementTime(ref soundCooldown);
 		if (soundCooldown == 0) {
 			string laserSound = "laser";
@@ -250,12 +248,12 @@ public class RayGunAltProj : Projectile {
 			if (chargeLevel == 1) {
 				laserSound = "laser2";
 				soundCooldown = 0.18f;
-			} else if (chargeLevel == 2) {
+			} else if (chargeLevel >= 2) {
 				laserSound = "laser3";
 				soundCooldown = 0.14f;
 			}
 
-			chr?.playSound(laserSound);
+			axl?.playSound(laserSound);
 		}
 
 		if (!ownedByLocalPlayer) { return; }
@@ -263,11 +261,12 @@ public class RayGunAltProj : Projectile {
 
 		Point bulletPos = axl.getAxlBulletPos();
 		Point destPos = axl.getAxlHitscanPoint(range);
-		var hits = Global.level.raycastAll(bulletPos, destPos, new List<Type>() { typeof(Actor), typeof(Wall) }, isChargeBeam: true);
-
+		List<CollideData> hits = Global.level.raycastAll(
+			bulletPos, destPos, [typeof(Actor), typeof(Wall)], isChargeBeam: true
+		);
 		CollideData? closestHit = null;
 		float bestDist = float.MaxValue;
-		foreach (var hit in hits) {
+		foreach (CollideData hit in hits) {
 			if (hit.gameObject is IDamagable damagable) {
 				if (damagable.canBeDamaged(owner.alliance, player?.id, null)) {
 					float dist = bulletPos.distanceTo(hit.hitData.hitPoint.Value);
@@ -286,30 +285,32 @@ public class RayGunAltProj : Projectile {
 			}
 		}
 
-		Helpers.decrementTime(ref chargeDecreaseCooldown);
+		Helpers.decrementFrames(ref chargeDecreaseCooldown);
 		bool chargeIncrease = false;
 		if (closestHit != null) {
 			destPos = closestHit.hitData.hitPoint.Value;
 			if (closestHit.gameObject is IDamagable) {
 				chargeIncrease = true;
 				chargeTime += Global.spf;
-				chargeDecreaseCooldown = 0.1f;
+				chargeDecreaseCooldown = 15;
 			}
 		}
 
-		if (!chargeIncrease && chargeDecreaseCooldown == 0) {
-			Helpers.decrementTime(ref chargeTime);
+		if (chargeTime > 0 && !chargeIncrease && chargeDecreaseCooldown == 0) {
+			MathF.Ceiling(chargeTime--);
+			if (chargeTime <= 0) { chargeTime = 0; }
+			chargeDecreaseCooldown = 2;
 		}
 
-		if (getChargeLevel() == 0) {
+		if (getChargeLevel() <= 0) {
 			damager.damage = 1;
 			damager.hitCooldown = 20;
 			angle = 0;
 		} else if (getChargeLevel() == 1) {
 			damager.damage = 2;
-			damager.hitCooldown = 9;
+			damager.hitCooldown = 16;
 			angle = 90;
-		} else if (getChargeLevel() == 2) {
+		} else {
 			damager.damage = 4;
 			damager.hitCooldown = 8;
 			angle = 180;
@@ -326,7 +327,6 @@ public class RayGunAltProj : Projectile {
 		if (axl == null) {
 			return;
 		}
-
 		var normVel = vel.normalize();
 		var col1 = new Color(74, 78, 221);
 		var col2 = new Color(61, 113, 255);
@@ -336,19 +336,16 @@ public class RayGunAltProj : Projectile {
 			col2 = new Color(255, 113, 61);
 			col3 = new Color(255, 244, 215);
 		}
-
 		float sin = MathF.Sin(Global.time * 30);
-
 		Point origin;
 		if (ownedByLocalPlayer) {
 			origin = axl.getAxlBulletPos();
 		} else {
 			origin = axl.nonOwnerAxlBulletPos;
 		}
-
 		int chargeFactor = 0;
 		if (getChargeLevel() == 1) chargeFactor = 1;
-		else if (getChargeLevel() == 2) chargeFactor = 2;
+		else if (getChargeLevel() >= 2) chargeFactor = 2;
 
 		if (!Options.main.lowQualityParticles()) {
 			DrawWrappers.DrawLine(origin.x, origin.y, pos.x, pos.y, col1, 3 + sin + chargeFactor, 0, true);
