@@ -525,7 +525,7 @@ public class LevelData {
 		if (customSize != -1) {
 			return customSize == 0;
 		}
-		return name == "training" || name == "training2" || name.EndsWith("_training");
+		return name == "training" || name == "training2" || name.EndsWith("_training") || name == "trainingTall";
 	}
 
 	public bool is1v1() {
@@ -623,6 +623,7 @@ public class LevelData {
 		{ "nodetest", "credits_X1" },
 		{ "training", "training_vodaz" },
 		{ "training2", "training_vodaz" },
+		{ "trainingTall", "training_vodaz" },	
 	};
 
 	public string getMusicKey(List<Player> players) {

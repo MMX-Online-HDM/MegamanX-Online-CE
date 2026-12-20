@@ -12,7 +12,8 @@ namespace MMXOnline;
 
 public enum NetcodeModel {
 	FavorAttacker,
-	FavorDefender
+	FavorDefender,
+	FavorServer
 }
 
 [ProtoContract]
@@ -58,9 +59,9 @@ public class Server {
 	[ProtoMember(31)] public bool disableVehicles;
 	[ProtoMember(32)] public bool isP2P;
 	[ProtoMember(33)] public byte extraOptions;
-	[ProtoMember(33)] public byte[] teamScore;
-	[ProtoMember(34)] public byte teamNum = 2;
-	[ProtoMember(35)] public int altPlayTo;
+	[ProtoMember(34)] public byte[] teamScore;
+	[ProtoMember(35)] public byte teamNum = 2;
+	[ProtoMember(36)] public int altPlayTo;
 
 	[JsonIgnore] public bool favorHost = true;
 	[JsonIgnore] public int redScore;
@@ -93,6 +94,8 @@ public class Server {
 	public const byte getServerQueryByte = 1;
 
 	public const int maxPlayerCap = 25;
+
+	public Server() {}
 
 	public Server(
 		decimal gameVersion, Region? region,
@@ -206,7 +209,7 @@ public class Server {
 		if (isBot) {
 			serverPlayer = serverPlayer.clone();
 			serverPlayer.isHost = false;
-			serverPlayer.charNum = overrideCharNum ?? Helpers.randomRange(
+			serverPlayer.spawnCharNum = overrideCharNum ?? Helpers.randomRange(
 				(int)CharIds.X, (int)CharIds.BusterZero
 			);
 			serverPlayer.preferredAlliance = overrideAlliance;
@@ -286,7 +289,7 @@ public class Server {
 			}
 		}
 
-		var syncModel = new PeriodicServerSyncModel() { players = players };
+		PeriodicServerSyncModel syncModel = new PeriodicServerSyncModel() { players = players };
 		byte[] bytes = Helpers.serialize(syncModel);
 		RPC.periodicServerSync.sendFromServer(s_server, bytes);
 	}
@@ -457,9 +460,11 @@ public class Server {
 				detailedInfoMsg.Write(jsonString);
 
 				// Then Send all of these in a row.
-				s_server.SendUnconnectedMessage(basicInfoMsg, masterServerLocation);
-				s_server.SendUnconnectedMessage(listInfoMsg, masterServerLocation);
-				s_server.SendUnconnectedMessage(detailedInfoMsg, masterServerLocation);
+				if (masterServerLocation != null) {
+					s_server.SendUnconnectedMessage(basicInfoMsg, masterServerLocation);
+					s_server.SendUnconnectedMessage(listInfoMsg, masterServerLocation);
+					s_server.SendUnconnectedMessage(detailedInfoMsg, masterServerLocation);
+				}
 			}
 		} catch (Exception ex) {
 			if (Global.debug) {
@@ -791,8 +796,6 @@ public class Server {
 		if (rpcTemplate is RPCUpdateStarted) {
 			started = true;
 			nonSpecPlayerCountOnStart = players.Count(p => p.isSpectator);
-		} else if (rpcTemplate is RPCLogWeaponKills) {
-			logWeaponKills();
 		} else if (rpcTemplate is RPCReportPlayerRequest) {
 			string playerName = im.ReadString();
 			var player = players.FirstOrDefault(p => p.name == playerName);
@@ -823,18 +826,10 @@ public class Server {
 			om.Write((byte)RPC.templates.IndexOf(RPC.kickPlayerResponse));
 			om.Write(kickPlayerJson);
 			s_server.SendToAll(om, rpcTemplate.netDeliveryMethod, 0);
-		} else if (rpcTemplate is RPCUpdatePlayer) {
+		} else if (rpcTemplate is RPCUpdatePlayer updatePlayer) {
 			ushort argCount = BitConverter.ToUInt16(im.ReadBytes(2), 0);
-			var bytes = im.ReadBytes(argCount);
-			int playerId = bytes[0];
-			int kills = BitConverter.ToUInt16(new byte[] { bytes[1], bytes[2] }, 0);
-			int deaths = BitConverter.ToUInt16(new byte[] { bytes[3], bytes[4] }, 0);
-			var player = players.FirstOrDefault(p => p.id == playerId);
-			if (player != null) {
-				player.kills = kills;
-				player.deaths = deaths;
-				periodicPing(s_server);
-			}
+			byte[] args = im.ReadBytes(argCount);
+			updatePlayer.altInvoke(this, args);
 		} else if (rpcTemplate is RPCAddBot) {
 			if (players.Count < 10) {
 				ushort argCount = BitConverter.ToUInt16(im.ReadBytes(2), 0);
@@ -843,7 +838,9 @@ public class Server {
 				int charNum = bytes[0];
 				int team = bytes[1];
 
-				if (charNum == 255) charNum = Helpers.randomRange((int)CharIds.X, (int)CharIds.BusterZero);
+				if (charNum == 255) {
+					Helpers.randomRange((int)CharIds.X, (int)CharIds.BusterZero);
+				}
 				int? preferredAlliance = null;
 
 				if (team >= 0 && team <= teamNum) {

@@ -148,9 +148,12 @@ public class RaySplasherTurret : Actor, IDamagable {
 	ShaderWrapper? replaceColorShader;
 
 	public RaySplasherTurret(
-		Point pos, Player player, int xDir, ushort netId, bool ownedByLocalPlayer, bool rpc = false, MegamanX? mmx = null
-	) : base("raysplasher_turret_start", pos, netId, ownedByLocalPlayer, false
+		Point pos, Player player, int xDir, ushort netId,
+		bool ownedByLocalPlayer, bool rpc = false, MegamanX? mmx = null
+	) : base(
+		"raysplasher_turret_start", pos, netId, ownedByLocalPlayer, false
 	) {
+		cleanUpOnNoResponse = true;
 		this.mmx = mmx;
 		useGravity = false;
 		velY = -50;
@@ -179,9 +182,9 @@ public class RaySplasherTurret : Actor, IDamagable {
 		}
 
 		netOwner = player;
-		netActorCreateId = NetActorCreateId.RaySplasherTurret;
+		cActorId = CActorIds.RaySplasherTurret;
 		if (rpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, netOwner, null, getSerialExtra());
 		}
 	}
 
@@ -287,11 +290,10 @@ public class RaySplasherTurret : Actor, IDamagable {
 		return false;
 	}
 
-	public bool canBeHealed(int healerAlliance) {
-		return netOwner?.alliance == healerAlliance && health < maxHealth;
-	}
+	public bool canBeHealed() => health < maxHealth;
+	public bool canBeHealed(int healerAlliance) => netOwner?.alliance == healerAlliance && canBeHealed();
 
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
+	public void heal(Player healer, float healAmount, bool drawHealText = true) {
 		health += healAmount;
 		if (drawHealText && healer != netOwner && ownedByLocalPlayer) {
 			addDamageTextHelper(netOwner, -healAmount, 16, sendRpc: true);
@@ -332,10 +334,6 @@ public class RaySplasherTurret : Actor, IDamagable {
 
 		renderDamageText(10);
 	}
-
-	public bool isPlayableDamagable() {
-		return false;
-	}
 }
 
 
@@ -372,9 +370,9 @@ public class RaySplasherTurretProj : Projectile {
 }
 
 
-public class RaySplasherChargedState : CharState {
-	MegamanX mmx = null!;
+public class RaySplasherChargedState : XState {
 	bool fired = false;
+
 	public RaySplasherChargedState() : base("point_up") {
 		superArmor = true;
 		landSprite = "point_up";
@@ -406,8 +404,7 @@ public class RaySplasherChargedState : CharState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
-		mmx = character as MegamanX ?? throw new NullReferenceException();
+		character.stopMoving();
 		if (!character.grounded) {
 			sprite = airSprite;
 			character.changeSpriteFromName(sprite, true);

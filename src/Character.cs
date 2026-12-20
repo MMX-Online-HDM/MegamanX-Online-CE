@@ -8,7 +8,7 @@ using static SFML.Window.Keyboard;
 
 namespace MMXOnline;
 
-public partial class Character : Actor, IDamagable {
+public partial class Character : Actor, IDamagable, IHudDrawable {
 	public static string[] charDisplayNames = {
 		"X",
 		"Zero",
@@ -85,6 +85,7 @@ public partial class Character : Actor, IDamagable {
 	public bool isCrystalized;
 	public bool insideCharacter;
 	public float invulnTime = 0;
+	public float maxInvulnTime = 0;
 
 	public List<Trail> lastFiveTrailDraws = new List<Trail>();
 	public LoopingSound chargeSound;
@@ -218,7 +219,8 @@ public partial class Character : Actor, IDamagable {
 
 	// Etc.
 	public int camOffsetX;
-	public int secondBarOffset;
+	public List<Buff> buffList = new();
+
 	public bool isQuickAssassinate;
 	public bool disguiseCoverBlown;
 	public AltSoundIds altSoundId = AltSoundIds.None;
@@ -243,7 +245,8 @@ public partial class Character : Actor, IDamagable {
 	) : base(
 		"", new Point(x, y), netId, ownedByLocalPlayer, addToLevel: true
 	) {
-		//hasStateMachine = true;
+		hasStateMachine = true;
+		cleanUpOnPlayerLeave = true;
 		slideOnIce = true;
 		this.isATrans = isATrans;
 		this.player = player;
@@ -251,6 +254,7 @@ public partial class Character : Actor, IDamagable {
 		this.xDir = xDir;
 
 		splashable = true;
+		gravityWellable = true;
 		// Intialize state as soon as posible.
 		charState = new NetLimbo();
 		charState.character = this;
@@ -302,9 +306,7 @@ public partial class Character : Actor, IDamagable {
 		lastGravityWellDamager = player;
 		this.heartTanks = heartTanks ?? player.getHeartTanks((int)charId);
 		maxHealth = getMaxHealth();
-		if (ownedByLocalPlayer && (!isWarpIn || player.warpedInOnce)) {
-			health = maxHealth;
-		}
+		health = maxHealth;
 	}
 
 	public override void onStart() {
@@ -402,7 +404,7 @@ public partial class Character : Actor, IDamagable {
 		if (burnTime == 0) {
 			burnHurtCooldown = 0;
 		}
-		// Apply time if we do not go over 8.
+		// Apply time if we do not go over Max HP.
 		if (burnTime + time <= 8) {
 			burnTime += time;
 		}
@@ -520,6 +522,9 @@ public partial class Character : Actor, IDamagable {
 	}
 
 	public virtual bool canTurn() {
+		if (this is KaiserSigma ks && ks.beamState != 0) {
+			return false;
+		} 
 		if (rideArmorPlatform != null) {
 			return false;
 		}
@@ -567,6 +572,7 @@ public partial class Character : Actor, IDamagable {
 	}
 
 	public virtual bool canWallClimb() {
+		if (this is KaiserSigma) return false;
 		if (rideArmorPlatform != null) return false;
 		if (isSoftLocked()) return false;
 		return true;
@@ -678,11 +684,12 @@ public partial class Character : Actor, IDamagable {
 			return 1;
 		}
 		float runSpeed = 1;
-		if (slowdownTime > 0) runSpeed *= 0.75f;
-		if (igFreezeProgress >= 3) runSpeed *= 0.25f;
-		else if (igFreezeProgress >= 2) runSpeed *= 0.75f;
-		else if (igFreezeProgress >= 1) runSpeed *= 0.5f;
-
+		if (slowdownTime > 0) {
+			runSpeed *= 0.375f;
+		}
+		if (igFreezeProgress > 0) {
+			runSpeed *= MathF.Min(1 - 0.25f * MathF.Floor(igFreezeProgress), 0.25f);
+		}
 		return runSpeed;
 	}
 
@@ -706,12 +713,20 @@ public partial class Character : Actor, IDamagable {
 	public virtual float getJumpModifier() {
 		float jp = 1;
 
-		if (slowdownTime > 0) jp *= 0.75f;
-		if (igFreezeProgress == 1) jp *= 0.75f;
-		if (igFreezeProgress == 2) jp *= 0.5f;
-		if (igFreezeProgress == 3) jp *= 0.25f;
-
-		return jp;
+		if (slowdownTime > 0) {
+			jp *= 0.625f;
+		}
+		jp *= igFreezeProgress switch {
+			>3 => 0.5f,
+			2 => 0.66666f,
+			1 => 0.83333f,
+			_ => 1,
+		};
+		// Skip square root if 1 or 0.
+		if (jp == 1) {
+			return gravitySign();
+		}
+		return MathF.Sqrt(jp) * gravitySign();
 	}
 
 	public void hook(Projectile strikeChainProj) {
@@ -1002,7 +1017,7 @@ public partial class Character : Actor, IDamagable {
 		}
 		// Summon if maverick is not spawned.
 		else if (player.input.isPressed(Control.Shoot, player)) {
-			mw.summon(player, pos, xDir);
+			mw.summon(this, pos, xDir);
 		}
 
 	}
@@ -1221,12 +1236,13 @@ public partial class Character : Actor, IDamagable {
 
 	public override void physicsUpdate() {
 		base.physicsUpdate();
-		
+
 		// This overrides the ground checks made by Actor.update();
 		if (rideArmorPlatform != null) {
-			changePos(rideArmorPlatform.getMK5Pos().addxy(0, 1));
+			changePos(rideArmorPlatform.getPilotPos());
 			xDir = rideArmorPlatform.xDir;
 			grounded = true;
+			stopMoving();
 
 			if (rideArmorPlatform.destroyed) {
 				rideArmorPlatform = null;
@@ -1251,6 +1267,11 @@ public partial class Character : Actor, IDamagable {
 	public override void postUpdate() {
 		base.postUpdate();
 		postUpdateCtrl();
+
+		// Update again to prevent jittering.
+		if (rideArmorPlatform != null) {
+			changePos(rideArmorPlatform.getPilotPos());
+		}
 	}
 
 	public virtual bool postUpdateCtrl() {
@@ -1417,7 +1438,7 @@ public partial class Character : Actor, IDamagable {
 				player.input.isPressed(Control.Jump, player) &&
 				player.input.isHeld(Control.Up, player) &&
 				canEjectFromRideArmor()
-			  ) {
+			) {
 				getOffMK5Platform();
 				changeState(getJumpState());
 				vel.y = -getJumpPower();
@@ -1863,14 +1884,11 @@ public partial class Character : Actor, IDamagable {
 		return this;
 	}
 
-	public virtual Point getCamCenterPos(bool ignoreZoom = false) {
+	public override Point getCamCenterPos() {
 		if (rideArmorPlatform != null) {
 			return rideArmorPlatform.pos.round().addxy(0, -70);
 		}
 		if (rideArmor != null) {
-			if (ownedByLocalPlayer && rideArmor.rideArmorState is RADropIn rADropInState) {
-				return rADropInState.spawnPos.addxy(0, -24);
-			}
 			return rideArmor.pos.round().addxy(camOffsetX, -24);
 		}
 		return pos.round().addxy(camOffsetX, -30);
@@ -2170,6 +2188,7 @@ public partial class Character : Actor, IDamagable {
 		}
 		currentLabelY = -getLabelOffY();
 
+		long? savedZIndex = null;
 		float? savedAlpha = null;
 		if (invulnTime > 0) {
 			savedAlpha = alpha;
@@ -2179,13 +2198,20 @@ public partial class Character : Actor, IDamagable {
 				alpha *= 0.85f;
 			}
 		}
+		if (rideArmorPlatform != null) {
+			savedZIndex = zIndex;
+			zIndex = rideArmorPlatform.zIndex + 100;
+		}
 		base.render(x, y);
+		charState.render(x, y);
+		chargeEffect?.render(getParasitePos().add(new Point(x, y)));
 		if (savedAlpha != null) {
 			alpha = savedAlpha.Value;
 		}
+		if (savedZIndex != null) {
+			zIndex = savedZIndex.Value;
+		}
 
-		charState.render(x, y);
-		chargeEffect?.render(getParasitePos().add(new Point(x, y)));
 
 		if (isCrystalized) {
 			float yOff = 0;
@@ -2272,18 +2298,29 @@ public partial class Character : Actor, IDamagable {
 				shouldDrawHealthBar = true;
 			}
 		}
+		Point barOffset = pos.round().addxy(-getMiniHudLength(), -44);
 
-		if (shouldDrawHealthBar || Global.overrideDrawHealth) {
-			drawHealthBar();
+		if ((shouldDrawHealthBar || Global.overrideDrawHealth) &&
+			visible && !sprite.name.EndsWith("die") 
+		) {
+			renderMiniHUD(barOffset);
 		}
-		if (shouldDrawName || Global.overrideDrawName && overrideName != "") {
-			drawName(overrideName, overrideColor);
+		if ((shouldDrawName || Global.overrideDrawName || overrideName != "") &&
+			visible && !sprite.name.EndsWith("die") 
+		) {
+			renderName(barOffset);
 		}
 
 		if (!hideNoShaderIcon()) {
 			float dummy = 0;
 			getHealthNameOffsets(out bool shieldDrawn, ref dummy);
 		}
+		
+		//DrawWrappers.DrawText(
+		//	"Possessing...", pos.x, pos.y - 15 + currentLabelY,
+		//	Alignment.Center, true, 0.75f, Color.White, Helpers.getAllianceColor(),
+		//	Text.Styles.Regular, 1, true, ZIndex.HUD
+		//);
 
 		bool drewSubtankHealing = drawSubtankHealing();
 		if (!player.isDead) {
@@ -2346,66 +2383,14 @@ public partial class Character : Actor, IDamagable {
 		} else {
 			renderDamageText(35);
 		}
-		if (Global.showAIDebug) {
-			float textPosX = pos.x;// (pos.x - Global.level.camX) / Global.viewSize;
-			float textPosY = pos.y - 50;// (pos.y - 50 - Global.level.camY) / Global.viewSize;
-			Color outlineColor = player.alliance == GameMode.blueAlliance ? Helpers.DarkBlue : Helpers.DarkRed;
 
-			//DrawWrappers.DrawText(
-			//	"Possessing...", pos.x, pos.y - 15 + currentLabelY,
-			//	Alignment.Center, true, 0.75f, Color.White, Helpers.getAllianceColor(),
-			//	Text.Styles.Regular, 1, true, ZIndex.HUD
-			//);
-
-			Fonts.drawText(
-				FontType.Grey, player.name + " " + getActorTypeName(), textPosX, textPosY,
-				Alignment.Center, true, depth: ZIndex.HUD
-			);
-			if (ai != null) {
-				Fonts.drawText(
-					FontType.Grey, "dest:" + ai.aiState.getDestNodeName(),
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, "next:" + ai.aiState.getNextNodeName(), textPosX, textPosY -= 10,
-					Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, "prev:" + ai.aiState.getPrevNodeName(), textPosX, textPosY -= 10,
-					Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, ai.aiState.GetType().ToString().RemovePrefix("MMXOnline."),
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-				if (ai.target is Character charTarget) {
-					Fonts.drawText(
-						FontType.Grey, "target:" + charTarget?.name, textPosX, textPosY -= 10,
-						Alignment.Center, true, depth: ZIndex.HUD
-					);
-					if (ai.aiState is FindPlayer fp) {
-						Fonts.drawText(
-							FontType.Grey, "stuck:" + fp.stuckTime, textPosX, textPosY -= 10,
-							Alignment.Center, true, depth: ZIndex.HUD
-						);
-					}
-				}
-			} else {
-				Fonts.drawText(
-					FontType.Grey, charState.GetType().ToString().RemovePrefix("MMXOnline."),
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-				Fonts.drawText(
-					FontType.Grey, sprite.name,
-					textPosX, textPosY -= 10, Alignment.Center, true, depth: ZIndex.HUD
-				);
-			}
-		}
-
-		if (Global.showHitboxes) {
+		if (visible && Global.showHitboxes) {
 			Point? headPos = getHeadPos();
 			if (headPos != null) {
-				//DrawWrappers.DrawCircle(headPos.Value.x, headPos.Value.y, headshotRadius, true, new Color(255, 0, 255, 128), 1, ZIndex.HUD);
+				//DrawWrappers.DrawCircle(
+				// headPos.Value.x, headPos.Value.y, headshotRadius,
+				// true, new Color(255, 0, 255, 128), 1, ZIndex.HUD
+				// );
 				var headRect = getHeadRect();
 				DrawWrappers.DrawRect(
 					headRect.x1 + 1,
@@ -2416,6 +2401,72 @@ public partial class Character : Actor, IDamagable {
 					new Color(255, 0, 0, 128)
 				);
 			}
+		}
+	}
+
+	public override void renderDebugData() {
+		float textPosX = pos.x;
+		float textPosY = pos.y - 40;
+		int lineSize = 7;
+
+		Fonts.drawText(
+			FontType.WhiteMini, player.name + " " + getActorTypeName(),
+			textPosX, textPosY,
+			Alignment.Center, true, depth: ZIndex.HUD
+		);
+		if (ai != null) {
+			Fonts.drawText(
+				FontType.WhiteMini, charState.GetType().Name,
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, "dest:" + ai.aiState.getDestNodeName(),
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, "next:" + ai.aiState.getNextNodeName(),
+				textPosX, textPosY -= lineSize,
+				Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, "prev:" + ai.aiState.getPrevNodeName(),
+				textPosX, textPosY -= lineSize,
+				Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, ai.aiState.GetType().Name,
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+			if (ai.target is Character charTarget) {
+				Fonts.drawText(
+					FontType.WhiteMini, "target:" + charTarget?.name,
+					textPosX, textPosY -= lineSize,
+					Alignment.Center, true, depth: ZIndex.HUD
+				);
+				if (ai.aiState is FindPlayer fp) {
+					Fonts.drawText(
+						FontType.WhiteMini, "stuck:" + fp.stuckTime, textPosX,
+						textPosY -= lineSize,
+						Alignment.Center, true, depth: ZIndex.HUD
+					);
+				}
+			}
+		} else {
+			Fonts.drawText(
+				FontType.WhiteMini, charState.GetType().Name,
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+			Fonts.drawText(
+				FontType.WhiteMini, sprite.name,
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
+		}
+		if (Global.serverClient != null) {
+			Fonts.drawText(
+				FontType.WhiteMini,
+				$"NetID: {netId} Local: {ownedByLocalPlayer}",
+				textPosX, textPosY -= lineSize, Alignment.Center, true, depth: ZIndex.HUD
+			);
 		}
 	}
 
@@ -2430,8 +2481,8 @@ public partial class Character : Actor, IDamagable {
 		for (int i = 0; i < count; i++) {
 			float angCopy = ang;
 			DrawWrappers.deferredTextDraws.Add(() => DrawWrappers.DrawCircle(
-				(-Global.level.camX + cx + Helpers.cosd(angCopy) * radius) / Global.viewSize,
-				(-Global.level.camY + cy + Helpers.sind(angCopy) * radius) / Global.viewSize,
+				(-Global.level.camera.fpX + cx + Helpers.cosd(angCopy) * radius) / Global.viewSize,
+				(-Global.level.camera.fpY + cy + Helpers.sind(angCopy) * radius) / Global.viewSize,
 				thickness / Global.viewSize, true, Color.Black, 1, ZIndex.HUD, isWorldPos: false));
 			ang += (360f / count);
 		}
@@ -2439,8 +2490,8 @@ public partial class Character : Actor, IDamagable {
 		for (int i = 0; i < count * progress; i++) {
 			float angCopy = ang;
 			DrawWrappers.deferredTextDraws.Add(() => DrawWrappers.DrawCircle(
-				(-Global.level.camX + cx + Helpers.cosd(angCopy) * radius) / Global.viewSize,
-				(-Global.level.camY + cy + Helpers.sind(angCopy) * radius) / Global.viewSize,
+				(-Global.level.camera.fpX + cx + Helpers.cosd(angCopy) * radius) / Global.viewSize,
+				(-Global.level.camera.fpY + cy + Helpers.sind(angCopy) * radius) / Global.viewSize,
 				(thickness - 0.5f) / Global.viewSize, true, Color.Yellow, 1, ZIndex.HUD, isWorldPos: false));
 			ang += (360f / count);
 		}
@@ -2619,12 +2670,11 @@ public partial class Character : Actor, IDamagable {
 	}
 
 	public bool hideHealthAndName() {
-		if (isWarpIn()) return true;
-		if (sprite.name.EndsWith("warp_beam")) return true;
-		if (!player.readyTextOver) return true;
-		if (isDeathOrReviveSprite()) return true;
-		if (Global.level.is1v1() && !Global.level.gameMode.isTeamMode && !Global.level.mainPlayer.isSpectator) return true;
-		if (Global.showAIDebug) return true;
+		if (!visible || isWarpIn() || sprite.name.EndsWith("warp_beam") ||
+			!player.readyTextOver || isDeathOrReviveSprite() || !player.spawnedOnceAlt
+		) {
+			return true;
+		}
 		return false;
 	}
 
@@ -2704,27 +2754,34 @@ public partial class Character : Actor, IDamagable {
 	}
 
 	public virtual int getMaxHealth() {
+		// 1v1 is the only mode without possible heart tanks/sub tanks
 		if (Global.level.is1v1()) {
 			return MathInt.Ceiling(Player.getModifiedHealth(28) * Player.getHpMod());
 		}
-		return MathInt.Ceiling(
-			(Player.getModifiedHealth(baselineMaxHealth()) +
-				heartTanks * Player.getHeartTankModifier()
+		int bonus = 0;
+		if (this is BaseSigma) {
+			bonus = 4;
+		}
+		return MathInt.Ceiling((
+			Player.getModifiedHealth(16 + bonus) + heartTanks *
+			Player.getHeartTankModifier()
 			) * Player.getHpMod()
 		);
 	}
 
 	public virtual bool canBeHealed(int healerAlliance) {
-		return player.alliance == healerAlliance && alive && health < maxHealth;
+		return player.alliance == healerAlliance && canBeHealed();
+	}
+	public virtual bool canBeHealed() {
+		return alive && (health < maxHealth || player.hasSubtankCapacity());
 	}
 
-	public virtual void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-		if (!allowStacking && this.healAmount > 0) return;
+	public virtual void heal(Player healer, float healAmount, bool drawHealText = true) {
 		if (health < maxHealth) {
 			playHealSound = true;
 		}
 		commonHealLogic(healer, (decimal)healAmount, health, maxHealth, drawHealText);
-		addHealth(healAmount, fillSubtank: false);
+		addHealth(healAmount);
 	}
 
 
@@ -2935,12 +2992,13 @@ public partial class Character : Actor, IDamagable {
 			if (!Damager.isDot(projId)) {
 				player.delaySubtank();
 				enterCombat();
-			}
-			if (actor is Projectile proj && proj.ownerActor != null) {
 
-			}
-			else if (player.character != null) {
-
+				// This is mostly for offline stuff.
+				attacker.delaySubtank();
+				if (actor is Projectile proj && proj.ownerActor is Character enemyChar) {
+					enemyChar.enterCombat();
+					enemyChar.player.delaySubtank();
+				}
 			}
 		}
 		if (originalHP > 0 && (originalDamage > 0 || damage > 0)) {
@@ -3271,11 +3329,6 @@ public partial class Character : Actor, IDamagable {
 	) {
 		base.destroySelf(spriteName, fadeSound, disableRpc, doRpcEvenIfNotOwned);
 
-		player.removeOwnedGrenades();
-		player.removeOwnedIceStatues();
-		player.removeOwnedMechaniloids();
-		player.removeOwnedSeeds();
-
 		chargeEffect?.destroy();
 		chargeSound?.destroy();
 		parasiteAnim?.destroySelf();
@@ -3445,10 +3498,7 @@ public partial class Character : Actor, IDamagable {
 
 	public void getOffMK5Platform() {
 		if (rideArmorPlatform != null) {
-			if (rideArmorPlatform != linkedRideArmor) {
-				rideArmorPlatform.character = null;
-				rideArmorPlatform.changeState(new RADeactive(), true);
-			}
+			rideArmorPlatform.leavePlatform(this);
 			rideArmorPlatform = null;
 		}
 	}
@@ -3475,23 +3525,24 @@ public partial class Character : Actor, IDamagable {
 				return;
 			}
 		}
-
 		if (linkedRideArmor == null) {
 			if (alreadySummonedNewMech) {
 				Global.level.gameMode.setHUDErrorMessage(player, "Can only summon a mech once per life");
 			} else if (canAffordRideArmor()) {
-				if (!(charState is Idle || charState is Run || charState is Crouch)) return;
+				if (!charState.normalCtrl) {
+					return;
+				}
 				alreadySummonedNewMech = true;
-				if (linkedRideArmor != null) linkedRideArmor.selfDestructTime = 1000;
 				buyRideArmor();
 				mmw.isMenuOpened = false;
 				int raIndex = player.selectedRAIndex;
-				linkedRideArmor = new RideArmor(
-					player, pos, raIndex, 0, player.getNextActorNetId(), true, sendRpc: true
+				linkedRideArmor = RideArmor.createFromType(
+					raIndex, pos, player, this is Vile { isVileMK5: true },
+					player.getNextActorNetId(), sendRpc: true
 				);
 			}
 		} else {
-			rideArmor?.changeState(new RACalldown(pos, false), true);
+			rideArmor?.changeState(new RACalldown(pos, false));
 		}
 	}
 
@@ -3665,6 +3716,157 @@ public partial class Character : Actor, IDamagable {
 
 	public virtual void aiDodge(Actor? target) { }
 
+	public float lifebarSecondRenderOff;
+
+	public virtual void renderHud(Point offset, HUDHealthPosition position) {
+		Point ogOffset = offset;
+		float targetOff = 0;
+		RideArmor? ride = rideArmorPlatform ?? rideArmor;
+		RideArmor? pupRide = linkedRideArmor;
+		if (pupRide?.isPenta == false) {
+			pupRide = null;
+		} else if (ride == pupRide) {
+			ride = null;
+		}
+		if (pupRide != null) {
+			pupRide.renderLifebar(offset, position);
+			offset.x += 6;
+			targetOff += 6;
+		}
+		renderLifebar(offset, position);
+		if (ride != null) {
+			offset.x += 6;
+			targetOff += 6;
+			ride.renderLifebar(offset, position);
+		}
+		if (currentMaverick != null) {
+			offset.x += 6;
+			targetOff += 6;
+			currentMaverick.renderLifebar(offset, position);
+		}
+		offset = ogOffset.addxy(lifebarSecondRenderOff, 0);
+		// Ammo.
+		int ammoBarsDrawn = 0;
+		if (pupRide != null) {
+			ammoBarsDrawn += pupRide.renderAmmo(offset, position);
+			offset.x += 6 * ammoBarsDrawn;
+		}
+		ammoBarsDrawn += renderAmmo(offset, position);
+		offset.x += 6 * ammoBarsDrawn;
+		if (ammoBarsDrawn == 0) {
+			offset += ogOffset.addxy(targetOff, 0);
+		}
+		if (ride != null) {
+			offset.x += 6 * ride.renderAmmo(offset, position) ;
+		}
+		if (currentMaverick != null) {
+			offset.x += 6 * currentMaverick.renderAmmo(offset, position);
+		}
+		// Render.
+		if (targetOff > 0) {
+			lifebarSecondRenderOff += 2;
+			if (lifebarSecondRenderOff >= targetOff) { lifebarSecondRenderOff = targetOff; }
+		} else {
+			lifebarSecondRenderOff -= 2;
+			if (lifebarSecondRenderOff <= 0) { lifebarSecondRenderOff = 0; }
+		}
+		renderBuffs(ogOffset, position);
+	}
+
+	public virtual void renderBuffs(Point offset, HUDHealthPosition position) {
+		return;
+		// Vars.
+		int drawDir = position == HUDHealthPosition.Right ? -1 : 1;
+		Point drawPos = GameMode.getHUDBuffPosition(position) + offset;
+		List<Buff> finalList = buffList;
+		// Spawn invul.
+		if (invulnTime > 0) {
+			Buff invulBuff = new Buff("hud_buffs", 1, true, invulnTime, maxInvulnTime);
+			finalList = [invulBuff, ..buffList];
+		}
+		HudDraw.renderBuffs(drawPos, drawDir, finalList);
+	}
+
+	public virtual (string, int) getBaseHpSprite() {
+		return ("hud_health_base", 0);
+	}
+
+	public virtual (string, int) getTopHpSprite() {
+		return ("hud_health_top", 0);
+	}
+
+	public virtual void renderLifebar(Point offset, HUDHealthPosition position) {
+		(string healthBaseSprite, int baseSpriteIndex) = getBaseHpSprite();
+		(string healthTopSprite, int baseTopIndex) = getTopHpSprite();
+
+		HudDraw.renderLifebar(
+			offset, position, alive,
+			health, maxHealth,
+			0, damageSavings,
+			healthBaseSprite, baseSpriteIndex,
+			healthTopSprite, baseTopIndex
+		);
+	}
+
+	public virtual int renderAmmo(Point offset, HUDHealthPosition position) {
+		if (getHudWeapon() != null) {
+			HudDraw.renderAmmo(offset, position, getHudWeapon());
+			return 1;
+		}
+		return 0;
+	}
+
+	public virtual Weapon? getHudWeapon() => currentWeapon;
+
+
+	public virtual Point renderMiniHUD(Point offset) {
+		// Values.
+		long zPos = ZIndex.HUD - 200 + player.id * 5;
+		float hp = (float)health;
+		float rHp = (float)Math.Floor(damageSavings);
+		float mHp = (float)maxHealth;
+		Weapon? wp = getHudWeapon();
+		float sp = (wp?.ammo / wp?.ammoDisplayScale) ?? 0;
+		float mSp = (wp?.maxAmmo / wp?.ammoDisplayScale) ?? 0;
+		float tmSp = getMiniHudWeaponLength();
+		// Actual render.
+		return HudDraw.renderMiniHUD(
+			offset, zPos,
+			hp, mHp, sp, mSp,
+			player.alliance,
+			tmSp, rHp
+		);
+	}
+
+	public virtual Point renderName(Point offset) {
+		long zPos = ZIndex.HUD - 200 + player.id * 5;
+		return HudDraw.renderName(offset, player.name, zPos);
+	}
+
+	public int getMiniHudLength() {
+		int max = MathInt.Ceiling(maxHealth);
+		return Math.Max(getMiniHudWeaponLength(), max);
+	}
+
+	public virtual int getMiniHudWeaponLength() {
+		int max = 0;
+		foreach(Weapon weapon in weapons) {
+			if (weapon.drawAmmo) {
+				max = Math.Max(
+					MathInt.Ceiling(weapon.maxAmmo / weapon.ammoDisplayScale), max
+				);
+			}
+		}
+		if (currentWeapon != null) {
+			if (currentWeapon.drawAmmo) {
+				max = Math.Max(
+					MathInt.Ceiling(currentWeapon.maxAmmo / currentWeapon.ammoDisplayScale), max
+				);
+			}
+		}
+		return max;
+	}
+
 	public int getRandomWeaponIndex() {
 		if (weapons.Count == 0) return 0;
 		List<Weapon> weaponsList = weapons.FindAll(w => w is not DNACore).ToList();
@@ -3693,6 +3895,7 @@ public partial class Character : Actor, IDamagable {
 			isStrikeChainState,
 			charState.pushImmune,
 			charState.stunImmune,
+			charState.disableMelee,
 		]);
 
 		customData.Add(netHP);
@@ -3776,6 +3979,7 @@ public partial class Character : Actor, IDamagable {
 		isStrikeChainState = boolData[4];
 		charState.pushImmune = boolData[5];
 		charState.stunImmune = boolData[6];
+		charState.disableMelee = boolData[7];
 
 		// Optional statuses.
 		bool[] boolMask = Helpers.byteToBoolArray(data[6]);
@@ -3854,5 +4058,93 @@ public struct DamageEvent {
 		this.projId = projId;
 		this.envKillOnly = envKillOnly;
 		this.time = time;
+	}
+}
+
+public class Buff {
+	public bool isBuff;
+	public float maxTime;
+	public float time;
+	public string iconName;
+	public int iconIndex;
+	public int stacks;
+	public float stackProgress;
+	public (float? time, int min, int max) stackData;
+	public Action<Buff, Character>? update;
+	public bool isStatic;
+
+	public Buff(
+		string iconName, int iconIndex, bool isBuff,
+		float time, float maxTime, int? stacks = null,
+		(float? time, int min, int max)? stackData = null,
+		bool isStatic = false
+	) {
+		this.iconName = (iconName ?? "");
+		this.iconIndex = iconIndex;
+		this.time = time;
+		this.maxTime = maxTime;
+		this.isBuff = isBuff;
+		this.stackData = stackData ?? (null, 1, 1);
+		this.stacks = stacks ?? this.stackData.min;
+		this.isStatic = isStatic;
+	}
+
+	public void updateCooldown(Actor actor) {
+		if (time < 0 && stacks <= stackData.min) {
+			return;
+		}
+		time -= actor.speedMul;
+		if (time <= 0) {
+			if (stacks > stackData.min + 1 && stackData.min != stackData.max) {
+				if (stackData.time != null) {
+					maxTime = stackData.time.Value;
+				}
+				time = maxTime;
+				stacks--;
+			} else {
+				time = 0;
+				stackProgress = 0;
+				stacks = stackData.min;
+			}
+		}
+	}
+
+	public void setTime(float frames, bool allowLess = false) {
+		if (allowLess || frames > time) {
+			time = frames;
+			maxTime = frames;
+		}
+	}
+
+	public void addTime(float frames) {
+		if (stackData.time != null) {
+			stackProgress += frames;
+			time = maxTime;
+			calcStacks();
+		} else {
+			time += frames;
+		}
+		maxTime = time;
+		if (time > 0 && stacks <= stackData.min) {
+			stacks = Math.Min(stackData.min + 1, stackData.max);
+		}
+	}
+
+	public void calcStacks() {
+		if (stackData.time == null) {
+			return;
+		}
+		float stackTime = stackData.time.Value;
+		if (stackProgress < stackTime) {
+			return;
+		}
+		stacks += MathInt.Floor(stackProgress / stackTime);
+		stacks = Math.Min(stackData.max, stacks);
+		stackProgress = stackProgress % stackTime;
+	}
+
+	public void zeroOut() {
+		time = 0;
+		stacks = stackData.min;
 	}
 }

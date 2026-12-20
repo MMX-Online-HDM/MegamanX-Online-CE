@@ -17,6 +17,8 @@ public abstract class VileFlamethrower : Weapon {
 		fireRate = 60;
 		index = (int)WeaponIds.VileFlamethrower;
 	}
+
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
 }
 public class WildHorseKick : VileFlamethrower {
 	public static WildHorseKick netWeapon = new();
@@ -140,7 +142,6 @@ public class FlamethrowerAttacks : VileState {
 		if (shotProj) {
 			character.stopMoving();
 			character.useGravity = false;
-			character.vel = new Point();
 		}
 		if (character.loopCount >= 5 || !player.input.isHeld(Control.Special1, player)) {
 			character.changeToIdleOrFall();

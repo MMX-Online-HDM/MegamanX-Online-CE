@@ -1,0 +1,37 @@
+{
+	// Use IntelliSense para saber los atributos posibles.
+	// Mantenga el puntero para ver las descripciones de los existentes atributos.
+	// Para más información, visite: https://go.microsoft.com/fwlink/?linkid=830387
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"name": "Launch AnyCPU",
+			"type": "coreclr",
+			"preLaunchTask": "build",
+			"request": "launch",
+			"program": "${workspaceFolder}/bin/anycpu/MMXOD.dll",
+			"cwd": "${workspaceFolder}/bin/runenv",
+			"args": [],
+			"stopAtEntry": false
+		}, {
+			"name": "Launch Win x64",
+			"type": "coreclr",
+			"preLaunchTask": "buildwin",
+			"request": "launch",
+			"program": "${workspaceFolder}/bin/win-x64/MMXOD.dll",
+			"cwd": "${workspaceFolder}/bin/runenv",
+			"args": [],
+			"stopAtEntry": false
+		}, {
+			"name": "Launch Dotnet",
+			"type": "dotnet",
+			"request": "launch",
+			"projectPath": "${workspaceFolder}/MMXOD.csproj",
+			"cwd": "${workspaceFolder}/bin/runenv",
+		}, {
+			"name": "Attach",
+			"type": "coreclr",
+			"request": "attach"
+		}
+	]
+}

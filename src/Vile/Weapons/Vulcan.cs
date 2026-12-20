@@ -17,6 +17,8 @@ public class VileVulcan : Weapon {
 		isStream = true;
 	}
 
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
+
 	public override void vileShoot(Vile vile) {
 		if (shootCooldown > 0 || vile.energy.ammo < vileAmmoUsage) return;
 		if (vile.charState is VileMK2GrabState) return;
@@ -30,11 +32,9 @@ public class VileVulcan : Weapon {
 
 	public void ladderVoid(Vile vava) {
         if (vava.charState is LadderClimb) {
-			if (vava.player.input.isHeld(Control.Left, vava.player)) {
-				vava.xDir = -1;
-			}
-			if (vava.player.input.isHeld(Control.Right, vava.player)) {
-				vava.xDir = 1;
+			int ixDir = vava.player.input.getXDir(vava.player);
+			if (ixDir != 0) {
+				vava.xDir = ixDir;
 			}
 		}
     }
@@ -176,7 +176,6 @@ public class VulcanDistanceNeedler : Projectile {
 		damager.hitCooldown = 12;
 		vel = new Point(600 * xDir, 0);
 		destroyOnHit = false;
-		reflectable = true;
 		maxTime = 0.3f;
 		projId = (int)ProjIds.DistanceNeedler;
 		if (rpc) {

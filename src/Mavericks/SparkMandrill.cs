@@ -10,15 +10,15 @@ public class SparkMandrill : Maverick {
 	public static Weapon netWeapon = new Weapon(WeaponIds.SparkMGeneric, 94);
 
 	public SparkMandrill(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
-			{ typeof(SparkMPunchState), new(60, true, true) },
+			{ typeof(SparkMPunchState), new(30, true, true) },
 			{ typeof(SparkMDashPunchState), new(45, false, true) },
-			{ typeof(MShoot), new(2 * 60, true, true) }
 		};
 		spriteToCollider["dash_punch"] = getDashCollider();
 
@@ -28,50 +28,56 @@ public class SparkMandrill : Maverick {
 		weakWeaponId = WeaponIds.ShotgunIce;
 		weakMaverickWeaponId = WeaponIds.ChillPenguin;
 
-		netActorCreateId = NetActorCreateId.SparkMandrill;
-		netOwner = player;
+		cActorId = CActorIds.SigmaSparkMandrill;
 		if (sendRpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
-		usesAmmo = false;
-		canHealAmmo = false;
-		ammo = 32;
-		maxAmmo = 32;
-		grayAmmoLevel = 31;
+		usesAmmo = true;
+		canHealAmmo = true;
+		ammo = 10;
+		maxAmmo = 10;
 		ammoRoundDown = true;
 		barIndexes = (55, 44);
 
 		armorClass = ArmorClass.Heavy;
 		canStomp = true;
+		subtractTargetDistance = 70;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaSparkMandrill)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new SparkMandrill(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
 		base.update();
+		rechargeAmmo(5);
+	}
 
-		//rechargeAmmo(8);
-		subtractTargetDistance = 70;
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (specialPressed()) {
-					//if (ammo >= 32)
-					{
-						changeState(getShootState());
-					}
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new SparkMDashPunchState());
-				} else if (shootPressed()) {
-					changeState(new SparkMPunchState());
-				}
-			} else if (state is MJump || state is MFall) {
-				if (input.isHeld(Control.Up, player)) {
-					var hit = Global.level.checkTerrainCollisionOnce(this, 0, -15);
-					if (vel.y < 0 && hit?.gameObject is Wall wall && !wall.topWall) {
-						changeState(new SparkMClimbState(hit.getHitPointSafe()));
-					}
-				}
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Dash, player)) {
+			if (changeState(new SparkMDashPunchState())) return true;
+		}
+		if (shootPressed()) {
+			if (changeState(new SparkMPunchState())) return true;
+		}
+		if (specialPressed() && grounded) {
+			if (ammo >= maxAmmo) {
+				deductAmmo(maxAmmo);
+				changeState(getShootState());
+				return true;
 			}
 		}
+		if (!grounded && input.isHeld(Control.Up, player)) {
+			CollideData? hit = Global.level.checkTerrainCollisionOnce(this, 0, -28);
+			if (vel.y < 0 && hit?.gameObject is Wall) {
+				changeState(new SparkMClimbState(hit.getHitPointSafe()));
+			}
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -186,15 +192,21 @@ public class SparkMPunchWeapon : Weapon {
 #region states
 public class SparkMPunchState : MaverickState {
 	public float dustTime;
+	public bool soundPlayed;
+
 	public SparkMPunchState() : base("punch") {
 	}
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
+
+		if (maverick.frameIndex >= 1 && !soundPlayed) {
+			maverick.playSound("punch2", sendRpc: true);
+			soundPlayed = true;
+		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -202,39 +214,39 @@ public class SparkMPunchState : MaverickState {
 public class SparkMDashPunchState : MaverickState {
 	public float dustTime;
 	public SparkMDashPunchState() : base("dash_punch") {
+		enterSound = "dash";
 	}
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		var move = new Point(250 * maverick.xDir, 0);
-
-		var hitGround = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 5, 20);
-		if (hitGround == null) {
-			maverick.changeState(new MIdle());
-			return;
-		}
 
 		var hitWall = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 2, -5);
 		if (hitWall?.isSideWallHit() == true) {
 			maverick.playSound("crash", sendRpc: true);
 			maverick.shakeCamera(sendRpc: true);
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 
 		maverick.move(move);
 
 		if (stateTime > 0.6) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 
 		dustTime += Global.spf;
 		if (dustTime > 0.1) {
 			dustTime = 0;
-			new Anim(maverick.pos.addxy(0, -4), "dust", maverick.xDir, player.getNextActorNetId(), true, sendRpc: true);
+			if (maverick.grounded) {
+				new Anim(
+					maverick.pos.addxy(0, -4),
+					"dust", maverick.xDir, player.getNextActorNetId(),
+					true, sendRpc: true
+				);
+			}
 		}
 	}
 }
@@ -244,13 +256,13 @@ public class SparkMClimbState : MaverickState {
 	float climbSpeed = 100;
 	public SparkMClimbState(Point hitPoint) : base("climb") {
 		this.hitPoint = hitPoint;
+		attackCtrl = true;
 		aiAttackCtrl = true;
 		canBeCanceled = false;
 	}
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (input.isPressed(Control.Jump, player) || input.isPressed(Control.Down, player)) {
 			maverick.changeState(new MFall());
@@ -314,7 +326,6 @@ public class SparkMFrozenState : MaverickState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (maverick.frameIndex >= 1 && !once) {
 			once = true;
@@ -322,7 +333,7 @@ public class SparkMFrozenState : MaverickState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 
@@ -332,3 +343,24 @@ public class SparkMFrozenState : MaverickState {
 	}
 }
 #endregion
+
+public class SparkMandrillWeapon : MaverickWeapon {
+	public static SparkMandrillWeapon netWeapon = new();
+
+	public SparkMandrillWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.SparkMandrill;
+		weaponSlotIndex = 67;
+		displayName = "Spark Mandrill";
+	}
+	
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new SparkMandrill(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

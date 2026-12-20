@@ -359,12 +359,12 @@ public class GoliathDragged : CharState {
 	public override void update() {
 		base.update();
 
-		var goliathDash = goliath.rideArmorState as RADash;
-		if (goliathDash == null || !goliath.isAttacking()) {
+		bool goliathDash = !goliath.isDashing && goliath.grounded;
+		if (!goliathDash) {
 			character.changeToIdleOrFall();
 			return;
 		}
 
-		character.move(goliathDash.getDashVel());
+		character.move(new Point(goliath.deltaPos.x, 0));
 	}
 }

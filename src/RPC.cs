@@ -99,6 +99,7 @@ public class RPC {
 	public static RpcDeflect deflect = new();
 	public static RpcUpdateMaxTime updateMaxTime = new();
 	public static RpcReviveSigma reviveSigma = new();
+	public static RPCSyncEAltRound syncEAltRound = new();
 
 	public static RPC[] templates = {
 		// Strings.
@@ -160,6 +161,7 @@ public class RPC {
 		resetFlags,
 		sendKillFeedEntry,
 		syncControlPoints,
+		syncEAltRound,
 		// XOD Only stuff.
 		decShieldAmmo,
 		axlShoot,
@@ -457,12 +459,12 @@ public class RPCApplyDamage : RPC {
 }
 
 public class BackloggedDamage {
-	public ushort actorId;
+	public ushort netId;
 	public int meleeId;
 	public Action<Actor?, int> damageAction;
 	public float time;
 	public BackloggedDamage(ushort actorId, int meleeId, Action<Actor?, int> damageAction) {
-		this.actorId = actorId;
+		this.netId = actorId;
 		this.meleeId = meleeId;
 		this.damageAction = damageAction;
 
@@ -950,115 +952,6 @@ public class RPCReflectProj : RPC {
 	}
 }
 
-public class RPCJoinLateRequest : RPC {
-	public RPCJoinLateRequest() {
-		netDeliveryMethod = NetDeliveryMethod.ReliableOrdered;
-		isPreUpdate = true;
-		toHostOnly = true;
-	}
-
-	public override void invoke(params byte[] arguments) {
-		var serverPlayer = Helpers.deserialize<ServerPlayer>(arguments);
-
-		Global.level.addPlayer(serverPlayer, true);
-		/*
-		foreach (var player in Global.level.players) {
-			player.charNetId = null;
-			if (player.character != null) {
-				//player.charNetId = player.character.netId;
-				player.charXPos = player.character.pos.x;
-				player.charYPos = player.character.pos.y;
-				player.charXDir = player.character.xDir;
-				//player.charRollingShieldNetId = player.character.chargedRollingShieldProj?.netId;
-			}
-		}
-		*/
-
-		var controlPoints = new List<ControlPointResponseModel>();
-		foreach (var cp in Global.level.controlPoints) {
-			controlPoints.Add(new ControlPointResponseModel() {
-				alliance = cp.alliance,
-				num = cp.num,
-				locked = cp.locked,
-				captured = cp.captured,
-				captureTime = cp.captureTime
-			});
-		}
-
-		var magnetMines = new List<MagnetMineResponseModel>();
-		foreach (var go in Global.level.gameObjects) {
-			var magnetMine = go as MagnetMineProj;
-			if (magnetMine != null && magnetMine.netId != null && magnetMine.player != null) {
-				magnetMines.Add(new MagnetMineResponseModel() {
-					x = magnetMine.pos.x,
-					y = magnetMine.pos.y,
-					netId = magnetMine.netId.Value,
-					playerId = magnetMine.player.id
-				});
-			}
-		}
-
-		var turrets = new List<TurretResponseModel>();
-		foreach (var go in Global.level.gameObjects) {
-			var turret = go as RaySplasherTurret;
-			if (turret != null && turret.netId != null && turret.netOwner != null) {
-				turrets.Add(new TurretResponseModel() {
-					x = turret.pos.x,
-					y = turret.pos.y,
-					netId = turret.netId.Value,
-					playerId = turret.netOwner.id
-				});
-			}
-		}
-
-		var joinLateResponseModel = new JoinLateResponseModel() {
-			players = Global.level.players.Select(p => new PlayerPB(p)).ToList(),
-			newPlayer = serverPlayer,
-			controlPoints = controlPoints,
-			magnetMines = magnetMines,
-			turrets = turrets
-		};
-
-		Global.serverClient?.rpc(RPC.joinLateResponse, Helpers.serialize(joinLateResponseModel));
-	}
-}
-
-public class RPCJoinLateResponse : RPC {
-	public RPCJoinLateResponse() {
-		netDeliveryMethod = NetDeliveryMethod.ReliableOrdered;
-		levelless = true;
-		allowBreakMtuLimit = true;
-	}
-
-	public override void invoke(params byte[] arguments) {
-		JoinLateResponseModel? joinLateResponseModel = null;
-		try {
-			joinLateResponseModel = Helpers.deserialize<JoinLateResponseModel>(arguments);
-		} catch {
-			try {
-				Logger.logEvent(
-					"error",
-					"Bad joinLateResponseModel bytes. name: " +
-					Options.main.playerName + ", match: " + Global.level?.server?.name +
-					", bytes: " + arguments.ToString()
-				);
-				//Console.Write(message); 
-			} catch { }
-			throw;
-		}
-
-		// Original requester
-		if (Global.serverClient.serverPlayer.id == joinLateResponseModel.newPlayer.id) {
-			Global.level.joinedLateSyncPlayers(joinLateResponseModel.players);
-			Global.level.joinedLateSyncControlPoints(joinLateResponseModel.controlPoints);
-			Global.level.joinedLateSyncMagnetMines(joinLateResponseModel.magnetMines);
-			Global.level.joinedLateSyncTurrets(joinLateResponseModel.turrets);
-		} else {
-			Global.level.addPlayer(joinLateResponseModel.newPlayer, true);
-		}
-	}
-}
-
 public class RPCUpdateStarted : RPC {
 	public RPCUpdateStarted() {
 		netDeliveryMethod = NetDeliveryMethod.ReliableOrdered;
@@ -1496,16 +1389,41 @@ public class RPCPeriodicHostSync : RPC {
 	}
 }
 
+
 public class RPCUpdatePlayer : RPC {
 	public RPCUpdatePlayer() {
 		netDeliveryMethod = NetDeliveryMethod.Unreliable;
 		isServerMessage = true;
 	}
 
-	public void sendRpc(int playerId, int kills, int deaths) {
-		byte[] killsBytes = BitConverter.GetBytes((ushort)kills);
-		byte[] deathBytes = BitConverter.GetBytes((ushort)deaths);
-		Global.serverClient?.rpc(this, (byte)playerId, killsBytes[0], killsBytes[1], deathBytes[0], deathBytes[1]);
+	public void altInvoke(Server server, byte[] args) {
+		int playerId = args[0];
+		int score = args[1];
+		int kills = args[2];
+		int deaths = args[3];
+		int assists = args[4];
+		ServerPlayer? serverPlayer = server.players.FirstOrDefault(p => p.id == playerId);
+		if (serverPlayer == null) {
+			return;
+		}
+		serverPlayer.score = score;
+		serverPlayer.kills = kills;
+		serverPlayer.deaths = deaths;
+		serverPlayer.assists = assists;
+	}
+
+	public void sendRpc(Player player) {
+		if (Global.serverClient == null) {
+			return;
+		}
+		byte[] data = [
+			(byte)player.id,
+			(byte)player.score,
+			(byte)player.kills,
+			(byte)player.deaths,
+			(byte)player.assists,
+		];
+		Global.serverClient.rpc(this, data);
 	}
 }
 
@@ -1580,7 +1498,7 @@ public class RPCHeal : RPC {
 		IDamagable? damagable = actor as IDamagable;
 		if (damagable != null) {
 			if (actor.ownedByLocalPlayer) {
-				damagable.heal(player, healAmount, allowStacking: true, drawHealText: true);
+				damagable.heal(player, healAmount);
 			}
 		}
 	}
@@ -1895,7 +1813,7 @@ public class RPCCreditPlayerKillMaverick : RPC {
 		victim?.creditMaverickKill(killer, assister, weaponIndex);
 	}
 
-	public void sendRpc(Player killer, Player assister, Maverick victim, int? weaponIndex) {
+	public void sendRpc(Player? killer, Player? assister, Maverick victim, int? weaponIndex) {
 		if (killer == null) return;
 		if (victim?.netId == null) return;
 
@@ -1929,8 +1847,8 @@ public class RPCCreditPlayerKillVehicle : RPC {
 		int? weaponIndex = null;
 		if (arguments.Length >= 5) weaponIndex = arguments[4];
 
-		Player killer = Global.level.getPlayerById(killerId);
-		Player assister = Global.level.getPlayerById(assisterId);
+		Player? killer = Global.level.getPlayerById(killerId);
+		Player? assister = Global.level.getPlayerById(assisterId);
 		Actor? victim = Global.level.getActorByNetId(victimNetId, true);
 
 		if (victim is RideArmor ra) {
@@ -1999,11 +1917,10 @@ public class RPCCheckRAEnter : RPC {
 
 	public override void invoke(params byte[] arguments) {
 		int playerId = arguments[0];
-		ushort raNetId = BitConverter.ToUInt16(new byte[] { arguments[1], arguments[2] }, 0);
+		ushort raNetId = BitConverter.ToUInt16([arguments[1], arguments[2]]);
 		int neutralId = arguments[3];
-		int raNum = arguments[4];
 
-		Player player = Global.level.getPlayerById(playerId);
+		Player? player = Global.level.getPlayerById(playerId);
 		if (player == null) {
 			return;
 		}
@@ -2011,17 +1928,25 @@ public class RPCCheckRAEnter : RPC {
 		if (ra == null) {
 			return;
 		}
-		if (ra.isNeutral && ra.ownedByLocalPlayer && !ra.claimed && ra.character == null) {
-			ra.claimed = true;
-			RPC.raEnter.sendRpc(player.id, ra.netId, neutralId, raNum);
+		if (ra.neutralId == neutralId && ra.ownedByLocalPlayer &&
+			!ra.neutralClaimed && ra.shutdown
+		) {
+			ra.neutralClaimed = true;
+			ra.enterCooldown = 12;
+			raEnter.sendRpc(player, ra);
 		}
 	}
 
-	public void sendRpc(int playerId, ushort? raNetId, int? neutralId, int raNum) {
-		if (raNetId == null) return;
-		if (neutralId == null) return;
-		byte[] netIdBytes = BitConverter.GetBytes(raNetId.Value);
-		Global.serverClient?.rpc(this, (byte)playerId, netIdBytes[0], netIdBytes[1], (byte)neutralId, (byte)raNum);
+	public void sendRpc(Player player, RideArmor rideArmor) {
+		if (rideArmor.netId == null || rideArmor.neutralId == null) {
+			return;
+		}
+		byte[] netIdBytes = BitConverter.GetBytes(rideArmor.netId.Value);
+		Global.serverClient?.rpc(
+			this, (byte)player.id,
+			netIdBytes[0], netIdBytes[1],
+			(byte)rideArmor.neutralId
+		);
 	}
 }
 
@@ -2032,34 +1957,47 @@ public class RPCRAEnter : RPC {
 
 	public override void invoke(params byte[] arguments) {
 		int playerId = arguments[0];
-
-		Player player = Global.level.getPlayerById(playerId);
-		if (player == null) return;
-
-		ushort oldRaNetId = BitConverter.ToUInt16(new byte[] { arguments[1], arguments[2] }, 0);
-		int neutralId = arguments[3];
+		Player? player = Global.level.getPlayerById(playerId);
+		if (player == null) {
+			return;
+		}
+		ushort oldRaNetId = BitConverter.ToUInt16(arguments[1..3]);
+		byte neutralId = arguments[3];
 		int raNum = arguments[4];
 
-		if (player.ownedByLocalPlayer && player.character != null) {
-			RideArmor? oldRa = Global.level.getActorByNetId(oldRaNetId) as RideArmor;
-			Point pos = player.character.pos;
-			RideArmor ra = new RideArmor(player, pos, raNum, neutralId, player.getNextActorNetId(), true, sendRpc: true);
-
-			float oldRaHealth = ra.health;
-			if (oldRa != null) {
-				pos = oldRa.pos;
-				oldRaHealth = oldRa.health;
-				oldRa.destroySelf(doRpcEvenIfNotOwned: true);
-			}
-			ra.health = oldRaHealth;
-			ra.putCharInRideArmor(player.character);
+		if (!player.ownedByLocalPlayer || player.character == null) {
+			return;
+		}
+		RideArmor? oldRa = Global.level.getActorByNetId(oldRaNetId) as RideArmor;
+		Point pos = player.character.pos;
+		RideArmor ra = RideArmor.createFromType(
+			raNum, pos, player, false, player.getNextActorNetId(), neutralId, sendRpc: true
+		);
+		if (oldRa != null) {
+			ra.isPenta = oldRa.isPenta;
+			ra.pos = oldRa.pos;
+			ra.xDir = oldRa.xDir;
+			ra.health = oldRa.health;
+			oldRa.destroySelf(doRpcEvenIfNotOwned: true);
+		}
+		if (ra.isPenta) {
+			ra.setPlatform(player.character);
+		} else {
+			ra.setPilot(player.character);
 		}
 	}
 
-	public void sendRpc(int playerId, ushort? oldRaNetId, int neutralId, int raNum) {
-		if (oldRaNetId == null) return;
-		byte[] netIdBytes = BitConverter.GetBytes(oldRaNetId.Value);
-		Global.serverClient?.rpc(this, (byte)playerId, netIdBytes[0], netIdBytes[1], (byte)neutralId, (byte)raNum);
+	public void sendRpc(Player player, RideArmor rideArmor) {
+		if (rideArmor.netId == null || rideArmor.neutralId == null) {
+			return;
+		}
+		byte[] netIdBytes = BitConverter.GetBytes(rideArmor.netId ?? throw new NullReferenceException());
+		Global.serverClient?.rpc(
+			this, (byte)player.id,
+			netIdBytes[0], netIdBytes[1],
+			(byte)rideArmor.neutralId,
+			(byte)rideArmor.raNum
+		);
 	}
 }
 
@@ -2073,8 +2011,10 @@ public class RPCCheckRCEnter : RPC {
 		ushort rcNetId = BitConverter.ToUInt16(new byte[] { arguments[1], arguments[2] }, 0);
 		int neutralId = arguments[3];
 
-		Player player = Global.level.getPlayerById(playerId);
-		if (player == null) return;
+		Player? player = Global.level.getPlayerById(playerId);
+		if (player == null) {
+			return;
+		}
 		RideChaser? rc = Global.level.getActorByNetId(rcNetId) as RideChaser;
 		if (rc == null) {
 			return;
@@ -2101,9 +2041,10 @@ public class RPCRCEnter : RPC {
 	public override void invoke(params byte[] arguments) {
 		int playerId = arguments[0];
 
-		Player player = Global.level.getPlayerById(playerId);
-		if (player == null) return;
-
+		Player? player = Global.level.getPlayerById(playerId);
+		if (player == null) {
+			return;
+		}
 		ushort oldRcNetId = BitConverter.ToUInt16(new byte[] { arguments[1], arguments[2] }, 0);
 		int neutralId = arguments[3];
 
@@ -2238,6 +2179,36 @@ public class RPCResetFlag : RPC {
 
 	public void sendRpc() {
 		Global.serverClient?.rpc(RPC.resetFlags);
+	}
+}
+
+public class RPCSyncEAltRound : RPC {
+	public RPCSyncEAltRound() {
+		netDeliveryMethod = NetDeliveryMethod.ReliableOrdered;
+		isString = true;
+	}
+
+	public override void invoke(string message) {
+		var response = JsonConvert.DeserializeObject<RPCMatchOverResponse>(message);
+		if (response == null) {
+			return;
+		}
+		if (Global.level.gameMode is TeamElimAlt tealt) {
+			tealt.addResult(response);
+			return;
+		}
+		if (Global.level.gameMode is ElimAlt ealt) {
+			ealt.addResult(response);
+			return;
+		}
+	}
+
+	public void sendRpc(RPCMatchOverResponse response) {
+		if (Global.serverClient == null) {
+			return;
+		}
+		string msg = JsonConvert.SerializeObject(response);
+		Global.serverClient.rpc(this, msg);
 	}
 }
 

@@ -101,7 +101,7 @@ public class BlackArrowProj : Projectile {
 
 		if (ownedByLocalPlayer) {
 				target = Global.level.getClosestTarget(pos, damager.owner.alliance, true);
-				if (!Global.level.gameObjects.Contains(target)) {
+				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
 				if (target != null) {
@@ -251,7 +251,7 @@ public class WindCutterProj : Projectile {
 
 		if (!targetHit) {
 			target = Global.level.getClosestTarget(pos, damager.owner.alliance, true);
-			if (!Global.level.gameObjects.Contains(target)) {
+			if (!Global.level.hasGameObject(target)) {
 				target = null;
 			}
 		} else {

@@ -30,7 +30,7 @@ public static class Extensions {
 
 	public static T PopFirst<T>(this List<T> list) {
 		if (list.Count == 0) {
-			return default(T);
+			return default(T)!;
 		}
 		T item = list[0];
 		list.RemoveAt(0);
@@ -39,7 +39,7 @@ public static class Extensions {
 
 	public static T Pop<T>(this List<T> list) {
 		if (list.Count == 0) {
-			return default(T);
+			return default(T)!;
 		}
 		T item = list[list.Count - 1];
 		list.RemoveAt(list.Count - 1);
@@ -300,5 +300,26 @@ public class ProtectedIntMap<TKey> : Dictionary<TKey, (int valMul, int val)> whe
 
 	public int quickVal(TKey key) {
 		return base[key].val;
+	}
+}
+
+public class NullDir<TKey, TValue> : Dictionary<TKey, TValue>
+	where TKey : notnull
+	where TValue : struct
+{
+	public new TValue? this[TKey key] {
+		get {
+			if (!ContainsKey(key)) {
+				return null;
+			}
+			return base[key];
+		}
+		set {
+			if (value == null) {
+				if (ContainsKey(key)) { Remove(key); }
+				return;
+			}
+			base[key] = value.Value;
+		}
 	}
 }

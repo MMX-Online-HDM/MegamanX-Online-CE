@@ -199,7 +199,7 @@ public class SpiralMagnumProj : Projectile {
 		isHyper = axl?.isWhiteAxl() == true;
 		isScoped = type == 1;
 		maxTime = float.MaxValue;
-		maxDist = Global.screenW / 2;
+		maxDist = 112;
 		if (isHyper) {
 			maxDist *= 2;
 		}
@@ -217,7 +217,7 @@ public class SpiralMagnumProj : Projectile {
 
 	public bool playZing() {
 		if (playedSoundOnce) return false;
-		var mainCharPos = new Point(Global.level.camCenterX, Global.level.camCenterY);
+		var mainCharPos = new Point(Global.level.camera.centerX, Global.level.camera.centerY);
 		var ownerChar = owner?.character;
 		if (Global.level.mainPlayer?.character != null && Global.level.mainPlayer.character == ownerChar) return false;
 		if (ownerChar != null && ownerChar.getCenterPos().distanceTo(mainCharPos) < Global.screenW / 2) return false;
@@ -531,23 +531,6 @@ public class SniperMissileProj : Projectile, IDamagable {
 
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return owner.alliance != damagerAlliance;
-	}
-
-	public bool isInvincible(Player attacker, int? projId) {
-		return false;
-	}
-
-	public bool canBeHealed(int healerAlliance) {
-		return owner.alliance == healerAlliance;
-	}
-
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-		health += healAmount;
-		if (health > maxHealth) health = maxHealth;
-	}
-
-	public bool isPlayableDamagable() {
-		return false;
 	}
 }
 

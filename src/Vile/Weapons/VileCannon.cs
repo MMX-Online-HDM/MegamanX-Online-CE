@@ -20,6 +20,9 @@ public class VileCannon : Weapon {
 		weaponSlotIndex = 43;
 		isStream = true;
 	}
+
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
+
 	public override void vileShoot(Vile vile) {
 		if (shootCooldown > 0 || vile.energy.ammo < vileAmmoUsage) {
 			return;
@@ -442,7 +445,7 @@ public class VileCannon : Weapon {
 
 public class CannonAttack : CharState {
 	bool isGizmo;
-	public Vile vile = null!;
+	public Vile vile = null;
 	public CannonAttack(bool isGizmo, bool grounded) : base(getSprite(isGizmo, grounded)) {
 		useDashJumpSpeed = true;
 		this.isGizmo = isGizmo;

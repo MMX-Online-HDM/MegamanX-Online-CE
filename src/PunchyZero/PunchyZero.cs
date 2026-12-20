@@ -795,6 +795,9 @@ public class PunchyZero : Character {
 		base.render(x, y);
 	}
 
+	public override (string, int) getBaseHpSprite() => ("hud_health_base", 1);
+	public override Weapon? getHudWeapon() => gigaAttack;
+
 	public override List<byte> getCustomActorNetData() {
 		List<byte> customData = base.getCustomActorNetData();
 		customData.Add((byte)MathF.Floor(gigaAttack.ammo));
@@ -851,7 +854,7 @@ public class PunchyZero : Character {
 		if (grounded && isTargetInAir && charState.attackCtrl && isTargetClose && !isInvulnerable()) {
 			changeState(new PZeroShoryuken(), true);
 		}
-		int ZKattack = Helpers.randomRange(0, 6);
+		int ZKattack = Helpers.randomRange(0, 10);
 		if (!isInvulnerable() && charState is not LadderClimb && aiAttackCooldown <= 0 && charState.attackCtrl) {
 			switch (ZKattack) {
 				case 0 when grounded && isFacingTarget && isTargetClose:
@@ -875,19 +878,29 @@ public class PunchyZero : Character {
 				case 6 when charState is Jump or Fall && isTargetClose:
 					changeState(new PZeroKick(), true);
 					break;
+				case 6 when isAwakened && hadangekiCooldown == 0:
+					changeState(new PunchyZeroHadangeki(), true);
+					break;
+				case 7 when isGenmuZero && genmureiCooldown == 0 && grounded && Helpers.randomRange(0, 5) == 1:
+					changeState(new PunchyZeroGenmureiState(), true);
+					break;
 			}
 			aiAttackCooldown = 10;
 		}
 		base.aiAttack(target);
 	}
+
 	public override void aiUpdate(Actor? target) {
 		base.aiUpdate(target);
+
 		if (sprite.name == "zero_fall_shoot" && grounded) {
 			changeToIdleOrFall();
 		}
-		if (target != null && charState is not PZeroShoryuken && !charState.normalCtrl)
+		if (target != null && charState.normalCtrl && canTurn() && charState is not Run and not Dash and not AirDash) {
 			turnToPos(target.getCenterPos());
+		}
 	}
+
 	public override void aiDodge(Actor? target) {
 		foreach (GameObject gameObject in getCloseActors(48, true, false, false)) {
 			if (gameObject is Projectile proj && proj.damager.owner.alliance != player.alliance && charState.attackCtrl) {

@@ -109,10 +109,6 @@ public class BirdMechaniloidProj : Projectile, IDamagable {
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return damager.owner.alliance != damagerAlliance;
 	}
-
-	public bool isInvincible(Player attacker, int? projId) { return false; }
-	public bool canBeHealed(int healerAlliance) { return false; }
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) { }
 	public bool isPlayableDamagable() { return true; }
 
 	public override void onDestroy() {
@@ -141,14 +137,22 @@ public class Mechaniloid : Actor, IDamagable {
 		return "sigma2_fish";
 	}
 
-	public Mechaniloid(Point pos, Player player, int xDir, MechaniloidWeapon weapon, MechaniloidType type, ushort netId, bool ownedByLocalPlayer, bool rpc = false) :
-		base(getSpriteFromType(type), pos, netId, ownedByLocalPlayer, false) {
+	public Mechaniloid(
+		Point pos, Player player, int xDir,
+		MechaniloidWeapon weapon, MechaniloidType type,
+		ushort netId, bool ownedByLocalPlayer, bool rpc = false
+	) : base(
+		getSpriteFromType(type), pos, netId, ownedByLocalPlayer, false
+	) {
 		this.xDir = xDir;
 		this.baseSprite = sprite.name;
 		this.type = type;
 		this.weapon = weapon;
 
 		useFrameProjs = true;
+		cleanUpOnPlayerLeave = true;
+		splashable = true;
+		gravityWellable = true;
 
 		if (type == MechaniloidType.Tank) {
 			speed = 100;
@@ -190,8 +194,9 @@ public class Mechaniloid : Actor, IDamagable {
 		rightPatrolX = pos.x + 150;
 
 		netOwner = player;
+		cActorId = CActorIds.ViralSigmaMechaniloidPlaceholder;
 		if (rpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 	}
 
@@ -409,11 +414,12 @@ public class Mechaniloid : Actor, IDamagable {
 		return false;
 	}
 
+	public bool canBeHealed() => health < maxHealth;
 	public bool canBeHealed(int healerAlliance) {
 		return netOwner.alliance == healerAlliance && health < maxHealth;
 	}
 
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
+	public void heal(Player healer, float healAmount, bool drawHealText = true) {
 		health += healAmount;
 		if (drawHealText && healer != netOwner && ownedByLocalPlayer) {
 			addDamageTextHelper(netOwner, -healAmount, 16, sendRpc: true);

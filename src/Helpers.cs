@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text;
 using ProtoBuf;
 using SFML.Graphics;
@@ -331,6 +330,19 @@ public class Helpers {
 		}
 
 		return to360(angle);
+	}
+
+	public static float lerpBAngle(float current, float dest, float speed) {
+		float delta = (dest - current) % 256;
+		if (delta > 128) {
+            delta -= 256;
+		} else if (delta < -128) {
+            delta += 256;
+		}
+		if (Math.Abs(delta) <= speed) {
+			return to256(dest);
+		}
+		return to256(current + Math.Sign(delta) * speed);
 	}
 
 	public static float to360(float angle) {

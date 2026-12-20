@@ -58,6 +58,8 @@ public class MechMenuWeapon : Weapon {
 }
 
 public class MechPunchWeapon : Weapon {
+	public static MechPunchWeapon netWeapon = new();
+
 	public MechPunchWeapon() : base() {
 		index = (int)WeaponIds.MechPunch;
 		killFeedIndex = 18;
@@ -65,6 +67,8 @@ public class MechPunchWeapon : Weapon {
 }
 
 public class MechKangarooPunchWeapon : Weapon {
+	public static MechKangarooPunchWeapon netWeapon = new();
+
 	public MechKangarooPunchWeapon() : base() {
 		index = (int)WeaponIds.MechKangarooPunch;
 		killFeedIndex = 49;
@@ -72,6 +76,8 @@ public class MechKangarooPunchWeapon : Weapon {
 }
 
 public class MechGoliathPunchWeapon : Weapon {
+	public static MechGoliathPunchWeapon netWeapon = new();
+
 	public MechGoliathPunchWeapon() : base() {
 		index = (int)WeaponIds.MechGoliathPunch;
 		killFeedIndex = 57;
@@ -79,6 +85,8 @@ public class MechGoliathPunchWeapon : Weapon {
 }
 
 public class MechDevilBearPunchWeapon : Weapon {
+	public static MechDevilBearPunchWeapon netWeapon = new();
+
 	public MechDevilBearPunchWeapon() : base() {
 		index = (int)WeaponIds.MechDevilBearPunch;
 		killFeedIndex = 176;
@@ -86,13 +94,17 @@ public class MechDevilBearPunchWeapon : Weapon {
 }
 
 public class MechStompWeapon : Weapon {
+	public static MechStompWeapon netWeapon = new();
+
 	public MechStompWeapon() : base() {
 		index = (int)WeaponIds.MechStomp;
 		killFeedIndex = 19;
 	}
 }
 
-public class MechKangarooStompWeapon : Weapon {
+public class MechKangarooStompWeapon : Weapon {	
+	public static MechStompWeapon netWeapon = new();
+
 	public MechKangarooStompWeapon() : base() {
 		index = (int)WeaponIds.MechKangarooStomp;
 		killFeedIndex = 58;
@@ -100,6 +112,8 @@ public class MechKangarooStompWeapon : Weapon {
 }
 
 public class MechFrogStompWeapon : Weapon {
+	public static MechFrogStompWeapon netWeapon = new();
+
 	public MechFrogStompWeapon() : base() {
 		index = (int)WeaponIds.MechFrogStomp;
 		killFeedIndex = 51;
@@ -135,6 +149,8 @@ public class MechFrogStompShockwave : Projectile {
 }
 
 public class MechHawkStompWeapon : Weapon {
+	public static MechHawkStompWeapon netWeapon = new();
+
 	public MechHawkStompWeapon() : base() {
 		index = (int)WeaponIds.MechHawkStomp;
 		killFeedIndex = 59;
@@ -142,6 +158,8 @@ public class MechHawkStompWeapon : Weapon {
 }
 
 public class MechGoliathStompWeapon : Weapon {
+	public static MechGoliathStompWeapon netWeapon = new();
+
 	public MechGoliathStompWeapon() : base() {
 		index = (int)WeaponIds.MechGoliathStomp;
 		killFeedIndex = 60;
@@ -149,6 +167,8 @@ public class MechGoliathStompWeapon : Weapon {
 }
 
 public class MechDevilBearStompWeapon : Weapon {
+	public static MechDevilBearStompWeapon netWeapon = new();
+
 	public MechDevilBearStompWeapon() : base() {
 		index = (int)WeaponIds.MechDevilBearStomp;
 		killFeedIndex = 177;
@@ -156,6 +176,8 @@ public class MechDevilBearStompWeapon : Weapon {
 }
 
 public class MechChainChargeWeapon : Weapon {
+	public static MechChainChargeWeapon netWeapon = new();
+
 	public MechChainChargeWeapon() : base() {
 		index = (int)WeaponIds.MechChainCharge;
 		killFeedIndex = 49;
@@ -163,6 +185,8 @@ public class MechChainChargeWeapon : Weapon {
 }
 
 public class MechChainWeapon : Weapon {
+	public static MechChainWeapon netWeapon = new();
+
 	public MechChainWeapon() : base() {
 		index = (int)WeaponIds.MechChain;
 		killFeedIndex = 49;
@@ -170,19 +194,28 @@ public class MechChainWeapon : Weapon {
 }
 
 public class MechMissileWeapon : Weapon {
+	public static MechMissileWeapon netWeapon = new();
+
 	public MechMissileWeapon() : base() {
 		index = (int)WeaponIds.MechMissile;
 		killFeedIndex = 50;
 	}
 }
 
-public class MechMissileProj : Projectile, IDamagable {
+public class RAHawkMissile : Projectile, IDamagable {
 	public Character? target;
 	public float smokeTime = 0;
 	public bool isDown;
-	public MechMissileProj(Weapon weapon, Point pos, int xDir, bool isDown, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 400, 2, player, "hawk_missile", 0, 0f, netProjId, player.ownedByLocalPlayer) {
-		projId = (int)ProjIds.MechMissile;
+	public RAHawkMissile(
+		Point pos, int xDir, Actor owner, bool isDown, ushort? netId,
+		bool sendRpc = false, Player? altPlayer = null
+	) : base(
+		pos, xDir, owner, "ra_hawk_missile", netId, altPlayer
+	) {
+		weapon = MechMissileWeapon.netWeapon;
+		vel.x = 400 * xDir;
+		damager.damage = 2;
+		projId = (int)ProjIds.RAHawkMissile;
 		maxTime = 0.5f;
 		fadeOnAutoDestroy = true;
 		fadeSprite = "explosion";
@@ -190,15 +223,20 @@ public class MechMissileProj : Projectile, IDamagable {
 		reflectableFBurner = true;
 		this.isDown = isDown;
 		if (isDown) {
-			this.xDir = 1;
-			angle = 90;
+			angle = 90 * xDir;
 			vel.x = 0;
 			vel.y = 400;
 		}
-
-		if (rpc) {
-			rpcCreate(pos, player, netProjId, xDir);
+		if (sendRpc) {
+			rpcCreate(pos, owner, ownerPlayer, netId, xDir, (byte)(isDown ? 1 : 0));
 		}
+	}
+
+	[RPCCreateProj(ProjIds.RAHawkMissile)]
+	public static Projectile rpcInvoke(ProjParameters args) {
+		return new RAHawkMissile(
+			args.pos, args.xDir, args.owner, args.extraData[0] == 1, args.netId, altPlayer: args.player
+		);
 	}
 
 	public override void preUpdate() {
@@ -225,21 +263,6 @@ public class MechMissileProj : Projectile, IDamagable {
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return damager.owner.alliance != damagerAlliance;
 	}
-
-	public bool isInvincible(Player attacker, int? projId) {
-		return false;
-	}
-
-	public bool canBeHealed(int healerAlliance) {
-		return false;
-	}
-
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-	}
-
-	public bool isPlayableDamagable() {
-		return false;
-	}
 }
 
 public class MechTorpedoWeapon : Weapon {
@@ -253,7 +276,7 @@ public class MechTorpedoWeapon : Weapon {
 
 public class MechChainProj : Projectile {
 	public MechChainProj(Weapon weapon, Point pos, int xDir, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 0, 3, player, "kangaroo_chain_proj", Global.defFlinch, 0.5f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 0, 3, player, "ra_kangaroo_chain_proj", Global.defFlinch, 0.5f, netProjId, player.ownedByLocalPlayer) {
 		projId = (int)ProjIds.MechChain;
 
 		destroyOnHit = false;
@@ -271,6 +294,8 @@ public class MechChainProj : Projectile {
 }
 
 public class MechBusterWeapon : Weapon {
+	public static MechBusterWeapon netWeapon = new();
+
 	public MechBusterWeapon() : base() {
 		index = (int)WeaponIds.MechBuster;
 		weaponBarBaseIndex = 53;
@@ -281,7 +306,7 @@ public class MechBusterWeapon : Weapon {
 
 public class MechBusterProj : Projectile {
 	public MechBusterProj(Weapon weapon, Point pos, int xDir, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 200, 4, player, "goliath_proj", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 200, 4, player, "ra_minigoliath_proj", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
 		projId = (int)ProjIds.MechBuster;
 		maxTime = 0.75f;
 		if (rpc) {
@@ -294,7 +319,7 @@ public class MechBusterProj2 : Projectile {
 	int type = 0;
 	float startY;
 	public MechBusterProj2(Weapon weapon, Point pos, int xDir, int type, Player player, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, xDir, 200, 4, player, "goliath_proj2", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, xDir, 200, 4, player, "ra_minigoliath_proj2", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
 		maxTime = 0.75f;
 		projId = (int)ProjIds.MechBuster;
 		startY = pos.y;
@@ -316,14 +341,18 @@ public class MechBusterProj2 : Projectile {
 		changePos(new Point(pos.x, startY + offsetY));
 	}
 }
+
 public class TorpedoProjMech : Projectile, IDamagable {
 	public Actor? target;
 	public float smokeTime = 0;
 	public float maxSpeed = 150;
+	public bool homing = true;
+
 	public TorpedoProjMech(
-		Point pos, int xDir, Actor owner, Player player, ushort? netId, float? angle = null, bool rpc = false
+		Point pos, int xDir, Actor owner, ushort? netId, float? angle = null,
+		Player? altPlayer = null, bool sendRpc = false
 	) : base(
-		pos, xDir, owner, "frog_torpedo", netId, player	
+		pos, xDir, owner, "ra_frog_torpedo", netId, altPlayer	
 	) {
 		weapon = RideArmor.netWeapon;
 		damager.damage = 2;
@@ -339,17 +368,18 @@ public class TorpedoProjMech : Projectile, IDamagable {
 		if (angle != null) {
 			this.angle = angle.Value + (this.xDir == -1 ? 180 : 0);
 		}
-		if (rpc) {
+		if (sendRpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
 		}
 		canBeLocal = false;
 	}
+
 	public static Projectile rpcInvoke(ProjParameters args) {
 		return new TorpedoProjMech(
-			args.pos, args.xDir, args.owner, args.player, args.netId
+			args.pos, args.xDir, args.owner, args.netId, altPlayer: args.player
 		);
 	}
-	bool homing = true;
+
 	public void checkLandFrogTorpedo() {
 		if (!isUnderwater()) {
 			useGravity = true;
@@ -376,7 +406,7 @@ public class TorpedoProjMech : Projectile, IDamagable {
 		checkLandFrogTorpedo();
 		if (ownedByLocalPlayer && homing) {
 			if (target != null) {
-				if (!Global.level.gameObjects.Contains(target)) {
+				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
 			}
@@ -389,7 +419,9 @@ public class TorpedoProjMech : Projectile, IDamagable {
 				}
 			}
 			if (time >= 0.15) {
-				target = Global.level.getClosestTarget(pos, damager.owner.alliance, true, aMaxDist: Global.screenW * 0.75f);
+				target = Global.level.getClosestTarget(
+					pos, damager.owner.alliance, true, aMaxDist: 224
+				);
 			} else if (time < 0.15) {
 				//this.vel.x += this.xDir * Global.spf * 300;
 			}
@@ -442,16 +474,5 @@ public class TorpedoProjMech : Projectile, IDamagable {
 	}
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return damager.owner.alliance != damagerAlliance;
-	}
-	public bool isInvincible(Player attacker, int? projId) {
-		return false;
-	}
-	public bool canBeHealed(int healerAlliance) {
-		return false;
-	}
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-	}
-	public bool isPlayableDamagable() {
-		return false;
 	}
 }

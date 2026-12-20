@@ -14,10 +14,11 @@ public class BubbleCrab : Maverick {
 	float clawSoundTime;
 
 	public BubbleCrab(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		/*stateCooldowns = new() {
 			{ typeof(BCrabShieldStartState), new(45, true) }
@@ -29,10 +30,9 @@ public class BubbleCrab : Maverick {
 		weakWeaponId = WeaponIds.SpinWheel;
 		weakMaverickWeaponId = WeaponIds.WheelGator;
 
-		netActorCreateId = NetActorCreateId.BubbleCrab;
-		netOwner = player;
+		cActorId = CActorIds.SigmaBubbleCrab;
 		if (sendRpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
 		usesAmmo = true;
@@ -45,6 +45,13 @@ public class BubbleCrab : Maverick {
 		armorClass = ArmorClass.Light;
 		gameMavs = GameMavs.X2;
 		height = 28;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaBubbleCrab)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new BubbleCrab(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
@@ -61,13 +68,6 @@ public class BubbleCrab : Maverick {
 
 		if (!ownedByLocalPlayer) return;
 
-		if (sprite.name.Contains("jump_attack")) {
-			if (shield != null) {
-				shield.destroySelf();
-				shield = null;
-			}
-		}
-
 		if (shield != null) {
 			if (shield.destroyed) {
 				shield = null;
@@ -80,58 +80,72 @@ public class BubbleCrab : Maverick {
 		if (shield == null) {
 			rechargeAmmo(1);
 		}
-
-		bool floating = false;
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new BCrabShootState());
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(getSpecialState());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new BCrabClawState());
-				}
-			} else if (state is MJump || state is MFall) {
-				if (input.isPressed(Control.Dash, player)) {
-					changeState(new BCrabClawJumpState());
-				}
-			}
-
-			float floatY = -150;
-			if ((state is MJump || state is MFall) && !grounded) {
-				if (isUnderwater() && shield != null) {
-					if (input.isHeld(Control.Jump, player) && vel.y > floatY) {
-						vel.y = floatY;
-						if (state is MFall) {
-							floating = true;
-							changeSpriteFromName("jump", true);
-						}
-					}
-				} else {
-					if (lastFrameWasUnderwater && input.isHeld(Control.Jump, player) && input.isHeld(Control.Up, player)) {
-						vel.y = -425;
-					}
-				}
-			}
-		}
-
-		if (!floating && state is MFall && vel.y > 0) {
-			changeSpriteFromName("fall", true);
-		}
-
 		lastFrameWasUnderwater = isUnderwater() && shield != null;
 	}
-
-	public MaverickState? getSpecialState() {
-		if (shield == null && ammo >= 8) {
-			return new BCrabShieldStartState();
-		} else if (crabs.Count <= 3) {
-			removeCrabs();
-			return new BCrabSummonState();
-		} else {
-			return null;
+	
+	public override void postUpdate() {
+		base.postUpdate();
+		if (shield != null) {
+			shield.changePos(getCenterPos());
 		}
 	}
+
+	public override bool normalCtrl() {
+		bool floating = false;
+		float floatY = -2.5f * 60;
+
+		if (!grounded) {
+			if (isUnderwater() && shield != null) {
+				if (input.isHeld(Control.Jump, player) && vel.y > floatY) {
+					vel.y = floatY;
+					changeState(new MJump());
+					return true;
+				}
+			} else {
+				if (lastFrameWasUnderwater &&
+					input.isHeld(Control.Jump, player) &&
+					input.isHeld(Control.Up, player)
+				) {
+					vel.y = -7 * 60;
+				}
+			}
+		}
+		if (!floating && state is MFall && vel.y > 0 && sprite.name == getSprite("fall")) {
+			changeSpriteFromName("fall", true);
+		}
+		return base.normalCtrl();
+	}
+
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			changeState(new BCrabShootState());
+			return true;
+		} else if (input.isPressed(Control.Special1, player)) {
+			if (input.isHeld(Control.Down, player)) {
+				changeState(new BCrabSummonState());
+				return true;
+			}
+			changeState(getSpecialState());
+			return true;
+		} else if (input.isPressed(Control.Dash, player)) {
+			if (grounded) {
+				changeState(new BCrabClawState());
+			} else {
+				changeState(new BCrabClawJumpState());
+			}
+			return true;
+		}
+		return base.attackCtrl();
+	}
+
+	public MaverickState getSpecialState() {
+		if (shield == null && ammo >= 8) {
+			return new BCrabShieldStartState();
+		} else {
+			return new BCrabSummonState();
+		}
+	}
+
 	public void removeCrabs() {
 		if (crabs.Count >= 1) {
 			for (int i = crabs.Count - 1; i >= 0; i--) {
@@ -148,8 +162,8 @@ public class BubbleCrab : Maverick {
 	public override MaverickState[] strikerStates() {
 		return [
 			new BCrabShootState(),
-			//new BCrabSummonState(),
-			new BCrabClawState()
+			new BCrabClawState(),
+			new BCrabSummonState(),
 		];
 	}
 
@@ -163,15 +177,14 @@ public class BubbleCrab : Maverick {
 				new BCrabShieldStartState()
 			];
 		}
-		if (enemyDist <= 30) {
-			return [
-				new BCrabShootState(),
-				new BCrabClawState()
-			];
+		List<MaverickState> aiStates = [new BCrabShootState()];
+		if (enemyDist <= 60 && crabs.Count < 3) {
+			aiStates.Add(new BCrabSummonState());
 		}
-		return [
-			new BCrabShootState(),
-		];
+		if (enemyDist <= 30) {
+			aiStates.Add(new BCrabClawState());
+		}
+		return aiStates.ToArray();
 	}
 
 	// Melee IDs for attacks.
@@ -238,13 +251,13 @@ public class BCrabBubbleSplashProj : Projectile {
 		destroyOnHit = false;
 		if (rpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir,
-			 new byte[] { (byte)num, (byte)type}
+			 new byte[] { (byte)num, (byte)type }
 			);
 		}
 	}
 	public static Projectile rpcInvoke(ProjParameters args) {
 		return new BCrabBubbleSplashProj(
-			args.pos, args.xDir, args.extraData[0], args.extraData[1], 
+			args.pos, args.xDir, args.extraData[0], args.extraData[1],
 			args.owner, args.player, args.netId
 		);
 	}
@@ -326,12 +339,12 @@ public class BCrabShootState : BCrablosMState {
 		} else {
 			if (isAI) {
 				if (maverick.loopCount >= 4) {
-					maverick.changeState(new MIdle());
+					maverick.changeToIdleOrFall();
 				}
 			} else if (maverick.loopCount >= 4) {
-				maverick.changeState(new MIdle());
+				maverick.changeToIdleOrFall();
 			} else if (maverick.loopCount >= 1 && !input.isHeld(Control.Shoot, player)) {
-				maverick.changeState(new MIdle());
+				maverick.changeToIdleOrFall();
 			}
 		}
 	}
@@ -345,7 +358,6 @@ public class BCrabClawState : BCrablosMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		maverick.turnToInput(input, player);
 		if (!maverick.grounded) {
@@ -372,7 +384,6 @@ public class BCrabClawJumpState : BCrablosMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (maverick.grounded) {
 			maverick.changeState(new BCrabClawState());
@@ -463,10 +474,10 @@ public class BCrabShieldProj : Projectile, IDamagable {
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return damagerAlliance != owner.alliance;
 	}
-	public bool canBeHealed(int healerAlliance) {
-		return (health < maxHealth);
-	}
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
+	public bool canBeHealed() => health < maxHealth;
+	public bool canBeHealed(int healerAlliance) => canBeHealed() && healerAlliance == ownerPlayer.alliance;
+
+	public void heal(Player healer, float healAmount, bool drawHealText = true) {
 		commonHealLogic(healer, healAmount, health, maxHealth, drawHealText);
 		health += healAmount;
 		if (health > maxHealth) {
@@ -570,10 +581,10 @@ public class BCrabSummonBubbleProj : Projectile, IDamagable {
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return false;
 	}
-	public bool canBeHealed(int healerAlliance) {
-		return false;
-	}
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
+	public bool canBeHealed() => false;
+	public bool canBeHealed(int healerAlliance) => false;
+
+	public void heal(Player healer, float healAmount, bool drawHealText = true) {
 		commonHealLogic(healer, healAmount, health, maxHealth, drawHealText);
 		health += healAmount;
 		if (health > maxHealth) {
@@ -639,13 +650,16 @@ public class BCrabSummonCrabProj : Projectile, IDamagable {
 			if (shield.destroyed) {
 				shield = null;
 			} else {
-				shield.changePos(pos);
+				shield.changePos(pos.addxy(0, -8));
 			}
 		} else {
 			bubbleSummonCooldown -= Global.speedMul;
 			if (bubbleSummonCooldown <= 0) {
 				bubbleSummonCooldown = 0;
-				shield = new BCrabSummonBubbleProj(pos, xDir, Crab, owner, owner.getNextActorNetId(), rpc: true);
+				shield = new BCrabSummonBubbleProj(
+					pos.addxy(0, -8), xDir,
+					Crab, owner, owner.getNextActorNetId(), rpc: true
+				);
 			}
 		}
 		patrol();
@@ -724,10 +738,10 @@ public class BCrabSummonCrabProj : Projectile, IDamagable {
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return damagerAlliance != owner.alliance;
 	}
-	public bool canBeHealed(int healerAlliance) {
-		return (health < maxHealth);
-	}
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
+	public bool canBeHealed() => health < maxHealth;
+	public bool canBeHealed(int healerAlliance) => canBeHealed() && healerAlliance == ownerPlayer.alliance;
+
+	public void heal(Player healer, float healAmount, bool drawHealText = true) {
 		commonHealLogic(healer, healAmount, health, maxHealth, drawHealText);
 		health += healAmount;
 		if (health > maxHealth) {
@@ -751,6 +765,7 @@ public class BCrabSummonState : BCrablosMState {
 
 		Point? shootPos = bubblyCrablos.getFirstPOI("summon_crab");
 		if (!once && shootPos != null) {
+			bubblyCrablos.removeCrabs();
 			once = true;
 			if (bubblyCrablos.crabs.Count < 3) bubblyCrablos.crabs.Add(
 				new BCrabSummonCrabProj(
@@ -772,5 +787,26 @@ public class BCrabSummonState : BCrablosMState {
 		if (maverick.isAnimOver()) {
 			maverick.changeToIdleOrFall();
 		}
+	}
+}
+
+public class BubbleCrabWeapon : MaverickWeapon {
+	public static BubbleCrabWeapon netWeapon = new();
+
+	public BubbleCrabWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.BubbleCrab;
+		weaponSlotIndex = 77;
+		displayName = "Bubble Crab";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new BubbleCrab(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

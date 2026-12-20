@@ -18,6 +18,8 @@ public class VileNapalm : Weapon {
 		killFeedIndex = 30;
 		vileWeight = 0;
 	}
+
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
 }
 
 public class RumblingBang : VileNapalm {
@@ -61,16 +63,16 @@ public class FireGrenade : VileNapalm {
 		hitcooldown = "1/0.5";
 		effect = "Fire DOT: 0.5/1";
 	}
+
 	public override void vileShoot(Vile vile) {
 		if (shootCooldown > 0) return;
 		if (vile.energy.ammo < vileAmmoUsage) return;
 		vile.changeState(new NapalmAttacks(this), true);
 	}
+
 	public override void shoot(Character character, int[] args) {
-		var poi = character.sprite.getCurrentFrame().POIs[0];
-		poi.x *= character.xDir;
 		new MK2NapalmGrenadeProj(
-			character.pos.add(poi), character.xDir, character, character.player,
+			character.getFirstPOIOrDefault(), character.xDir, character, character.player,
 			character.player.getNextActorNetId(), rpc: true
 		);
 	}
@@ -589,7 +591,7 @@ public class NapalmAttacks : VileState {
 			sprite = "air_bomb_attack";
 			character.changeSpriteFromName(sprite, true);
 			character.useGravity = false;
-			character.vel = new Point();
+			character.stopMoving();
 		}
 		if (Global.customSettings?.vileAirDashReset == true && vile.canAirDashReset) {
 			vile.dashedInAir = 0;

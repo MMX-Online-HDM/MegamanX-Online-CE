@@ -6,64 +6,91 @@ namespace MMXOnline;
 
 public class GravityBeetle : Maverick {
 	public static Weapon getWeapon() { return new Weapon(WeaponIds.GravityBeetle, 157); }
-	public static Weapon getMeleeWeapon(Player player) { return new Weapon(WeaponIds.GravityBeetle, 157, new Damager(player, 6, Global.defFlinch, 0.5f)); }
-
+	public static Weapon getMeleeWeapon(Player player) {
+		return new Weapon(WeaponIds.GravityBeetle, 157, new Damager(player, 6, Global.defFlinch, 0.5f));
+	}
 	public Weapon meleeWeapon;
 	public GBeetleGravityWellProj? well;
+	public Sprite wings;
 
 	public GravityBeetle(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
+		/* He does not need these with his painfull slow anims, also why always 1s on everithing?
 		stateCooldowns = new() {
 			{ typeof(GBeetleShoot), new(60) },
 			{ typeof(GBeetleGravityWellState), new(60) },
-			{ typeof(GBeetleDashState), new(90) }
-		};
+			{ typeof(GBeetleDashState), new(60) }
+		};*/
 
 		weapon = getWeapon();
 		meleeWeapon = getMeleeWeapon(player);
+		wings = new Sprite("gbeetle_wings");
 
 		awardWeaponId = WeaponIds.GravityWell;
 		weakWeaponId = WeaponIds.RaySplasher;
 		weakMaverickWeaponId = WeaponIds.NeonTGeneric;
 
-		netActorCreateId = NetActorCreateId.GravityBeetle;
-		netOwner = player;
+		cActorId = CActorIds.SigmaGravityBeetle;
 		if (sendRpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
 		armorClass = ArmorClass.Heavy;
 		canStomp = true;
 		gameMavs = GameMavs.X3;
 		height = 40;
+		canFly = true;
+		useInsectFly = true;
+		flyBarIndexes = (68, 57);
+		maxFlyBar = 480;
+		flyBar = 480;
+		subtractTargetDistance = 20;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaGravityBeetle)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new GravityBeetle(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
 		base.update();
+		wings.update();
+		if (!ownedByLocalPlayer) {
+			return;
+		}
 		if (well?.destroyed == true) {
 			well = null;
 		}
-		subtractTargetDistance = 20;
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new GBeetleShoot(false));
-				} else if (input.isPressed(Control.Special1, player) && well == null) {
-					changeState(new GBeetleGravityWellState());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new GBeetleDashState());
-				}
-			} else if (state is MJump || state is MFall) {
-			}
+	}
+
+	// Regular stuff.
+	public override bool normalCtrl() {
+		return base.normalCtrl();
+	}
+
+	// Attack states.
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			if (changeState(new GBeetleShoot(false))) return true;
 		}
+		if (input.isPressed(Control.Special1, player) && well == null) {
+			if (changeState(new GBeetleGravityWellState())) return true;
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			if (changeState(new GBeetleDashState())) return true;
+		}
+		return base.attackCtrl();
 	}
 
 	public override float getRunSpeed() {
-		return 80 * getRunDebuffs();
+		return 1.5f * 60 * getRunDebuffs();
 	}
 
 	public override string getMaverickPrefix() {
@@ -107,6 +134,18 @@ public class GravityBeetle : Maverick {
 			"gbeetle_fall" => MeleeIds.Fall,
 			_ => MeleeIds.None
 		});
+	}
+
+	// Used to render wings.
+	public override void render(float x, float y) {
+		base.render(x, y);
+
+		Point? wingsPOI = getFirstPOI("wings");
+		if (wingsPOI != null) {
+			wings.drawSimple(
+				wingsPOI.Value, xDir, zIndex - 1
+			);
+		}
 	}
 
 	// This can be called from a RPC, so make sure there is no character conditionals here.
@@ -239,6 +278,7 @@ public class GBeetleShoot : BeetleMState {
 		Point? shootPos = maverick.getFirstPOI();
 		if (!shotOnce && shootPos != null) {
 			shotOnce = true;
+			maverick.playSound("gbeetleProjBounce", sendRpc: true);
 			new GBeetleBallProj(
 				shootPos.Value, maverick.xDir, isSecond,
 				gravityBeetbood, player, player.getNextActorNetId(), rpc: true
@@ -351,7 +391,7 @@ public class GBeetleLiftState : BeetleMState {
 		}
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -578,5 +618,26 @@ public class GBeetleGravityWellState : BeetleMState {
 				maverick.changeToIdleOrFall();
 			}
 		}
+	}
+}
+
+public class GravityBeetleWeapon : MaverickWeapon {
+	public static GravityBeetleWeapon netWeapon = new();
+
+	public GravityBeetleWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.GravityBeetle;
+		weaponSlotIndex = 90;
+		displayName = "Gravity Beetle";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new GravityBeetle(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

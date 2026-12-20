@@ -137,10 +137,7 @@ public partial class Global {
 }";
 
 	// Feature switches
-	public static bool maverickWallClimb = false;
-
 	public static bool debug = false;
-
 	public static bool consoleDebugLogging = false;
 
 	public static bool showHitboxes = false;
@@ -368,6 +365,9 @@ public partial class Global {
 
 	public static string fileChecksumBlob = checksumKey;
 	private static string _checksum;
+	public static void destroyChecksum() {
+		_checksum = "ERROR: Reload used. " + Helpers.randomRange(10000000, 99999999).ToString();
+	}
 	public static string checksum {
 		get {
 			return checksumPrefix + " " + _checksum;
@@ -488,9 +488,6 @@ public partial class Global {
 	private static string _deviceId;
 	public static string deviceId {
 		get {
-#if RELAYSERVER
-			return "";
-#endif
 			if (_deviceId == null) {
 				try {
 					_deviceId = new DeviceIdBuilder()

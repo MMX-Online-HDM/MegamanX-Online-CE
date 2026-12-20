@@ -7,10 +7,11 @@ public class FlameMammoth : Maverick {
 	public float jumpTime;
 
 	public FlameMammoth(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(30, true) },
@@ -23,37 +24,43 @@ public class FlameMammoth : Maverick {
 
 		weapon = new Weapon(WeaponIds.FlameMGeneric, 100);
 
-		netActorCreateId = NetActorCreateId.FlameMammoth;
-		netOwner = player;
+		cActorId = CActorIds.SigmaFlameMammoth;
 		if (sendRpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
 		armorClass = ArmorClass.Heavy;
 		canStomp = true;
+		subtractTargetDistance = 70;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaFlameMammoth)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new FlameMammoth(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
 		base.update();
-		subtractTargetDistance = 70;
-		if (state is MJump or MFall) {
+		if (!grounded) {
 			jumpTime++;
 		} else {
 			Helpers.decrementFrames(ref jumpTime);
 		}
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (shootPressed()) {
-					changeState(getShootState(false));
-				} else if (specialPressed()) {
-					changeState(new FlameMOilState());
-				}
-			} else if (state is MJump || state is MFall) {
-				if (jumpTime > 24 && input.isPressed(Control.Dash, player)) {
-					changeState(new FlameMJumpPressState());
-				}
-			}
+	}
+
+	public override bool attackCtrl() {
+		if (!grounded && jumpTime >= 20 && input.isPressed(Control.Dash, player)) {
+			return changeState(new FlameMJumpPressState());
 		}
+		if (shootPressed()) {
+			return changeState(getShootState(false));
+		}
+		if (specialPressed()) {
+			return changeState(new FlameMOilState());
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -486,7 +493,6 @@ public class FlameMJumpPressState : MammothMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (maverick.grounded) {
 			if (maverick.isAI && maverick.controlMode == MaverickModeId.Striker) {
@@ -508,7 +514,7 @@ public class FlameMJumpStateAI : MammothMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
+
 		if (stateTime >= 24f/60f) {
 			maverick.changeState(new FlameMJumpPressState());
 		}
@@ -520,3 +526,24 @@ public class FlameMJumpStateAI : MammothMState {
 	}
 }
 #endregion
+
+public class FlameMammothWeapon : MaverickWeapon {
+	public static FlameMammothWeapon netWeapon = new();
+
+	public FlameMammothWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.FlameMammoth;
+		weaponSlotIndex = 73;
+		displayName = "Flame Mammoth";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new FlameMammoth(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

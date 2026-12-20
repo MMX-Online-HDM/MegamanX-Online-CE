@@ -96,7 +96,7 @@ public class TorpedoProjX : Projectile, IDamagable {
 		base.update();
 		if (ownedByLocalPlayer && homing) {
 			if (target != null) {
-				if (!Global.level.gameObjects.Contains(target)) {
+				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
 			}
@@ -109,7 +109,9 @@ public class TorpedoProjX : Projectile, IDamagable {
 				}
 			}
 			if (time >= 0.15) {
-				target = Global.level.getClosestTarget(pos, damager.owner.alliance, true, aMaxDist: Global.screenW * 0.75f);
+				target = Global.level.getClosestTarget(
+					pos, damager.owner.alliance, true, aMaxDist: 224
+				);
 			} else if (time < 0.15) {
 				//this.vel.x += this.xDir * Global.spf * 300;
 			}
@@ -162,17 +164,6 @@ public class TorpedoProjX : Projectile, IDamagable {
 	}
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return damager.owner.alliance != damagerAlliance;
-	}
-	public bool isInvincible(Player attacker, int? projId) {
-		return false;
-	}
-	public bool canBeHealed(int healerAlliance) {
-		return false;
-	}
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-	}
-	public bool isPlayableDamagable() {
-		return false;
 	}
 } 
 public class TorpedoProjChargedX : Projectile, IDamagable {
@@ -223,7 +214,7 @@ public class TorpedoProjChargedX : Projectile, IDamagable {
 		base.update();
 		if (ownedByLocalPlayer && homing) {
 			if (target != null) {
-				if (!Global.level.gameObjects.Contains(target)) {
+				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
 			}
@@ -236,7 +227,9 @@ public class TorpedoProjChargedX : Projectile, IDamagable {
 				}
 			}
 			if (time >= 0.15) {
-				target = Global.level.getClosestTarget(pos, damager.owner.alliance, true, aMaxDist: Global.screenW * 0.75f);
+				target = Global.level.getClosestTarget(
+					pos, damager.owner.alliance, true, aMaxDist: 224
+				);
 			} else if (time < 0.15) {
 				//this.vel.x += this.xDir * Global.spf * 300;
 			}
@@ -289,16 +282,5 @@ public class TorpedoProjChargedX : Projectile, IDamagable {
 	}
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return damager.owner.alliance != damagerAlliance;
-	}
-	public bool isInvincible(Player attacker, int? projId) {
-		return false;
-	}
-	public bool canBeHealed(int healerAlliance) {
-		return false;
-	}
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-	}
-	public bool isPlayableDamagable() {
-		return false;
 	}
 }

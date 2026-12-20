@@ -51,15 +51,23 @@ public class MaverickState {
 	public string enterSound = "";
 	public bool canEnterSelf = true;
 	public bool useGravity = true;
-	public bool superArmor;
-	public bool invincible;
-	public bool stunImmune;
-	public bool pushImmune;
-	public bool slowImmune;
 	public float consecutiveWaitTime;
 	public bool stopMoving;
 	public bool exitOnAnimEnd;
 	public bool wasFlying;
+
+	// Immunities.
+	public bool stunImmune;
+	public bool superArmor;
+	public bool pushImmune;
+	public bool slowImmune;
+	public bool statusEffectImmune;
+	public bool isGrabbedState;
+	public bool immuneToAll; // Immune to effects, not damage.
+	public bool invincible; // Can take damage but does 0. Affected by debuffs.
+	public bool invulnerable; // Does not take damage at all, usually not even collide.
+	public bool immortal; // All above and can not even die.
+
 
 	public Collider? lastLeftWallCollider;
 	public Collider? lastRightWallCollider;
@@ -68,8 +76,8 @@ public class MaverickState {
 	public bool hitLadder;
 
 	public Maverick maverick = null!;
-	public Player player { get { return maverick.player; } }
-	public Input input { get { return maverick.input; } }
+	public Player player => maverick.player;
+	public Input input => maverick.input;
 
 	// Control system.
 	// This dictates if it can attack or land.
@@ -79,6 +87,7 @@ public class MaverickState {
 
 	// Other movement stuff.
 	public bool airMove;
+	public bool? airTurn;
 	public bool canJump;
 	public bool canStopJump;
 	public bool stoppedJump;
@@ -98,6 +107,7 @@ public class MaverickState {
 	}
 
 	public virtual void preUpdate() {
+		wasGrounded = maverick.grounded;
 	}
 
 	public virtual void postUpdate() {
@@ -180,11 +190,11 @@ public class MaverickState {
 			}
 		}
 		if (maverick.controlMode == MaverickModeId.Striker) {
-			if (!aiAttackCtrl && this is not MEnter && (newState is MIdle || newState is MFall)) {
-				maverick.aiCooldown = maverick.maxAICooldown;
+			if (this is not MEnter && !aiAttackCtrl && newState.aiAttackCtrl) {
+				maverick.aiCooldown = float.MaxValue / 2;
 				maverick.autoExit = true;
 			}
-		} else if (!newState.aiAttackCtrl) {
+		} else if (this is not MEnter && aiAttackCtrl && !newState.aiAttackCtrl) {
 			maverick.aiCooldown = maverick.maxAICooldown;
 		}
 		if (!useGravity) {
@@ -205,10 +215,10 @@ public class MaverickState {
 	}
 
 	public void landingCode(bool exitMLand = true) {
-		if (maverick.canStomp) {
+		/*if (maverick.canStomp) {
 			maverick.shakeCamera(sendRpc: true);
 			maverick.playSound("crash", sendRpc: true);
-		}
+		}*/
 		if (maverick is FlameMammoth fm) {
 			new FlameMStompShockwave(fm.pos, fm.xDir, fm, player, player.getNextActorNetId(), rpc: true);
 		}
@@ -221,12 +231,23 @@ public class MaverickState {
 				vc.bouncedOnce = false;
 			}
 		}
-		maverick.dashSpeed = 1;
+		maverick.isDashing = false;
+		maverick.jumpChargeSpeed = 1;
 		if (exitMLand) maverick.changeState(new MLand(maverick.landingVelY));
 		else maverick.changeToIdleFallOrFly();
 	}
 
 	public virtual void airTrasition() {
+		if (maverick.grounded && !wasGrounded) {
+			if (maverick is ArmoredArmadillo aa && !aa.armorless) {
+				maverick.playSound("ridewalk2", sendRpc: true);
+			} else if (maverick.canStomp) {
+				maverick.shakeCamera(sendRpc: true);
+				maverick.playSound("crash", sendRpc: true);
+			} else {
+				maverick.playSound("land", sendRpc: true);
+			}
+		}
 		bool changedSprite = false;
 		if (airSprite != "" && !maverick.grounded && wasGrounded && sprite == landSprite) {
 			sprite = airSprite;
@@ -239,7 +260,6 @@ public class MaverickState {
 			landSprite != "" && maverick.grounded && !wasGrounded &&
 			(sprite == airSprite || sprite == fallSprite)
 		) {
-			maverick.playSound("land", sendRpc: true);
 			sprite = landSprite;
 			changedSprite = true;
 		}
@@ -306,8 +326,8 @@ public class MaverickState {
 					return;
 				}
 			} else {
-				if (lastLeftWallCollider != null && input.isPressed(Control.Jump, player) && Global.maverickWallClimb) {
-					maverick.vel.y = -maverick.getJumpPower() * maverick.getYMod();
+				if (lastLeftWallCollider != null && input.isPressed(Control.Jump, player)) {
+					maverick.vel.y = -maverick.getJumpPower();
 					maverick.changeState(new MWallKick(1, "jump"));
 				}
 			}
@@ -318,8 +338,8 @@ public class MaverickState {
 					return;
 				}
 			} else {
-				if (lastRightWallCollider != null && input.isPressed(Control.Jump, player) && Global.maverickWallClimb) {
-					maverick.vel.y = -maverick.getJumpPower() * maverick.getYMod();
+				if (lastRightWallCollider != null && input.isPressed(Control.Jump, player)) {
+					maverick.vel.y = -maverick.getJumpPower();
 					maverick.changeState(new MWallKick(-1, "jump"));
 				}
 			}
@@ -488,9 +508,11 @@ public class MExit : MaverickState {
 
 		maverick.alpha = Helpers.clamp01(per);
 		maverick.incPos(new Point(0, maverick.vel.y * Global.spf));
-		maverick.vel.y += Physics.Gravity * Global.speedMul * maverick.getYMod();
-		if ((maverick.getYMod() == 1 && maverick.pos.y < destY) || (maverick.getYMod() == -1 && maverick.pos.y > destY)) {
-			maverick.changePos(destPos.addxy(0, -yPos * maverick.getYMod()));
+		maverick.vel.y += Physics.Gravity * Global.speedMul * maverick.gravitySign();
+		if ((maverick.gravitySign() == 1 && maverick.pos.y < destY) ||
+			(maverick.gravitySign() == -1 && maverick.pos.y > destY)
+		) {
+			maverick.changePos(destPos.addxy(0, -yPos * maverick.gravitySign()));
 			if (!isRecall) {
 				maverick.changeState(new MEnter());
 			} else {
@@ -503,9 +525,9 @@ public class MExit : MaverickState {
 		base.onEnter(oldState);
 		maverick.useGravity = false;
 		maverick.vel.x = 0;
-		maverick.vel.y = -400 * maverick.getYMod();
+		maverick.vel.y = -400 * maverick.gravitySign();
 		startY = maverick.pos.y;
-		destY = maverick.pos.y - (32 * maverick.getYMod());
+		destY = maverick.pos.y - (32 * maverick.gravitySign());
 		if (maverick.controlMode != MaverickModeId.TagTeam && !once) {
 			maverick.playSound("warpOut", sendRpc: true);
 			once = true;
@@ -553,7 +575,7 @@ public class MTaunt : MaverickState {
 		if (maverick is BlastHornet && player.input.isHeld(Control.Up, player)) {
 			maverick.changeSprite("bhornet_taunt2", true);
 			if (maverick.isAnimOver()) {
-				maverick.changeState(new MIdle());
+				maverick.changeToIdleOrFall();
 			}
 		}
 	}
@@ -604,44 +626,41 @@ public class MRun : MaverickState {
 			}
 		}
 
-		var move = new Point(0, 0);
-		if (inputDir == -1) {
-			maverick.xDir = -1;
-			move.x = -maverick.getRunSpeed();
-		} else if (inputDir == 1) {
-			maverick.xDir = 1;
-			move.x = maverick.getRunSpeed();
+		float moveSpeed = 0;
+		if (inputDir != 0) {
+			maverick.xDir = inputDir;
+			moveSpeed = inputDir * maverick.getRunSpeed();
 		}
-		if (move.magnitude > 0) {
+		if (moveSpeed != 0) {
 			if (maverick.grounded && maverick.aiBehavior == MaverickAIBehavior.Follow &&
 				player.character != null &&
 				MathF.Abs(player.character.pos.x - maverick.pos.x) <= maverick.lastAssignedDist
 			) {
 				float dist = MathF.Abs(player.character.pos.x - maverick.pos.x);
 				float tempSpeed = Math.Max(dist - maverick.lastAssignedDist, 0.1f) * 60f;
-				float speed = Math.Min(tempSpeed, MathF.Abs(move.x));
-				move.x = speed * xDir;
+				float speed = Math.Min(tempSpeed, MathF.Abs(moveSpeed));
+				moveSpeed = speed * xDir;
 			}
-			maverick.move(move);
+			maverick.move(new Point(moveSpeed, 0));
 		} else {
 			if (oo != null && oo.getRunSpeed() >= 100) {
 				oo.accSpeed -= Global.spf * 500;
 				maverick.move(new Point(oo.getRunSpeed() * oo.xDir, 0));
 				//oo.changeState(new OverdriveOSkidState(), true);
 				return;
-			} else {
-				maverick.changeState(new MIdle());
+			} else if (inputDir == 0) {
+				maverick.changeToIdleOrFall();
 			}
 		}
 
-		if (maverick is OverdriveOstrich oo2 && move.x != 0) {
+		if (maverick is OverdriveOstrich oo2 && moveSpeed != 0) {
 			bool overWallSkidSpeed = oo2.getRunSpeed() >= oo2.wallSkidSpeed;
-			var hit = checkCollisionSlide(MathF.Sign(move.x), -2);
+			var hit = checkCollisionSlide(MathF.Sign(moveSpeed), -2);
 			if (hit?.isSideWallHit() == true && maverick.deltaPos.isZero() && stateFrame > 1) {
 				if (overWallSkidSpeed) {
 					oo2.changeState(new OverdriveOSkidState(), true);
 				} else {
-					maverick.changeState(new MIdle());
+					maverick.changeToIdleOrFall();
 				}
 			}
 		}
@@ -669,7 +688,7 @@ public class MJumpStart : MaverickState {
 	public float jumpFramesHeld;
 	public float preJumpFramesHeld;
 	public float maxPreJumpFrames = 2;
-	public float maxJumpFrames = 12;
+	public float maxJumpFrames = 10;
 	public float additionalJumpPower;
 	public bool isChargeJump;
 	public bool skipCharge;
@@ -694,19 +713,19 @@ public class MJumpStart : MaverickState {
 			maverick is BoomerangKuwanger ||
 			(maverick is OverdriveOstrich oo && oo.moveDelta.magnitude > 100 * Global.spf)
 		)) {
-			maverick.vel.y = -maverick.getJumpPower() * maverick.getYMod() * (MathF.Abs(maverick.deltaPos.x / 10f) + 1);
+			maverick.vel.y = -maverick.getJumpPower() * (MathF.Abs(maverick.deltaPos.x / 10f) + 1);
 			maverick.changeState(new MJump());
 			return;
 		}
 
 		if (maverick is FakeZero && maverick.getRunSpeed() > 125) {
-			maverick.vel.y = -maverick.getJumpPower() * maverick.getYMod() * additionalJumpPower;;
+			maverick.vel.y = -maverick.getJumpPower() * additionalJumpPower;;
 			maverick.changeState(new MJump());
 			return;
 		}
 
 		if (maverick is NeonTiger nt && nt.isDashing) {
-			maverick.vel.y = -maverick.getJumpPower() * getJumpModifier() * maverick.getYMod() * 0.7f;
+			maverick.vel.y = -maverick.getJumpPower() * 0.7f;
 			var jumpState = new NeonTPounceState();
 			maverick.changeState(jumpState);
 			return;
@@ -714,7 +733,7 @@ public class MJumpStart : MaverickState {
 
 		if (!isChargeJump) {
 			if (stateFrame > 2) {
-				maverick.vel.y = -maverick.getJumpPower() * maverick.getYMod() * additionalJumpPower;
+				maverick.vel.y = -maverick.getJumpPower() * additionalJumpPower;
 				maverick.changeState(new MJump());
 			}
 			return;
@@ -725,7 +744,7 @@ public class MJumpStart : MaverickState {
 			jumpHeld = true;
 		}
 		if (!jumpHeld && !skipCharge) {
-			maverick.vel.y = -maverick.getJumpPower() * getJumpModifier() * maverick.getYMod() * additionalJumpPower;
+			maverick.vel.y = -maverick.getJumpPower() * additionalJumpPower;
 			maverick.changeState(new MJump());
 			return;
 		}
@@ -733,8 +752,10 @@ public class MJumpStart : MaverickState {
 			jumpFramesHeld += maverick.speedMul;
 			if (jumpFramesHeld > maxJumpFrames) { jumpFramesHeld = maxJumpFrames; }
 		}
-		if (maverick.isAnimOver() && stateFrame >= 10 || skipCharge && stateFrame > maxPreJumpFrames) {
-			maverick.vel.y = -maverick.getJumpPower() * getJumpModifier() * maverick.getYMod() * additionalJumpPower;
+		if (maverick.isAnimOver() && stateFrame >= maxPreJumpFrames + maxJumpFrames ||
+			skipCharge && stateFrame > maxPreJumpFrames
+		) {
+			maverick.vel.y = -maverick.getJumpPower() * additionalJumpPower;
 			maverick.changeState(new MJump());
 		}
 	}
@@ -743,10 +764,9 @@ public class MJumpStart : MaverickState {
 		if (!isChargeJump) {
 			return 1;
 		}
-		float minHeight = 0.75f;
-		float maxHeight = 1.4f;
-
-		return minHeight + (maxHeight - minHeight) * (jumpFramesHeld / maxJumpFrames);
+		float minHeight = 0.25f;
+		float maxHeight = 1.875f;
+		return MathF.Sqrt(minHeight + (maxHeight - minHeight) * (jumpFramesHeld / maxJumpFrames));
 	}
 
 	public override void onEnter(MaverickState oldState) {
@@ -762,7 +782,7 @@ public class MJumpStart : MaverickState {
 	public override void onExit(MaverickState newState) {
 		base.onExit(newState);
 		if (isChargeJump) {
-			maverick.dashSpeed = 1 + ((jumpFramesHeld / maxJumpFrames) * 0.75f);
+			maverick.jumpChargeSpeed = 1 + ((jumpFramesHeld / maxJumpFrames) * 0.75f);
 			newState.canStopJump = false;
 		}
 	}
@@ -820,7 +840,6 @@ public class MJumpCharge : MaverickState {
 }
 
 public class MJump : MaverickState {
-	public int jumpFramesHeld = 0;
 	public bool fromCling;
 	public MaverickState? followUpAiState;
 
@@ -840,7 +859,7 @@ public class MJump : MaverickState {
 	public override void update() {
 		base.update();
 
-		if (maverick.vel.y * maverick.getYMod() > 0) {
+		if (maverick.vel.y * maverick.gravitySign() > 0) {
 			int lastFrameIndex = maverick.frameIndex;
 			float lastFrameTime = maverick.frameTime;
 			//float lastFrameTime = maverick.frameTime;
@@ -865,11 +884,6 @@ public class MFall : MaverickState {
 		canJump = true;
 		canStopJump = true;
 	}
-
-	public override void update() {
-		base.update();
-		if (player == null) return;
-	}
 }
 
 public class MFly : MaverickState {
@@ -882,15 +896,17 @@ public class MFly : MaverickState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 		Helpers.decrementFrames(ref maverick.flyBar);
 
-		if (Global.level.checkTerrainCollisionOnce(maverick, 0, -maverick.getYMod()) != null && maverick.vel.y * maverick.getYMod() < 0) {
+		if (Global.level.checkTerrainCollisionOnce(
+			maverick, 0, -maverick.gravitySign()) != null &&
+			maverick.vel.y * maverick.gravitySign() < 0
+		) {
 			maverick.vel.y = 0;
 		}
 
 		Point move;
-		if (maverick is BlastHornet) {
+		if (maverick.useInsectFly) {
 			move = getHornetMove();
 		} else {
 			move = getMove();
@@ -942,10 +958,10 @@ public class MFly : MaverickState {
 		Point move = new Point();
 
 		if (input.isHeld(Control.Left, player)) {
-			move.x = -maverick.getRunSpeed() * maverick.getAirSpeed();
+			move.x = -maverick.getRunSpeed();
 			maverick.xDir = -1;
 		} else if (input.isHeld(Control.Right, player)) {
-			move.x = maverick.getRunSpeed() * maverick.getAirSpeed();
+			move.x = maverick.getRunSpeed();
 			maverick.xDir = 1;
 		}
 
@@ -989,14 +1005,15 @@ public class MFly : MaverickState {
 		maverick.useGravity = false;
 
 		float flyVelX = 0;
-		if (maverick.dashSpeed > 1) {
+		if (maverick.isDashing) {
 			flyVelX = maverick.deltaPos.normalize().times(flyVelMaxSpeed).x;
 		}
 		float flyVelY = maverick.vel.y;
 		flyVel = new Point(flyVelX, flyVelY);
 		if (flyVel.magnitude > flyVelMaxSpeed) flyVel = flyVel.normalize().times(flyVelMaxSpeed);
 
-		maverick.dashSpeed = 1;
+		maverick.isDashing = false;
+		maverick.jumpChargeSpeed = 1;
 		maverick.stopMoving();
 	}
 
@@ -1012,7 +1029,7 @@ public class MLand : MaverickState {
 	bool jumpHeldOnce;
 	public MLand(float landingVelY) : base("land") {
 		this.landingVelY = landingVelY;
-		enterSound = "land";
+		//enterSound = "land";
 		normalCtrl = true;
 		attackCtrl = true;
 		aiAttackCtrl = true;
@@ -1033,7 +1050,7 @@ public class MLand : MaverickState {
 			if (oo.getRunSpeed() > 100) maverick.frameSpeed = 2;
 			if (oo.getRunSpeed() > 200) maverick.frameSpeed = 3;
 			if (maverick.isAnimOver() || oo.getRunSpeed() > 300) {
-				maverick.changeState(new MIdle());
+				maverick.changeToIdleOrFall();
 			}
 			if (inputDir != 0) {
 				maverick.changeState(new MRun());
@@ -1055,17 +1072,13 @@ public class MLand : MaverickState {
 			}
 		} else {
 			if (maverick.isAnimOver()) {
-				if (inputDir == 0) {
-					maverick.changeToIdleRunOrFall();
-					return;
-				}
-				maverick.changeState(new MRun());
+				maverick.changeToIdleRunOrFall();
 				return;
 			}
 		}
 		if (inputDir != 0) {
 			maverick.xDir = inputDir;
-			maverick.move(new(maverick.getRunSpeed() * inputDir, 0));
+			maverick.changeToIdleRunOrFall();
 		}
 	}
 }
@@ -1108,7 +1121,7 @@ public class MHurt : MaverickState {
 			maverick.useGravity = false;
 		} else if (
 			oldState.wasFlying && oldState is StormEDiveState or StormEAirShootState or StormEEggState or
-			MorphMSweepState or MorphMShootAir or BHornetShootState or BHornetShoot2State or BHornetStingState
+			MorphMSweepState or MorphMShootAi or BHornetShootState or BHornetShoot2State or BHornetStingState
 		) {
 			wasFlying = true;
 			maverick.useGravity = false;
@@ -1180,14 +1193,10 @@ public class MDie : MaverickState {
 			Anim.createGibEffect("fakezero_piece", maverick.getCenterPos(), player, gibPattern: GibPattern.SemiCircle, sendRpc: true);
 			maverick.playSound("explosion", sendRpc: true);
 		}
-		if (isEnvDeath) {
-			maverick.lastGroundedPos = null;
-		}
 	}
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 		if (maverick.destroyed) return;
 
 		float maxTime = 0.75f;
@@ -1207,28 +1216,21 @@ public class MDie : MaverickState {
 			if (player.maverick1v1 != null) {
 				player.maverick1v1Kill();
 			} else if (maverick.ownerChar?.currentMaverick == maverick) {
-				// If sigma is not dead, become sigma
-				if (player.character != null && player.character.charState is not Die) {
+				// If sigma is not dead, become sigma.
+				if (player.character?.alive == true && player.character.charState is not Die) {
 					Point spawnPos;
 					Point closestSpawnPoint = Global.level.getClosestSpawnPoint(deathPos).pos;
-					if (isEnvDeath) {
-						if (maverick.lastGroundedPos == null) {
-							spawnPos = closestSpawnPoint;
-						} else {
-							spawnPos = deathPos.distanceTo(closestSpawnPoint) < deathPos.distanceTo(maverick.lastGroundedPos.Value) ?
-								closestSpawnPoint :
-								maverick.lastGroundedPos.Value;
-						}
-					} else if (maverick.lastGroundedPos != null) {
-						spawnPos = deathPos.distanceTo(closestSpawnPoint) < deathPos.distanceTo(maverick.lastGroundedPos.Value) ?
-								closestSpawnPoint :
-								maverick.lastGroundedPos.Value;
-					} else {
+					if (deathPos.distanceTo(closestSpawnPoint) <
+						deathPos.distanceTo(maverick.lastGroundedPos)
+					) {
 						spawnPos = closestSpawnPoint;
+					} else {
+						spawnPos = maverick.lastGroundedPos;
 					}
-
 					(player.character as BaseSigma)?.becomeSigma(spawnPos, maverick.xDir);
-					player.removeWeaponSlot(player.weapons.FindIndex(w => w is MaverickWeapon mw && mw.maverick == maverick));
+					player.removeWeaponSlot(player.weapons.FindIndex(
+						w => w is MaverickWeapon mw && mw.maverick == maverick)
+					);
 					player.changeWeaponSlot(player.weapons.FindIndex(w => w is SigmaMenuWeapon));
 				}
 				/*
@@ -1369,6 +1371,7 @@ public class MWallKick : MaverickState {
 		this.kickDir = kickDir;
 		kickSpeed = kickDir * 150;
 		enterSound = "jump";
+		attackCtrl = true;
 		aiAttackCtrl = true;
 		canBeCanceled = false;
 	}
@@ -1410,13 +1413,14 @@ public class MShoot : MaverickState {
 	public float shootFramesHeld;
 	bool shootReleased;
 	public MShoot(Action<Point, int> getProjectile, string shootSound) : base("shoot") {
+		airMove = true;
+		canJump = true;
 		this.getProjectile = getProjectile;
 		this.shootSound = shootSound;
 	}
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (input.isHeld(Control.Shoot, player)) {
 			if (!shootReleased) {

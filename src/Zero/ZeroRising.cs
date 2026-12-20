@@ -50,7 +50,7 @@ public class DenjinWeapon : Weapon {
 		damage = "3";
 		hitcooldown = "0.1";
 		flinch = "26";
-		effect = "";
+		effect = "Can multihit enemies.";
 	}
 }
 
@@ -74,6 +74,7 @@ public class RisingFangWeapon : Weapon {
 }
 
 public class ZeroUppercut : ZeroState {
+	bool startedGrounded;
 	bool jumpedYet;
 	float timeInWall;
 	bool isUnderwater;
@@ -114,10 +115,14 @@ public class ZeroUppercut : ZeroState {
 
 	public override void update() {
 		base.update();
-
+		if (!jumpedYet && character.grounded) {
+			startedGrounded = true;
+		}
 		if (character.sprite.frameIndex >= jumpFrame && !jumpedYet) {
 			jumpedYet = true;
-			character.dashedInAir++;
+			if (!startedGrounded) {
+				character.dashedInAir++;
+			}
 			float ySpeedMod = 1.2f;
 			character.vel.y = -character.getJumpPower() * ySpeedMod;
 			if (!isUnderwater) {
@@ -168,6 +173,13 @@ public class ZeroUppercut : ZeroState {
 			}
 		}
 
+		if (jumpedYet && character.vel.y * character.gravitySign() >= 0 &&
+			character.rideArmorPlatform == null
+		) {
+			airMove = true;
+			normalCtrl = true;
+			attackCtrl = true;
+		}
 		if (canDownSpecial()) {
 			if (player.input.isPressed(Control.Shoot, player) && player.input.isHeld(Control.Down, player)) {
 				if (zero != null) {
@@ -188,14 +200,11 @@ public class ZeroUppercut : ZeroState {
 	}
 
 	public bool canDownSpecial() {
-		if (character is not Zero zero) {
-			return false;
-		}
 		int fc = character.sprite.totalFrameNum;
 		if (type == RisingType.RisingFang) {
-			return character.sprite.frameIndex >= fc - 1;
+			return character.sprite.frameIndex >= fc - 2;
 		}
-		return character.sprite.frameIndex >= fc - 3;
+		return character.sprite.frameIndex >= fc - 4;
 	}
 
 	public override void onEnter(CharState oldState) {
@@ -203,6 +212,7 @@ public class ZeroUppercut : ZeroState {
 		if (!character.grounded && type == RisingType.RisingFang) {
 			character.sprite.frameIndex = 4;
 		}
+		startedGrounded = character.grounded;
 		zero.airRisingUses++;
 	}
 

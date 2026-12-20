@@ -14,10 +14,11 @@ public class BlastHornet : Maverick {
 	public Sprite wings;
 
 	public BlastHornet(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(BHornetShootState), new(2 * 60) },
@@ -34,65 +35,63 @@ public class BlastHornet : Maverick {
 		weakWeaponId = WeaponIds.GravityWell;
 		weakMaverickWeaponId = WeaponIds.GravityBeetle;
 
-		netActorCreateId = NetActorCreateId.BlastHornet;
-		netOwner = player;
+		cActorId = CActorIds.SigmaBlastHornet;
 		if (sendRpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
 		canFly = true;
+		useInsectFly = true;
 		maxFlyBar = 960;
 		flyBar = 960;
 		flyBarIndexes = (68, 57);
 		gameMavs = GameMavs.X3;
+		subtractTargetDistance = 50;
+	}
+
+	[RpcCreateActor(CActorIds.SigmaBlastHornet)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new BlastHornet(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
 		base.update();
 		wings.update();
-		if (!ownedByLocalPlayer) return;
-		subtractTargetDistance = 50;
-
+		if (!ownedByLocalPlayer) {
+			return;
+		}
 		if (cursor != null && cursor.destroyed) {
 			cursor = null;
 		}
+	}
 
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new BHornetShootState(true));
-				} else if (input.isPressed(Control.Special1, player)) {
-					if (cursor == null) {
-						changeState(new BHornetShootCursorState(true));
-					}
-				}
-			} else if (state is MJump || state is MFall || state is MFly) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(new BHornetShootState(false));
-				} else if (input.isPressed(Control.Special1, player)) {
-					var specialState = getSpecialState();
-					if (specialState != null) changeState(specialState);
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new BHornetStingState());
-				}
-			}
+	public override bool attackCtrl() {
+		if (!grounded && input.isPressed(Control.Dash, player)) {
+			changeState(new BHornetStingState());
+			return true;
 		}
+		if (input.isPressed(Control.Shoot, player)) {
+			changeState(new BHornetShootState(grounded));
+			return true;
+		} 
+		if (input.isPressed(Control.Special1, player)) {
+			changeState(getSpecialState());
+			return true;
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
 		return "bhornet";
 	}
 
-	public MaverickState? getSpecialState() {
-		if (cursor != null) {
-			if (cursor.target != null) {
-				return new BHornetShoot2State(cursor.target);
-			} else {
-				return null;
-			}
-		} else {
-			return new BHornetShootCursorState(false);
+	public MaverickState getSpecialState() {
+		if (cursor?.target != null) {
+			return new BHornetShoot2State(cursor.target);
 		}
+		return new BHornetShootCursorState(grounded);
 	}
 
 	public override MaverickState[] strikerStates() {
@@ -263,11 +262,9 @@ public class BHornetBeeProj : Projectile, IDamagable {
 			destroySelf();
 		}
 	}
-	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) { return damager.owner.alliance != damagerAlliance; }
-	public bool isInvincible(Player attacker, int? projId) { return false; }
-	public bool canBeHealed(int healerAlliance) { return false; }
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) { }
-	public bool isPlayableDamagable() { return false; }
+	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
+		return damager.owner.alliance != damagerAlliance;
+	}
 
 	public override List<byte> getCustomActorNetData() {
 		List<byte> customData = new();
@@ -351,11 +348,9 @@ public class BHornetHomingBeeProj : Projectile, IDamagable {
 			destroySelf();
 		}
 	}
-	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) { return damager.owner.alliance != damagerAlliance; }
-	public bool isInvincible(Player attacker, int? projId) { return false; }
-	public bool canBeHealed(int healerAlliance) { return false; }
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) { }
-	public bool isPlayableDamagable() { return false; }
+	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
+		return damager.owner.alliance != damagerAlliance;
+	}
 }
 public class HornetMState : MaverickState {
 	public BlastHornet axploseHorneck = null!;
@@ -684,5 +679,26 @@ public class BHornetStingState : HornetMState {
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
 		maverick.stopMoving();
+	}
+}
+
+public class BlastHornetWeapon : MaverickWeapon {
+	public static BlastHornetWeapon netWeapon = new();
+
+	public BlastHornetWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.BlastHornet;
+		weaponSlotIndex = 91;
+		displayName = "Blast Hornet";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new BlastHornet(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
 	}
 }

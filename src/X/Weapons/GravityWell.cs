@@ -255,13 +255,9 @@ public class GravityWellProj : Projectile, IDamagable {
 		actor.move(velVector, true);
 	}
 
-	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) { return owner.alliance != damagerAlliance; }
-	public bool canBeHealed(int healerAlliance) { return false; }
-	public void heal(float healAmount, bool allowStacking = true) { }
-	public bool isInvincible(Player attacker, int? projId) { return false; }
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) { }
-
-	public bool isPlayableDamagable() { return false; }
+	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
+		return owner.alliance != damagerAlliance;
+	}
 }
 
 public class GravityWellProjCharged : Projectile, IDamagable {
@@ -336,16 +332,14 @@ public class GravityWellProjCharged : Projectile, IDamagable {
 			var rc = other.gameObject as RideChaser;
 			var maverick = other.gameObject as Maverick;
 
-			if (actor != null && actor.ownedByLocalPlayer) {
+			if (actor != null && actor.ownedByLocalPlayer && actor.gravityWellable) {
 				if (chr != null && chr.player.alliance == damager.owner.alliance) continue;
 				if (chr != null && chr.isPushImmune()) continue;
-				if (ra != null && ra.character == null) continue;
+				if (ra != null && ra.pilot == null) continue;
 				if (ra != null && ra.player != null && ra.player.alliance == damager.owner.alliance) continue;
 				if (rc != null && rc.character == null) continue;
 				if (rc != null && rc.player != null && rc.player.alliance == damager.owner.alliance) continue;
 				if (maverick != null && maverick.player.alliance == damager.owner.alliance) continue;
-				if (!actor.gravityWellable) continue;
-
 				if (chr != null) chr.lastGravityWellDamager = owner;
 
 				if (yDir == 1) {
@@ -389,16 +383,13 @@ public class GravityWellProjCharged : Projectile, IDamagable {
 		}
 	}
 
-	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) { return owner.alliance != damagerAlliance; }
-	public bool isInvincible(Player attacker, int? projId) { return false; }
-	public bool canBeHealed(int healerAlliance) { return false; }
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) { }
-	public bool isPlayableDamagable() { return false; }
+	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
+		return owner.alliance != damagerAlliance;
+	}
 }
 
-public class GravityWellChargedState : CharState {
+public class GravityWellChargedState : XState {
 	bool fired = false;
-	MegamanX mmx = null!;
 
 	public GravityWellChargedState() : base("point_up") {
 		superArmor = true;
@@ -427,9 +418,8 @@ public class GravityWellChargedState : CharState {
 
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
-		mmx = character as MegamanX ?? throw new NullReferenceException();
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMoving();
 		if (!character.grounded) {
 			sprite = airSprite;
 			character.changeSpriteFromName(sprite, true);

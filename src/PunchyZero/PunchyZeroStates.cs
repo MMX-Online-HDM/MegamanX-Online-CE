@@ -343,7 +343,7 @@ public class PZeroParryCounter : CharState {
 			counterAttackPos = counterAttackTarget.pos.addxy(character.xDir * -20, 0f);
 			float dist2 = currentPos.distanceTo(enemyAttackPos);
 
-			if (isMelee || dist <= 150 || dist2 <= 150) {
+			if (isMelee || dist <= 160 || dist2 <= 160) {
 				canCounterDash = true;
 			}
 			calcOnce = true;
@@ -447,7 +447,7 @@ public class HyperPunchyZeroStart : PZeroState {
 	public float radius = 200;
 	public float time;
 	Anim? virusEffectParts;
-	Anim[] virusAnim = new Anim[3];
+	Anim?[] virusAnim = new Anim?[3];
 	float[] delayedVirusTimer = { 0, 7, 14 };
 	string virusAnimName = "";
 
@@ -461,23 +461,21 @@ public class HyperPunchyZeroStart : PZeroState {
 		if (virusAnimName != "") {
 			int animCount = 0;
 			for (int i = 0; i < virusAnim.Length; i++) {
-				if (virusAnim[i] != null) {
-					if (virusAnim[i].pos == character.getCenterPos()) {
-						virusAnim[i].destroySelf();
-					}
-					if (virusAnim[i].destroyed) {
-						character.playSound("shingetsurinx5", true);
+				if (virusAnim[i] is Anim anim) {
+					if (anim.destroyed) {
 						if (stateFrames > 55) {
-							virusAnim[i] = null!;
+							virusAnim[i] = null;
 							continue;
 						}
-						virusAnim[i] = virusAnim[i] = createVirusAnim();
+						anim = createVirusAnim();
+						virusAnim[i] = anim;
 					} else {
 						animCount++;
 					}
-					virusAnim[i].moveToPos(character.getCenterPos(), 300);
-					if (virusAnim[i].pos.distanceTo(character.getCenterPos()) < 10) {
-						virusAnim[i].destroySelf();
+					anim.moveToPos(character.getCenterPos(), 300);
+					if (anim.pos.distanceTo(character.getCenterPos()) < 10) {
+						anim.destroySelf();
+						character.playSound("shingetsurinx5", true);
 					}
 				} else if (delayedVirusTimer[i] > 0) {
 					delayedVirusTimer[i] -= Global.speedMul;
@@ -512,7 +510,7 @@ public class HyperPunchyZeroStart : PZeroState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMovingS();
 		character.clenaseEverithing();
 		if (zero == null) {
 			throw new NullReferenceException();

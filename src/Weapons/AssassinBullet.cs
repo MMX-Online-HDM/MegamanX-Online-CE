@@ -144,7 +144,7 @@ public class Assassinate : CharState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMoving();
 		axl = character as Axl;
 		if (axl != null) {
 			character.xDir = (character.pos.x > axl.axlGenericCursorWorldPos.x ? -1 : 1);
