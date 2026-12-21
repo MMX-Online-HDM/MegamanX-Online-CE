@@ -741,7 +741,7 @@ public class MegamanX : Character {
 		if (stingActiveTime > 0) {
 			return false;
 		}
-		return !isInvulnerableAttack() && !hasLockingProj();
+		return base.canCharge() && !isInvulnerableAttack() && !hasLockingProj();
 	}
 
 	public override void increaseCharge() {

@@ -130,8 +130,8 @@ public class WolfSigma : Character {
 	}
 	
 
-	public override void onDeath() {
-		base.onDeath();
+	public override bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
+		base.onDeath(killer, damager, enemyChar);
 		player.lastDeathWasSigmaHyper = true;
 
 		visible = false;
@@ -149,5 +149,6 @@ public class WolfSigma : Character {
 		);
 		ede.host = anim;
 		Global.level.addEffect(ede);
+		return false;
 	}
 }

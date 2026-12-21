@@ -189,7 +189,7 @@ public class Vile : Character {
 		rideLinkPenta();
 		// GMTODO: Consider a better way here instead of a hard-coded deny list
 		// Gacel: Done, now it uses attackCtrl
-		if (!charState.attackCtrl || charState is VileMK2GrabState) {
+		if (!charState.attackCtrl && charState is not InRideArmor) {
 			chargeLogic(null);
 		} else {
 			chargeLogic(shoot);
@@ -288,10 +288,14 @@ public class Vile : Character {
 		return player.input.isHeld(Control.Special1, player);
 	}
 
+	public override bool canShootCharge() {
+		return base.canShootCharge() || charState is InRideArmor;
+	}
+
 	public override bool canCharge() {
 		return (
-			!isInvulnerable(true) &&
-			alive && invulnTime == 0 &&
+			invulnTime <= 0 &&
+			!isInvulnerable(true) && alive &&
 			charState is not VileRevive and not Die and not HexaInvoluteState
 		);
 	}
@@ -497,6 +501,14 @@ public class Vile : Character {
 		linkedRideArmor = RideArmor.createFromType(
 			raIndex, pos, player, isPuppeteer, player.getNextActorNetId(), sendRpc: true
 		);
+		// HP changes with HT.
+		int hpDecay = heartTanks - 8;;
+		linkedRideArmor.maxHealth += hpDecay;
+		linkedRideArmor.shieldHealth = Math.Clamp(
+			linkedRideArmor.shieldHealth + hpDecay,
+			0, linkedRideArmor.maxHealth
+		);
+		// Pupeteer rides.
 		if (isPuppeteer) {
 			linkedRideArmor.isPenta = true;
 			linkedRideArmor.zIndex = zIndex - 1;
@@ -892,11 +904,12 @@ public class Vile : Character {
 		return pos.addxy(0, -24);
 	}
 
-	public override void onDeath() {
-		base.onDeath();
+	public override bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
+		base.onDeath(killer, damager, enemyChar);
 		player.lastDeathWasVileMK2 = isVileMK2;
 		player.lastDeathWasVileV = isVileMK5;
 		deadCooldown = maxdeadCooldown;
+		return false;
 	}
 
 	public VileWeaponSystem setupWeaponSystem() {

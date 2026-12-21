@@ -41,6 +41,7 @@ public partial class Player {
 	public float shoryukenAmmo = 1920;
 	public float fgMoveMaxAmmo = 1920;
 
+	public RideArmor? lastLinkedRide;
 	public Character? lastDamagedCharacter;
 	public bool isDefenderFavoredNonOwner;
 	public bool elimAlive => character?.alive == true;
@@ -1245,6 +1246,7 @@ public partial class Player {
 			if (!ownedByLocalPlayer) {
 				warpedInOnce = true;
 			}
+			character.linkedRideArmor = lastLinkedRide;
 		}
 		// Hyper mode overrides (POST)
 		if (Global.level.isHyperMatch() && ownedByLocalPlayer) {
@@ -2384,13 +2386,13 @@ public partial class Player {
 		}
 		ushort newNetId = getNextATransNetId();
 
-		if (form == 0) {
+		/*if (form == 0) {
 			WolfSigma wolfSigma = new WolfSigma(
 				this, spawnPoint.x, spawnPoint.y, sigma.xDir, true,
 				newNetId, true
 			);
 			character = wolfSigma;
-		} else if (form == 1) {
+		} else*/ if (form == 1) {
 			ViralSigma viralSigma = new ViralSigma(
 				this, spawnPoint.x, spawnPoint.y - 16, sigma.xDir, true,
 				newNetId, true
@@ -2409,7 +2411,7 @@ public partial class Player {
 	}
 
 	public void reviveSigmaNonOwner(int form, Point spawnPoint, ushort sigmaNetId) {
-		if (form == 0) {
+		/*if (form == 0) {
 			WolfSigma WolfSigma = new WolfSigma(
 				this, spawnPoint.x, spawnPoint.y, character?.xDir ?? 1, true,
 				sigmaNetId, false
@@ -2417,16 +2419,14 @@ public partial class Player {
 			character = WolfSigma;
 			character.changeSprite("sigma_wolf_head", true);
 		}
-		if (form == 1) {
+		else*/ if (form == 1) {
 			ViralSigma ViralSigma = new ViralSigma(
 				this, spawnPoint.x, spawnPoint.y - 16, character?.xDir ?? 1, true,
 				sigmaNetId, false
 			);
 			character = ViralSigma;
 			character.changeSprite("viralsigma_enter", true);
-		}
-
-		if (form >= 2) {
+		} else {
 			KaiserSigma kaiserSigma = new KaiserSigma(
 				this, spawnPoint.x, spawnPoint.y, character?.xDir ?? 1, true,
 				sigmaNetId, false

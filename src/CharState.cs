@@ -655,10 +655,14 @@ public class Idle : CharState {
 		base.onEnter(oldState);
 		if (character is RagingChargeX || character.health < 4 && character.spawnHealthToAdd <= 0) {
 			if (Global.sprites.ContainsKey(character.getSprite("weak"))) {
-				defaultSprite = "weak";
-				if (!inTransition()) {
+				if (!inTransition() &&
+					character.sprite.name == character.getSprite(defaultSprite)
+				) {
+					defaultSprite = "weak";
 					sprite = defaultSprite;
 					character.changeSpriteFromName("weak", true);
+				} else {
+					defaultSprite = "weak";
 				}
 			}
 		}
@@ -1491,8 +1495,6 @@ public class Die : CharState {
 		player.lastDeathWasVileV = false;
 		player.lastDeathWasSigmaHyper = false;
 		player.lastDeathPos = character.getCenterPos();
-
-		character.onDeath();
 	}
 
 	public override void onExit(CharState? newState) {

@@ -606,6 +606,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		if (invulnTime > 0) return false;
 		if (flag != null) return false;
 		if (isWarpIn()) return false;
+		if (alive) return false;
 		return charState is not Die;
 	}
 
@@ -693,8 +694,11 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		return runSpeed;
 	}
 
+	// Despite MMX using 3.5 for dash.
+	// XOD uses 200/60, aka 3.333..
+	// Because irrational numbers are a mess we aproximate it up.
 	public virtual float getDashSpeed() {
-		return 3.45f * getRunDebuffs();
+		return 3.375f * getRunDebuffs();
 	}
 
 	public virtual float getDashOrRunSpeed() {
@@ -3130,7 +3134,11 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				player.trainingDpsTotalDamage = 0;
 				player.trainingDpsStartTime = 0;
 			}
-			killPlayer(attacker, null, weaponIndex, projId);
+			Character? enemyChar = (
+				(actor as Projectile)?.ownerActor as Character ??
+				attacker?.character
+			);
+			killPlayer(attacker, actor, enemyChar, weaponIndex, projId);
 		} else {
 			if (mmx != null && mmx.chestArmor == ArmorId.Max && damage > 0) {
 				mmx.activateMaxBarrier(
@@ -3144,94 +3152,129 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		return fDamage;
 	}
 
-	public void killPlayer(Player? killer, Player? assister, int? weaponIndex, int? projId) {
+	public void killPlayer(
+		Player? killer, Actor? damager, Character? enemyChar,
+		int? weaponIndex, int? projId, Player? assister = null
+	) {
+		// Allows to stop death before a RPC is send or a kill is added.
+		if (ownedByLocalPlayer && preDeath(killer, damager, enemyChar)) {
+			addDamageText("Rebirth!", (int)FontType.Golden);
+			return;
+		}
 		health = 0;
 		alive = false;
 		int? assisterProjId = null;
 		int? assisterWeaponId = null;
-		if (charState is not Die || !ownedByLocalPlayer) {
-			player.lastDeathCanRevive = (
-				Global.anyQuickStart || Global.level.isTraining() ||
-				killer != null || killer != Player.stagePlayer
+
+		// Add death now that we confirmed we are truly dead.
+		player.addDeath();
+
+		// Set up death flag.
+		player.lastDeathCanRevive = (
+			Global.anyQuickStart || Global.level.isTraining() ||
+			killer != null || killer != Player.stagePlayer
+		);
+
+		// Get data if local.
+		if (ownedByLocalPlayer) {
+			getKillerAndAssister(
+				player, ref killer, ref assister,
+				ref weaponIndex, ref assisterProjId, ref assisterWeaponId
 			);
-			if (ownedByLocalPlayer) {
-				changeState(new Die(), true);
+		}
+
+		// Add kill data.
+		if (killer != null && killer != player && killer != Player.stagePlayer) {
+			killer.addKill();
+			Global.level.gameMode.reportKill(false, killer, player);
+			Global.level.gameMode.reportDeath(false, killer, player);
+
+			killer.awardCurrency();
+			killer.onKillEffects(false, player, damager, this);
+		}
+		// Report suicide.
+		else {
+			Global.level.gameMode.reportKill(false, player, player);
+			Global.level.gameMode.reportDeath(false, player, player);
+		}
+		// Assist.
+		if (assister != null && assister != killer && assister != player &&
+			assister != Player.stagePlayer
+		) {
+			assister.addAssist();
+			Global.level.gameMode.reportKill(true, assister, player);
+			Global.level.gameMode.reportDeath(true, assister, player);
+
+			assister.awardCurrency();
+			assister.onKillEffects(false, player, damager, this);
+		}
+
+		// Feed, this usually gets sent.
+		Global.level.gameMode.addKillFeedEntry(
+			new KillFeedEntry(killer, assister, player, weaponIndex)
+		);
+		if (ownedByLocalPlayer && Global.level.isElimination() &&
+			player.score >= Global.level.gameMode.playingTo
+		) {
+			Global.level.gameMode.addKillFeedEntry(
+				new KillFeedEntry(player.name + " was eliminated.", GameMode.blueAlliance),
+				sendRpc: true
+			);
+		}
+		// Send data to update.
+		if (Global.canControlKillscore) {
+			RPC.updatePlayer.sendRpc(player);
+		}
+		// Local only starts here.
+		if (!ownedByLocalPlayer) {
+			return;
+		}
+		// Axl stuff.
+		if (killer?.ownedByLocalPlayer == true)
+			if (killer.character is Axl axl &&
+				killer.copyShotDamageEvents.Any(c => c.character == this)
+			) {
+				axl.addDNACore(this);
 			}
-			if (ownedByLocalPlayer) {
-				getKillerAndAssister(player, ref killer, ref assister, ref weaponIndex, ref assisterProjId, ref assisterWeaponId);
-			}
 
-			if (killer != null && killer != player && killer != Player.stagePlayer) {
-				killer.addKill();
-				if (killer.possessedTime > 0) {
-					killer.possesser.addKill();
-				}
-				if (Global.level.gameMode is TeamDeathMatch) {
-					if (Global.isHost) {
-						if (killer.alliance != player.alliance) {
-							Global.level.gameMode.teamPoints[killer.alliance]++;
-							Global.level.gameMode.syncTeamScores();
-						}
-					}
-				}
-				killer.awardCurrency();
-			} else if (Global.level.gameMode.level.is1v1()) {
-				// In 1v1 the other player should always be considered a killer to prevent suicide
-				var otherPlayer = Global.level.nonSpecPlayers().Find(p => p.id != player.id);
-				otherPlayer?.addKill();
-			}
-
-			if (assister != null && assister != player && assister != Player.stagePlayer) {
-				assister.addAssist();
-				assister.addKill();
-				assister.awardCurrency();
-			}
-			player.addDeath();
-
-			Global.level.gameMode.addKillFeedEntry(new KillFeedEntry(killer, assister, player, weaponIndex));
-			if (ownedByLocalPlayer && Global.level.isNon1v1Elimination() && player.deaths >= Global.level.gameMode.playingTo) {
-				Global.level.gameMode.addKillFeedEntry(new KillFeedEntry(player.name + " was eliminated.", GameMode.blueAlliance), sendRpc: true);
-			}
-
-			if (killer?.ownedByLocalPlayer == true)
-				if (killer.character is Axl axl && killer.copyShotDamageEvents.Any(c => c.character == this)) {
-					axl.addDNACore(this);
-				}
-
-			if (assister?.ownedByLocalPlayer == true) {
-				if (assister.character is Axl axl && assister.copyShotDamageEvents.Any(c => c.character == this)) {
-					axl.addDNACore(this);
-				}
-			}
-
-			if (ownedByLocalPlayer) {
-				var victimPlayerIdBytes = BitConverter.GetBytes((ushort)player.id);
-
-				if (weaponIndex != null && killer != null) {
-					var bytes = new List<byte>()
-					{
-							1,
-							(byte)killer.id,
-							assister == null ? (byte)killer.id : (byte)assister.id,
-							victimPlayerIdBytes[0],
-							victimPlayerIdBytes[1],
-							(byte)weaponIndex
-						};
-
-					if (projId != null) {
-						byte[] projIdBytes = BitConverter.GetBytes((ushort)projId.Value);
-						bytes.Add(projIdBytes[0]);
-						bytes.Add(projIdBytes[1]);
-					}
-
-					Global.serverClient?.rpc(RPC.killPlayer, bytes.ToArray());
-				} else {
-					Global.serverClient?.rpc(RPC.killPlayer, 0, 0, 0, victimPlayerIdBytes[0], victimPlayerIdBytes[1]);
-				}
+		if (assister?.ownedByLocalPlayer == true) {
+			if (assister.character is Axl axl &&
+				assister.copyShotDamageEvents.Any(c => c.character == this)) {
+				axl.addDNACore(this);
 			}
 		}
+
+		byte[] victimPlayerIdBytes = BitConverter.GetBytes((ushort)player.id);
+		if (weaponIndex != null && killer != null) {
+			List<byte> bytes = [
+				1,
+				(byte)killer.id,
+				assister == null ? (byte)killer.id : (byte)assister.id,
+				victimPlayerIdBytes[0],
+				victimPlayerIdBytes[1],
+				(byte)weaponIndex
+			];
+			if (projId != null) {
+				byte[] projIdBytes = BitConverter.GetBytes((ushort)projId.Value);
+				bytes.Add(projIdBytes[0]);
+				bytes.Add(projIdBytes[1]);
+			}
+			Global.serverClient?.rpc(RPC.killPlayer, bytes.ToArray());
+		} else {
+			Global.serverClient?.rpc(
+				RPC.killPlayer, 0, 0, 0,
+				victimPlayerIdBytes[0], victimPlayerIdBytes[1]
+			);
+		}
+
+		// Go to death state if not stoped.
+		if (onDeath(killer, damager, enemyChar) || charState is Die) {
+			alive = true;
+			return;
+		}
+		changeState(new Die(), true);
 	}
-	
+
 	public void addHealth(int amount, bool fillSubtank = true) {
 		addHealth((decimal)amount, fillSubtank);
 	}
@@ -3352,8 +3395,15 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		charState?.onExit(null);
 	}
 
-	public virtual void onDeath() {
+	// If true cancels the death itself and the kill reward.
+	public virtual bool preDeath(Player? killer, Actor? damager, Character? enemyChar) {
+		return false;
+	}
 
+	// If true cancels the death state.
+	public virtual bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
+		player.lastLinkedRide = linkedRideArmor;
+		return false;
 	}
 
 	public void cleanupBeforeTransform() {
@@ -3659,11 +3709,10 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		return false;
 	}
 
-
 	public virtual void chargeLogic(Action<int>? shootFunct) {
 		// Charge shoot logic.
 		// We test if we are holding charge and not inside a vehicle.
-		if (chargeButtonHeld() && flag == null && rideChaser == null && rideArmor == null) {
+		if (chargeButtonHeld()) {
 			// If we are holding but we cannot charge we do not release.
 			if (canCharge()) {
 				increaseCharge();

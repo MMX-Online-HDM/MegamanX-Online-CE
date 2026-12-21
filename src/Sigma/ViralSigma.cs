@@ -283,10 +283,11 @@ public class ViralSigma : Character {
 		return pos.round().addxy(camOffsetX, 25);
 	}
 
-	public override void onDeath() {
-		base.onDeath();
+	public override bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
+		base.onDeath(killer, damager, enemyChar);
 		player.lastDeathWasSigmaHyper = true;
 		destroyMusicSource();
+		return false;
 	}
 }
 

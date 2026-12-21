@@ -615,8 +615,10 @@ public class LevelCamera {
 				}
 			}
 			lastCameraZones = activeCamZones;
-		} else {
+		} else if (followActor == null) {
 			activeCamZones = lastCameraZones;
+		} else if (lastCameraZones.Count > 0)  {
+			lastCameraZones = [];
 		}
 		float lCamX = level.width - scaledCanvasW;
 		float rCamX = 0;

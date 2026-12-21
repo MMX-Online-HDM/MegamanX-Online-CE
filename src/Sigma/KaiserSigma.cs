@@ -640,8 +640,11 @@ public partial class KaiserSigma : Character {
 		return !isVirus;
 	}
 
-	public override void onDeath() {
-		base.onDeath();
+	public override (string, int) getBaseHpSprite() {
+		return ("hud_health_base", 4);
+	}
+
+	public override bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
 		player.lastDeathWasSigmaHyper = true;
 
 		visible = false;
@@ -686,6 +689,8 @@ public partial class KaiserSigma : Character {
 		anim.setFrameIndexSafe(lastFrameIndex);
 		anim.xDir = lastXDir;
 		anim.frameSpeed = 0;
+
+		return base.onDeath(killer, damager, enemyChar);
 	}
 }
 

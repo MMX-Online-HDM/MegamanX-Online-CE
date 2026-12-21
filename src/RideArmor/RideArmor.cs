@@ -202,7 +202,14 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (!ownedByLocalPlayer) {
 			return false;
 		}
-		controlsDisabled = pilot == null || pilot.charState is InRideArmor iras && !iras.ctrl;
+		bool isHiding = false;
+		controlsDisabled = pilot == null;
+		if (pilot.charState is InRideArmor iras) {
+			if (!iras.ctrl) {
+				controlsDisabled = true;
+			}
+			isHiding = iras.isHiding;
+		}
 		if (state.exitOnLanding && grounded) {
 			changeState(getLandState());
 			onLanding();
@@ -215,7 +222,8 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (controlsDisabled) {
 			return false;
 		}
-		if (state.canStopJump &&
+		if (!isHiding &&
+			state.canStopJump &&
 			!state.stoppedJump &&
 			!grounded && vel.y < 0 &&
 			!input.isHeld(Control.Jump, player)
@@ -223,10 +231,10 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			vel.y *= 0.21875f;
 			state.stoppedJump = true;
 		}
-		if (state.airMove && !grounded) {
+		if (canMove() && state.airMove && !grounded) {
 			airMove();
 		}
-		if (state.canJump && grounded) {
+		if (canJump() && state.canJump && grounded) {
 			if (input.isPressed(Control.Jump, player)) {
 				grounded = false;
 				if (input.isHeld(Control.Dash, player) && state.useDashSpeed) {
@@ -239,7 +247,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				playSound("ridejump", sendRpc: true);
 			}
 		}
-		if (state.normalCtrl) {
+		if (!isHiding && state.normalCtrl) {
 			normalCtrl();
 		}
 		if (state.attackCtrl) {
@@ -301,16 +309,16 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	// Control flags.
 	public virtual bool canTurn() {
-		return !controlsDisabled;
+		return !controlsDisabled && pilot.charState is not InRideArmor { isHiding: true };
 	}
 	public virtual bool canMove() {
-		return !controlsDisabled;
+		return !controlsDisabled && pilot.charState is not InRideArmor { isHiding: true };
 	}
 	public virtual bool canJump() {
-		return !controlsDisabled;
+		return !controlsDisabled && pilot.charState is not InRideArmor { isHiding: true };
 	}
 	public virtual bool canDash() {
-		return !controlsDisabled;
+		return !controlsDisabled && pilot.charState is not InRideArmor { isHiding: true };
 	}
 
 	public virtual void changeToIdleOrFall(string transitionSprite = "") {
@@ -356,7 +364,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (xFlinchPushVel != 0) {
 			return 0.25f;
 		}
-		return 1.35f;
+		return 1.25f;
 	}
 
 	public virtual float getDashSpeed() {
@@ -364,7 +372,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (xFlinchPushVel != 0) {
 			return 0.3125f;
 		}
-		return 2.85f;
+		return 2.5f;
 	}
 
 	public virtual float getDashOrRunSpeed() => !isDashing ? getRunSpeed() : getDashSpeed();
@@ -686,7 +694,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		} 
 	}
 	public virtual bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
-		if (!alive || shutdown || invulnTime > 0 || state.invulnerable || state.immortal) {
+		if (pilot == null || !alive || shutdown ||
+			invulnTime > 0 || state.invulnerable || state.immortal
+		) {
 			return false;
 		}
 		return !pilot.isInvulnerable(true) && pilot.player.alliance != damagerAlliance;;
@@ -867,15 +877,18 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	}
 
 	public override List<byte> getCustomActorNetData() {
-		return [
+		List<byte> customData = [];
+		customData.Add(
 			Helpers.boolArrayToByte([
 				alive,
 				shutdown,
 				neutralClaimed,
 				stompActive,
-			]),
-			(byte)MathF.Ceiling(health),
-		];
+			])
+		);
+		customData.Add((byte)MathF.Ceiling(health));
+		customData.AddRange(BitConverter.GetBytes(pilot?.netId ?? ushort.MaxValue));
+		return customData;
 	}
 
 	public override void updateCustomActorNetData(byte[] data) {
@@ -888,6 +901,12 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 		// Other vars.
 		health = data[1];
+		ushort pilotId = BitConverter.ToUInt16(data.AsSpan()[2..4]);
+		if (pilotId == ushort.MaxValue) {
+			pilot = null;
+		} else {
+			pilot = Global.level.getActorByNetId(pilotId) as Character;
+		}
 	}
 }
 
@@ -924,7 +943,7 @@ public class InRideArmor : CharState {
 			queueExit = true;
 		}
 		ctrl = (
-			!isHiding && !queueExit &&
+			!queueExit &&
 			frozenTime <= 0 &&
 			stunTime <= 0 &&
 			crystalizeTime <= 0
@@ -933,6 +952,7 @@ public class InRideArmor : CharState {
 
 	public override void update() {
 		base.update();
+		handleStuns();
 		// Eject.
 		if (queueExit) {
 			if (ride != null) {

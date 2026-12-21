@@ -1586,6 +1586,7 @@ public class Axl : Character {
 		if (bothHeld) return false;
 		return charState is not Die;
 	}
+
 	public override void onWeaponChange(Weapon oldWeapon, Weapon newWeapon) {
 		if (switchTime > 0 || altSwitchTime > 0) return;
 		if (oldWeapon.shootCooldown > 0 || oldWeapon.altShotCooldown > 0) {

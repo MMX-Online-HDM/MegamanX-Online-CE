@@ -204,7 +204,9 @@ public class PunchyZero : Character {
 	}
 
 	public override bool canCharge() {
-		return (player.currency > 0 || freeBusterShots > 0) && donutsPending == 0 && !isInvulnerableAttack();
+		return (player.currency > 0 || freeBusterShots > 0) &&
+		base.canCharge() &&
+		donutsPending == 0 && !isInvulnerableAttack();
 	}
 
 	public override bool chargeButtonHeld() {

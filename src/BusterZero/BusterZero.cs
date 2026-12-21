@@ -160,7 +160,7 @@ public class BusterZero : Character {
 	}
 
 	public override bool canCharge() {
-		return (stockedBusterLv == 0 && !stockedSaber && !isInvulnerableAttack());
+		return base.canCharge() && stockedBusterLv == 0 && !stockedSaber && !isInvulnerableAttack();
 	}
 
 	public override bool normalCtrl() {

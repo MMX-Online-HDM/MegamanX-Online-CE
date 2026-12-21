@@ -266,7 +266,9 @@ public class Zero : Character {
 	}
 
 	public override bool canCharge() {
-		return (!isInvulnerable
+		return (
+			base.canCharge() &&
+			!isInvulnerable() &&
 			(charState.attackCtrl || getChargeLevel() > 0) &&
 			(player.currency > 0 || freeBusterShots > 0) &&
 			donutsPending == 0

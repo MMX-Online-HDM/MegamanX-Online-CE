@@ -68,6 +68,16 @@ public class RArmorKangaroo : RideArmor {
 		return base.attackCtrl();
 	}
 
+    public override float getRunSpeed() {
+		if (xFlinchPushVel != 0) { return 0.3125f; }
+		return 1f;
+	}
+
+	public override float getDashSpeed() {
+		if (xFlinchPushVel != 0) { return 0.5f; }
+		return 2.25f;
+	}
+
 	public override int getHitboxMeleeId(Collider hitbox) {
 		if (hitbox.name.Contains("charge")) {
 			return (int)MeleeIds.Charge;

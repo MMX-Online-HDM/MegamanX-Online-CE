@@ -19,6 +19,7 @@ public class RArmorHawk : RideArmor {
 	) {
 		cActorId = CActorIds.RideArmorHawk;
 		useDefaultHover = false;
+		maxHealth = 24;
 
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
@@ -85,7 +86,7 @@ public class RArmorHawk : RideArmor {
 			return;
 		}
 		shootCooldown = 6;
-		streamCooldowns.Add(45);
+		streamCooldowns.Add(75);
 		new RAHawkMissile(
 			shootPosA.Value, xDir, this, false,
 			player.getNextActorNetId(), sendRpc: true
@@ -101,6 +102,18 @@ public class RArmorHawk : RideArmor {
 			shootPosB.Value, "dust", 1, player.getNextActorNetId(), true, true, true
 		) { vel = new Point(0, -100) };
 		playSound("hawkShootX3", forcePlay: false, sendRpc: true);
+	}
+
+    public override float getRunSpeed() {
+		if (xFlinchPushVel != 0) { return 0.25f; }
+        if (isUnderwater()) { return 1f; }
+		return 1.5f;
+	}
+
+    public override float getDashSpeed() {
+		if (xFlinchPushVel != 0) { return 0.3125f; }
+        if (isUnderwater()) { return 2.25f; }
+		return 2.75f;
 	}
 
 	public override int renderAmmo(Point offset, HUDHealthPosition position) {
@@ -197,7 +210,7 @@ public class HawkAirShootDown : RideArmorHawkState {
 		if (shootPosA != null && shootPosB != null && !shot && ride.sprite.frameIndex >= 1) {
 			shot = true;
 			hawk.shootCooldown = 9;
-			hawk.streamCooldowns.Add(60);
+			hawk.streamCooldowns.Add(90);
 			new RAHawkMissile(
 				shootPosA.Value, hawk.xDir, ride, true,
 				player.getNextActorNetId(), sendRpc: true

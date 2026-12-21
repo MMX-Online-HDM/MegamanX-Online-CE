@@ -828,12 +828,13 @@ public class BaseSigma : Character {
 		}
 		return retWeapons;
 	}
-	public override void onDeath() {
-		base.onDeath();
+
+	public override bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
 		foreach (var maverick in player.mavericks) {
 			if (maverick != null) {
 				maverick.autoExit = true;
 			}
 		}
+		return base.onDeath(killer, damager, enemyChar);
 	}
 }

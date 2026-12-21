@@ -719,7 +719,7 @@ public class MJumpStart : MaverickState {
 		}
 
 		if (maverick is FakeZero && maverick.getRunSpeed() > 125) {
-			maverick.vel.y = -maverick.getJumpPower() * additionalJumpPower;;
+			maverick.vel.y = -maverick.getJumpPower() * additionalJumpPower;
 			maverick.changeState(new MJump());
 			return;
 		}
@@ -744,7 +744,7 @@ public class MJumpStart : MaverickState {
 			jumpHeld = true;
 		}
 		if (!jumpHeld && !skipCharge) {
-			maverick.vel.y = -maverick.getJumpPower() * additionalJumpPower;
+			maverick.vel.y = -maverick.getJumpPower() * getJumpModifier() * additionalJumpPower;
 			maverick.changeState(new MJump());
 			return;
 		}
@@ -752,10 +752,10 @@ public class MJumpStart : MaverickState {
 			jumpFramesHeld += maverick.speedMul;
 			if (jumpFramesHeld > maxJumpFrames) { jumpFramesHeld = maxJumpFrames; }
 		}
-		if (maverick.isAnimOver() && stateFrame >= maxPreJumpFrames + maxJumpFrames ||
+		if (stateFrame >= maxPreJumpFrames + maxJumpFrames ||
 			skipCharge && stateFrame > maxPreJumpFrames
 		) {
-			maverick.vel.y = -maverick.getJumpPower() * additionalJumpPower;
+			maverick.vel.y = -maverick.getJumpPower() * getJumpModifier() * additionalJumpPower;
 			maverick.changeState(new MJump());
 		}
 	}
@@ -764,7 +764,7 @@ public class MJumpStart : MaverickState {
 		if (!isChargeJump) {
 			return 1;
 		}
-		float minHeight = 0.25f;
+		float minHeight = 0.5f;
 		float maxHeight = 1.875f;
 		return MathF.Sqrt(minHeight + (maxHeight - minHeight) * (jumpFramesHeld / maxJumpFrames));
 	}

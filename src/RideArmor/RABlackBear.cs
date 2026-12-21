@@ -181,7 +181,7 @@ public class RArmorBlackbearMK2 : RideArmor {
 	public override List<ShaderWrapper> getShaders() {
 		var shaders = base.getShaders() ?? new List<ShaderWrapper>();
 		if (palette != null) {
-			palette?.SetUniform("palette", 1);
+			palette.SetUniform("palette", 1);
 			shaders.Add(palette);
 		}
 		return shaders;
@@ -263,14 +263,16 @@ public class RABaribalChargePunch : RABaribalMK2State {
 			return;
 		}
 		if (ride.canMove()) {
-			ride.moveXY(3.5f * ride.xDir, 0);
+			ride.moveXY(3 * ride.xDir, 0);
 		}
 		dustTime += ride.speedMul;
 		if (dustTime > 6) {
-			new Anim(
-				ride.pos.addxy(ride.xDir * -15, 0), "dust", ride.xDir,
-				player.getNextActorNetId(), true, sendRpc: true
-			);
+			if (ride.canMove()) {
+				new Anim(
+					ride.pos.addxy(ride.xDir * -15, 0), "dust", ride.xDir,
+					player.getNextActorNetId(), true, sendRpc: true
+				);
+			}
 			dustTime = 0;
 		}
 		if (Global.level.checkTerrainCollisionOnce(ride, ride.xDir * 2, -2) != null) {

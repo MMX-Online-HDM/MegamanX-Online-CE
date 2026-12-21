@@ -84,7 +84,6 @@ public partial class RPCCreateProj : RPC {
 		{ (int)ProjIds.SpinningBlade, SpinningBladeProj.rpcInvoke },
 		{ (int)ProjIds.SpinningBladeCharged, SpinningBladeProjCharged.rpcInvoke },
 		{ (int)ProjIds.RaySplasher, RaySplasherProj.rpcInvoke },
-		{ (int)ProjIds.RaySplasherChargedProj, RaySplasherTurretProj.rpcInvoke },
 		{ (int)ProjIds.GravityWell, GravityWellProj.rpcInvoke },
 		{ (int)ProjIds.GravityWellCharged, GravityWellProjCharged.rpcInvoke },
 		{ (int)ProjIds.FrostShield, FrostShieldProj.rpcInvoke },

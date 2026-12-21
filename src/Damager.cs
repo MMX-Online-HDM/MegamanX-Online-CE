@@ -929,13 +929,13 @@ public class Damager {
 						float shieldDamage = damage;
 						// Roll offers less defense.
 						if (hitBehind) {
-							damage = MathF.Min(MathF.Ceiling(damage * 0.5f), damage - 1);
+							damage = MathF.Min(MathF.Ceiling(damage * 0.25f), damage - 1);
 						} else {
-							damage = MathF.Min(MathF.Ceiling(damage * 0.75f), damage - 1);
+							damage = MathF.Min(MathF.Ceiling(damage * 0.5f), damage - 1);
 						}
-						// The diference divided by 4 then is reduced from the armor.
+						// The diference divided by 2 then is reduced from the armor.
 						shieldDamage -= damage;
-						shieldDamage = MathF.Floor(shieldDamage / 4f);
+						shieldDamage = MathF.Floor(shieldDamage / 2f);
 						if (damage <= 0) {
 							damage = 0;
 							flinch = 0;
@@ -974,8 +974,10 @@ public class Damager {
 						(isGuard || isCharge) && !dillo.armorless
 					) {
 						// Remove ammo.
-						if (isGuard && hitFront || isCharge && !hitFront) {
+						if (isCharge && hitFront) {
 							dillo.deductAmmo(MathInt.Floor(lowDamage / 2));
+						} else if (isGuard && hitFront || isCharge && !hitFront) {
+							dillo.deductAmmo(MathInt.Floor(lowDamage / 1.5f));
 						}
 						// Add absorbtion, even in charge if from front.
 						if (hitFront) {

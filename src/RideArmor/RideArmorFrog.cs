@@ -16,6 +16,7 @@ public class RArmorFrog : RideArmor {
 	) : base(
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
+		maxHealth = 24;
 		cActorId = CActorIds.RideArmorFrog;
 
 		if (sendRpc) {
@@ -26,7 +27,7 @@ public class RArmorFrog : RideArmor {
 	}
 
 	public override string getSprite(string spriteName) => $"ra_frog_{spriteName}";
-	public override bool canMove() => true;
+	public override bool canMove() => base.canMove();
 	public override RideArmorState getIdleState(string tspr = "") => new RAFrogIdle(tspr);
 	public override RideArmorState getWalkState() => new RAFrogIdle();
 	public override RideArmorState getLandState() => new RAFrogLand();
@@ -76,7 +77,7 @@ public class RArmorFrog : RideArmor {
 	public override bool normalCtrl() {
 		if (grounded) {
 			if (canJump() && (
-				input.isHeld(Control.Jump, player) && state is not RALand ||
+				input.isHeld(Control.Jump, player) && state is not RAFrogLand ||
 				input.isPressed(Control.Jump, player)
 			)) {
 				vel.y = -getJumpSpeed();
@@ -135,16 +136,16 @@ public class RArmorFrog : RideArmor {
 		};
 	}
 
-    public override float getDashSpeed() {
-        if (isUnderwater()) {
-			return 3f;
-		}
-		return 2f;
+    public override float getRunSpeed() {
+		if (xFlinchPushVel != 0) { return 0.25f; }
+        if (isUnderwater()) { return 2.5f; }
+		return 2;
 	}
 
-    public override float getRunSpeed() {
-        if (isUnderwater()) return 1.75f;
-		return 1f;
+    public override float getDashSpeed() {
+		if (xFlinchPushVel != 0) { return 0.3125f; }
+        if (isUnderwater()) { return 3.75f; }
+		return 3;
 	}
 
 	public override Projectile? getMeleeProjById(int id, Point projPos, bool addToLevel = true) {
@@ -247,7 +248,9 @@ public class RAFrogIdle : RideArmorState {
 			if (ride.canTurn()) {
 				ride.xDir = ixDir;
 			}
-			ride.changeState(new RAFrogWalkJump());
+			if (ride.canMove()) {
+				ride.changeState(new RAFrogWalkJump());
+			}
 		}
 	}
 }
@@ -297,8 +300,8 @@ public class RAFrogWalkJump : RideArmorFrogState {
 		base.onEnter(oldState);
 		if (input.isHeld(Control.Dash, player)) {
 			frog.isDashing = true;
-			frog.consecutiveJump = 0;
 			frog.vel.y = -frog.getJumpSpeed() * 0.5f;
+			frog.addJump();
 		} else {
 			frog.vel.y = -frog.getJumpSpeed();
 			frog.addJump();

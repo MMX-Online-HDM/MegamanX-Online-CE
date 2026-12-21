@@ -2023,11 +2023,15 @@ public class GameMode {
 	public virtual void drawScoreboard() {
 		int padding = 16;
 		int top = 16;
-		int col1x = padding;
-		int col2x = (int)Math.Floor(Global.screenW * 0.33);
-		int col3x = (int)Math.Floor(Global.screenW * 0.475);
-		int col4x = (int)Math.Floor(Global.screenW * 0.65);
-		int col5x = (int)Math.Floor(Global.screenW * 0.85);
+		int[] colx = [
+			padding,
+			MathInt.Floor(Global.screenW * 0.2),
+			MathInt.Floor(Global.screenW * 0.3),
+			MathInt.Floor(Global.screenW * 0.4),
+			MathInt.Floor(Global.screenW * 0.5),
+			MathInt.Floor(Global.screenW * 0.625),
+			MathInt.Floor(Global.screenW * 0.8),
+		];
 		int lineY = padding + 20;
 		var labelTextY = lineY + 2;
 		int line2Y = lineY + 12;
@@ -2052,13 +2056,14 @@ public class GameMode {
 		DrawWrappers.DrawLine(
 			padding - 2, lineY, Global.screenW - padding + 2, lineY, new Color(232, 232, 232, 224), 1, ZIndex.HUD, false
 		);
-		Fonts.drawText(FontType.OrangeMenu, "Player", col1x, labelTextY, Alignment.Left);
-		Fonts.drawText(FontType.OrangeMenu, "Char", col2x, labelTextY, Alignment.Left);
-		Fonts.drawText(FontType.OrangeMenu, "Kills", col3x, labelTextY, Alignment.Left);
-		Fonts.drawText(FontType.OrangeMenu, this is Elimination ? "Lives" : "Deaths", col4x, labelTextY, Alignment.Left);
-
+		Fonts.drawText(FontType.OrangeMenu, "Player", colx[0], labelTextY);
+		Fonts.drawText(FontType.OrangeMenu, "Char", colx[1], labelTextY);
+		Fonts.drawText(FontType.OrangeMenu, "Score", colx[2], labelTextY);
+		Fonts.drawText(FontType.OrangeMenu, "Kills", colx[3], labelTextY);
+		Fonts.drawText(FontType.OrangeMenu, "Deaths", colx[4], labelTextY);
+		Fonts.drawText(FontType.OrangeMenu, "Assists", colx[5], labelTextY);
 		if (Global.serverClient != null) {
-			Fonts.drawText(FontType.OrangeMenu, "Ping", col5x, labelTextY, Alignment.Left);
+			Fonts.drawText(FontType.OrangeMenu, "Ping", colx[6], labelTextY, Alignment.Left);
 		}
 		DrawWrappers.DrawLine(
 			padding - 2, line2Y, Global.screenW - padding + 2, line2Y, Color.White, 1, ZIndex.HUD, false
@@ -2074,27 +2079,42 @@ public class GameMode {
 
 			if (Global.serverClient != null && player.serverPlayer.isHost) {
 				Fonts.drawText(
-					FontType.Yellow, "H", col1x - 8, 1 + topPlayerY + i * rowH
+					FontType.Yellow, "H", colx[0] - 8, 1 + topPlayerY + i * rowH
 				);
 			} else if (Global.serverClient != null && player.serverPlayer.isBot) {
 				Fonts.drawText(
-					FontType.Grey, "B", col1x - 8, 3 + topPlayerY + i * rowH
+					FontType.Grey, "B", colx[0] - 8, 3 + topPlayerY + i * rowH
 				);
 			}
-
-			Fonts.drawText(color, player.name, col1x, topPlayerY + (i) * rowH, Alignment.Left);
-			Fonts.drawText(FontType.Blue, player.kills.ToString(), col3x, topPlayerY + (i) * rowH, Alignment.Left);
+			Fonts.drawText(color, player.name, colx[0], topPlayerY + (i) * rowH, Alignment.Left);
 			Fonts.drawText(
-				FontType.Blue, player.getDeathScore().ToString(),
-				col4x, topPlayerY + (i) * rowH, Alignment.Left
+				FontType.Yellow, player.score.ToString(),
+				colx[2], topPlayerY + (i) * rowH, Alignment.Left
 			);
-
+			Fonts.drawText(
+				FontType.Blue, player.kills.ToString(),
+				colx[3], topPlayerY + (i) * rowH, Alignment.Left
+			);
+			Fonts.drawText(
+				FontType.Red, player.getDeathScore().ToString(),
+				colx[4], topPlayerY + (i) * rowH, Alignment.Left
+			);
+			Fonts.drawText(
+				FontType.Green, player.assists.ToString(),
+				colx[5], topPlayerY + (i) * rowH, Alignment.Left
+			);
 			if (Global.serverClient != null) {
-				Fonts.drawText(FontType.Blue, player.getDisplayPing(), col5x, topPlayerY + (i) * rowH, Alignment.Left);
+				Fonts.drawText(
+					FontType.Blue, player.getDisplayPing(),
+					colx[6], topPlayerY + (i) * rowH, Alignment.Left);
 			}
 			if (player.charNum == (int)CharIds.PunchyZero || player.charNum == (int)CharIds.BusterZero) {
-				Global.sprites[getCharIcon(player)].drawToHUD(1, col2x + 4, topPlayerY + i * rowH);
-			} else Global.sprites[getCharIcon(player)].drawToHUD(player.realCharNum, col2x + 4, topPlayerY + i * rowH);
+				Global.sprites[getCharIcon(player)].drawToHUD(1, colx[1] + 4, topPlayerY + i * rowH);
+			} else {
+				Global.sprites[getCharIcon(player)].drawToHUD(
+					player.realCharNum, colx[1] + 4, topPlayerY + i * rowH
+				);
+			}
 		}
 		drawSpectators();
 	}
