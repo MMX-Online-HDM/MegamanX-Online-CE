@@ -310,14 +310,8 @@ public class MechBusterProj : Projectile {
 		projId = (int)ProjIds.MechBuster;
 		maxTime = 0.75f;
 		if (rpc) {
-			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
+			rpcCreate(pos, player, netProjId, xDir);
 		}
-	}
-	public static Projectile rpcInvoke(ProjParameters args) {
-		return new MechBusterProj(
-			args.pos, args.xDir, args.owner,
-			args.player, args.netId
-		);
 	}
 }
 
@@ -331,15 +325,9 @@ public class MechBusterProj2 : Projectile {
 		startY = pos.y;
 		this.type = type;
 		if (rpc) {
-			rpcCreate(pos, owner, ownerPlayer, netId, xDir, (byte)type);
+			rpcCreate(pos, player, netProjId, xDir, (byte)type);
 		}
 		projId = (int)ProjIds.MechBuster;
-	}
-	public static Projectile rpcInvoke(ProjParameters args) {
-		return new MechBusterProj2(
-			args.pos, args.xDir, args.owner,
-			args.player, args.extraData[0], args.netId
-		);
 	}
 
 	public override void update() {

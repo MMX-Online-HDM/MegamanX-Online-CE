@@ -279,9 +279,6 @@ public partial class RPCCreateProj : RPC {
 		{ (int)ProjIds.AssassinBulletEX, AssassinationProj.rpcInvoke },
 		// Rides
 		{ (int)ProjIds.MechTorpedo, TorpedoProjMech.rpcInvoke },
-		{ (int)ProjIds.MechMissile, MechMissileProj.rpcInvoke },
-		{ (int)ProjIds.MechBuster, MechBusterProj.rpcInvoke },
-		{ (int)ProjIds.MechBuster2, MechBusterProj2.rpcInvoke },
 
 	};
 

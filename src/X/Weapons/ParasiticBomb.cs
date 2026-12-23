@@ -199,7 +199,7 @@ public class BeeSwarm {
 
 		foreach (var target in targets) {
 
-			if (target is RideArmor rideArmor && rideArmor.isDevilBear) break;
+			//if (target is RideArmor rideArmor && rideArmor.isDevilBear) break;
 
 			if (beeCursors.Any(b => b.target == target)) {
 				continue;
