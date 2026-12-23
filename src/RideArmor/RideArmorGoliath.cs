@@ -36,6 +36,7 @@ public class RArmorGoliath : RideArmor {
 	) : base(
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
+		raNum = RaNumIds.Goliath;
 		cActorId = CActorIds.RideArmorGoliath;
 		busterAmmo = busterAmmoMax;
 		trapAmmo = trapAmmoMax;

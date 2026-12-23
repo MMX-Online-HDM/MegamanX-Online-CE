@@ -21,6 +21,12 @@ public class BoomerangCutter : Weapon {
 		hitcooldown = "0/0.5";
 		flinch = "0/26";
 	}
+
+	public override float getAmmoUsage(int chargeLevel = 0) {
+		if (chargeLevel >= 3) return 3;
+		else return 1;
+	}
+
 	public override void shoot(Character character, int[] args) {
 		MegamanX mmx = character as MegamanX ?? throw new NullReferenceException();
 

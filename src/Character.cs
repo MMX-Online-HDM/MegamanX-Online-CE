@@ -606,7 +606,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		if (invulnTime > 0) return false;
 		if (flag != null) return false;
 		if (isWarpIn()) return false;
-		if (alive) return false;
+		if (!alive) return false;
 		return charState is not Die;
 	}
 
@@ -813,6 +813,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		// Other timers.
 		Helpers.decrementTime(ref limboRACheckCooldown);
 		Helpers.decrementTime(ref dropFlagCooldown);
+		Helpers.decrementFrames(ref flattenedTime);
 		if (!ownedByLocalPlayer) {
 			return;
 		}
@@ -978,7 +979,6 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				removeBurn();
 			}
 		}
-		Helpers.decrementFrames(ref flattenedTime);
 		Helpers.decrementTime(ref slowdownTime);
 		igFreezeRecoveryCooldown += speedMul;
 		if (igFreezeRecoveryCooldown > 12) {
@@ -2302,12 +2302,17 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				shouldDrawHealthBar = true;
 			}
 		}
-		Point barOffset = pos.round().addxy(-getMiniHudLength(), -44);
+		float heigth = getGlobalColliderSize().Item2 + 8;
+		Collider? col = getGlobalCollider();
+		if (col != null) {
+			heigth = col.shape.getRect().h() + 8;
+		}
+		Point barOffset = pos.round().addxy(-getMiniHudLength(), -heigth);
 
 		if ((shouldDrawHealthBar || Global.overrideDrawHealth) &&
 			visible && !sprite.name.EndsWith("die") 
 		) {
-			renderMiniHUD(barOffset);
+			barOffset = renderMiniHUD(barOffset);
 		}
 		if ((shouldDrawName || Global.overrideDrawName || overrideName != "") &&
 			visible && !sprite.name.EndsWith("die") 
@@ -3139,12 +3144,6 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				attacker?.character
 			);
 			killPlayer(attacker, actor, enemyChar, weaponIndex, projId);
-		} else {
-			if (mmx != null && mmx.chestArmor == ArmorId.Max && damage > 0) {
-				mmx.activateMaxBarrier(
-					charState is Hurt or GenericGrabbedState or VileMK2Grabbed or GenericStun
-				);
-			}
 		}
 	}
 
@@ -3225,10 +3224,6 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		if (Global.canControlKillscore) {
 			RPC.updatePlayer.sendRpc(player);
 		}
-		// Local only starts here.
-		if (!ownedByLocalPlayer) {
-			return;
-		}
 		// Axl stuff.
 		if (killer?.ownedByLocalPlayer == true)
 			if (killer.character is Axl axl &&
@@ -3243,7 +3238,10 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				axl.addDNACore(this);
 			}
 		}
-
+		// Local only starts here.
+		if (!ownedByLocalPlayer) {
+			return;
+		}
 		byte[] victimPlayerIdBytes = BitConverter.GetBytes((ushort)player.id);
 		if (weaponIndex != null && killer != null) {
 			List<byte> bytes = [
@@ -3892,8 +3890,8 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		float rHp = (float)Math.Floor(damageSavings);
 		float mHp = (float)maxHealth;
 		Weapon? wp = getHudWeapon();
-		float sp = (wp?.ammo / wp?.ammoDisplayScale) ?? 0;
-		float mSp = (wp?.maxAmmo / wp?.ammoDisplayScale) ?? 0;
+		float sp = ((wp?.ammo / wp?.ammoDisplayScale) ?? 0) / 2;
+		float mSp = ((wp?.maxAmmo / wp?.ammoDisplayScale) ?? 0) / 2;
 		float tmSp = getMiniHudWeaponLength();
 		// Actual render.
 		return HudDraw.renderMiniHUD(
@@ -3923,14 +3921,15 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				);
 			}
 		}
-		if (currentWeapon != null) {
-			if (currentWeapon.drawAmmo) {
+		Weapon targetWeapon = getHudWeapon() ?? currentWeapon;
+		if (targetWeapon != null) {
+			if (targetWeapon.drawAmmo) {
 				max = Math.Max(
-					MathInt.Ceiling(currentWeapon.maxAmmo / currentWeapon.ammoDisplayScale), max
+					MathInt.Ceiling(targetWeapon.maxAmmo / targetWeapon.ammoDisplayScale), max
 				);
 			}
 		}
-		return max;
+		return MathInt.Ceiling(max / 2f);
 	}
 
 	public int getRandomWeaponIndex() {

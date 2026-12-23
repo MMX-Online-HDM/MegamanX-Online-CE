@@ -16,8 +16,9 @@ public class RArmorFrog : RideArmor {
 	) : base(
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
-		maxHealth = 24;
+		raNum = RaNumIds.Frog;
 		cActorId = CActorIds.RideArmorFrog;
+		maxHealth = 24;
 
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, this.owner, null, getSerialExtra());
@@ -71,19 +72,27 @@ public class RArmorFrog : RideArmor {
 	public void addJump() {
 		consecutiveJumpTime = 20;
 		consecutiveJump++;
+		if (consecutiveJump >= 3) {
+			consecutiveJump = 0;
+		}
 	}
 
 	
 	public override bool normalCtrl() {
 		if (grounded) {
-			if (canJump() && (
-				input.isHeld(Control.Jump, player) && state is not RAFrogLand ||
-				input.isPressed(Control.Jump, player)
-			)) {
+			if (canJump() && input.isHeld(Control.Jump, player)) {
 				vel.y = -getJumpSpeed();
 				isDashing = (
 					isDashing || player.input.isHeld(Control.Dash, player) ||
 					player.dashPressed(out _) && canDash()
+				);
+				playSound(
+					consecutiveJump switch {
+						0 => "frogjumpX3",
+						1 => "frogjump2X3",
+						_ => "frogjump3X3"
+					},
+					sendRpc: true
 				);
 				changeState(getJumpState());
 				addJump();
@@ -128,11 +137,12 @@ public class RArmorFrog : RideArmor {
 	}
 
 	public override float getJumpSpeed() {
+		// Scale here is based on square root.
 		return Physics.JumpSpeed * consecutiveJump switch {
 			0 => 1,
-			1 => 1.25f,
-			2 => 1.5f,
-			_ => 1.75f,
+			1 => 1.5f, // 2 Times.
+			2 => 1.7375f, // 3 Times.
+			_ => 1,
 		};
 	}
 
@@ -213,7 +223,6 @@ public class RideArmorFrogState : RideArmorState {
 // Frog cannot walk during landing.
 public class RAFrogLand : RideArmorState {
 	public RAFrogLand() : base("land") {
-		normalCtrl = true;
 		attackCtrl = true;
 		exitOnAirborne = true;
 	}
@@ -285,7 +294,7 @@ public class RAFrogWalkJump : RideArmorFrogState {
 		airMove = true;
 		attackCtrl = true;
 		normalCtrl = true;
-		enterSound = "ridejump";
+		enterSound = "frogjumpX3";
 	}
 
 	public override void update() {
@@ -298,13 +307,12 @@ public class RAFrogWalkJump : RideArmorFrogState {
 
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
+		frog.consecutiveJump = 0;
 		if (input.isHeld(Control.Dash, player)) {
 			frog.isDashing = true;
 			frog.vel.y = -frog.getJumpSpeed() * 0.5f;
-			frog.addJump();
 		} else {
 			frog.vel.y = -frog.getJumpSpeed();
-			frog.addJump();
 		}
 	}
 }

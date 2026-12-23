@@ -544,7 +544,7 @@ public class MegamanX : Character {
 			shootCooldown = weapon.shootCooldown;
 		}
 		// Add ammo.
-		weapon.addAmmo(-weapon.getAmmoUsage(this, 0), player);
+		weapon.addAmmo(-weapon.getAmmoUsage(this, chargeLevel), player);
 		// Play sound if any.
 		if (shootSound != "") {
 			playSound(shootSound, sendRpc: true);
@@ -604,18 +604,17 @@ public class MegamanX : Character {
 			!hasFullHyperMaxArmor && !hasUltimateArmor &&
 			player.input.isPressed(Control.Special1, player)
 		) {
-			if (player.input.isHeld(Control.Down, player)) {
+			Point iDir = player.input.getInputDir(player);
+			if (iDir.y == 1) {
 				fastChipActive(false, false, false, true);
 				fastChipMessage("Foot");
-			} else if (player.input.isHeld(Control.Up, player)) {
+			} else if (iDir.y == -1) {
 				fastChipActive(true, false, false, false);
 				fastChipMessage("Head");
-			} else if (player.input.isHeld(Control.Left, player) ||
-				  player.input.isHeld(Control.Right, player)
-			  ) {
+			} else if (iDir.x == -1) {
 				fastChipActive(false, false, true, false);
 				fastChipMessage("Arm");
-			} else {
+			} else if (iDir.x == 1) {
 				fastChipActive(false, true, false, false);
 				fastChipMessage("Body");
 			}
@@ -859,6 +858,11 @@ public class MegamanX : Character {
 	}
 
 	public override float onDamage(float fDamage, Player? attacker, Actor? actor, int? projId) {
+		if (fDamage > 0 && chestArmor == ArmorId.Max) {
+			activateMaxBarrier(
+				charState is Hurt or GenericGrabbedState or VileMK2Grabbed or GenericStun
+			);
+		}
 		if (rshieldActive && actor is Projectile { isMelee: false } &&
 			!Damager.isArmorPiercing(projId) && !Damager.isDot(projId) 
 		) {
@@ -866,7 +870,7 @@ public class MegamanX : Character {
 				w => w is RollingShield
 			);
 			if (rsWp != null && rsWp.ammo >= 0) {
-				rsWp.addAmmo(-MathF.Floor(fDamage * 1.5f), player);
+				rsWp.ammo -= MathF.Floor(fDamage * 1.25f);
 				if (rsWp.ammo <= 0) { rshieldActive = false; }
 				return 0;
 			}

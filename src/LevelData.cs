@@ -111,24 +111,43 @@ public class LevelData {
 	public int customSize = -1;
 	public bool twoDisplayNames;
 	public string displayName2;
+	public string tempMapJsonString = "";
+	public string customMusicName = "";
+	public string customIconName = "";
 
 	public LevelData() {
 	}
 
-	public LevelData(string levelJsonStr, string levelIniStr, bool isCustomMap) {
+	public LevelData(
+		string levelJsonStr, string levelIniStr, bool isCustomMap		
+	) : this(levelJsonStr, levelIniStr, isCustomMap, out _) {
+	}
+
+	public LevelData(
+		string levelJsonStr, string levelIniStr, bool isCustomMap,
+		out string? customJsonHolder
+	) {
 		levelJson = JsonConvert.DeserializeObject<dynamic>(levelJsonStr);
 		if (levelIniStr != "") {
-			dynamic levelIni = IniParser.ParseText(levelIniStr);
-			if (levelIni["MapData"]["size"] is String customSizeStr) {
-				customSize = customSizeStr.ToLowerInvariant() switch {
-					"training" => 0,
-					"1v1" => 1,
-					"small" => 2,
-					"medium" => 3,
-					"large" => 4,
-					"xl" or "collosal" => 5,
-					_ => -1
-				};
+			IniMap levelIni = IniParser.ParseText(levelIniStr);
+			if (levelIni["MapData"] is IniMap iniMapData) {
+				if (iniMapData["size"] is string customSizeStr) {
+					customSize = customSizeStr.ToLowerInvariant() switch {
+						"training" => 0,
+						"1v1" => 1,
+						"small" => 2,
+						"medium" => 3,
+						"large" => 4,
+						"xl" or "collosal" => 5,
+						_ => -1
+					};
+				}
+				if (iniMapData["music"] is string customMusicStr) {
+					customMusicName = customMusicStr;
+				}
+				if (iniMapData["icon"] is string customIconStr) {
+					customIconName = customIconStr;
+				}
 			}
 		}
 		name = levelJson.name;
@@ -258,6 +277,7 @@ public class LevelData {
 		if (!is1v1()) {
 			supportedGameModesSet.Add(GameMode.Elimination);
 			supportedGameModesSet.Add(GameMode.TeamElimination);
+			supportedGameModesSet.Add(GameMode.ElimAlt);
 			supportedGameModesSet.Add(GameMode.TeamElimAlt);
 		}
 
@@ -282,7 +302,7 @@ public class LevelData {
 				thumbnailPath = getThumbnailPath("placeholder");
 			}
 		} else {
-			string thumbnailName = this.name;
+			string thumbnailName = customIconName != "" ? customIconName : name;
 			if (!File.Exists(getThumbnailPath(thumbnailName))) {
 				thumbnailName = name.Replace("_md", "").Replace("_1v1", "");
 			}
@@ -299,9 +319,14 @@ public class LevelData {
 			string rawMapSpriteChecksumString = loadCustomMapSprites();
 			string rawChecksumString = levelJsonStr + "|" + rawMapSpriteChecksumString;
 			using (MD5 md5 = MD5.Create()) {
-				checksum = BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes(rawChecksumString))).Replace("-", String.Empty);
+				checksum = BitConverter.ToString(
+					md5.ComputeHash(Encoding.UTF8.GetBytes(rawChecksumString))
+				).Replace("-", String.Empty);
 			}
 			customMapUrl = levelJson.customMapUrl ?? null;
+			customJsonHolder = rawMapSpriteChecksumString;
+		} else {
+			customJsonHolder = loadCustomMapSprites();
 		}
 		correctMapNames();
 		validate();
@@ -309,9 +334,12 @@ public class LevelData {
 	}
 
 	public string loadCustomMapSprites() {
-		var customSpriteJsonPaths = Helpers.getFiles(Global.assetPath + "assets/maps_custom/" + name + "/sprites", true, "json");
+		string path = isCustomMap ? "assets/maps_custom/" : "assets/maps/";
+		List<string> customSpriteJsonPaths = Helpers.getFiles(
+			Global.assetPath + path + name + "/sprites", true, "json"
+		);
 		var fileChecksumDict = new SortedDictionary<string, string>();
-		foreach (var customSpriteJsonPath in customSpriteJsonPaths) {
+		foreach (string customSpriteJsonPath in customSpriteJsonPaths) {
 			string fileName = Path.GetFileNameWithoutExtension(customSpriteJsonPath);
 			string spriteName = name + ":" + fileName;
 			string json = File.ReadAllText(customSpriteJsonPath);
@@ -325,7 +353,6 @@ public class LevelData {
 		foreach (var kvp in fileChecksumDict) {
 			spritesChecksum += kvp.Key + " " + kvp.Value;
 		}
-
 		return spritesChecksum;
 	}
 
@@ -383,7 +410,8 @@ public class LevelData {
 	public List<string> gameModeSortOrder = new List<string> {
 		GameMode.Deathmatch, GameMode.TeamDeathmatch, GameMode.CTF,
 		GameMode.KingOfTheHill, GameMode.ControlPoint,
-		GameMode.Elimination, GameMode.TeamElimination, GameMode.TeamElimAlt,
+		GameMode.ElimAlt, GameMode.TeamElimAlt, 
+		GameMode.Elimination, GameMode.TeamElimination,
 		GameMode.Race
 	};
 	public int gameModeSortFunc(string a, string b) {
@@ -627,6 +655,9 @@ public class LevelData {
 	};
 
 	public string getMusicKey(List<Player> players) {
+		if (customMusicName != "") {
+			return customMusicName;
+		}
 		if (isCustomMap) {
 			return name;
 		}

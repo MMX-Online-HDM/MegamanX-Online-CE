@@ -44,7 +44,7 @@ public class FakeZero : Maverick {
 
 		exhaust = new Anim(
 			pos, "fakezero_exhaust", xDir,
-			player.getNextActorNetId(), false, sendRpc: false
+			null, false, sendRpc: false
 		) {
 			visible = false
 		};

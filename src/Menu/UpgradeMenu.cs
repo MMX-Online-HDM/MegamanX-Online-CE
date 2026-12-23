@@ -137,7 +137,7 @@ public class UpgradeMenu : IMainMenu {
 					} else {
 						mainPlayer.maxHealth = mainPlayer.getMaxHealth();
 					}
-					if (mainPlayer.character.linkedRideArmor != null) {
+					if (mainPlayer.character?.linkedRideArmor != null) {
 						mainPlayer.character.linkedRideArmor.health += 1;
 						mainPlayer.character.linkedRideArmor.maxHealth += 1;
 					} else if (mainPlayer.lastLinkedRide != null) {

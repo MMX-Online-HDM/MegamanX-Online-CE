@@ -17,8 +17,8 @@ public class GameMode {
 	public const string TeamElimination = "Team Elimination";
 	public const string KingOfTheHill = "King Of The Hill";
 	public const string Race = "Race";
-	public const string ElimAlt = "Elimination Alt";
-	public const string TeamElimAlt = "Team Elimination Alt";
+	public const string ElimAlt = "Last Man Standing";
+	public const string TeamElimAlt = "Last Team Standing";
 
 	public static List<string> allGameModes = new List<string>() {
 		Deathmatch, TeamDeathmatch, CTF, KingOfTheHill,
@@ -204,8 +204,8 @@ public class GameMode {
 		else if (mode == TeamElimination) return "t.elim";
 		else if (mode == KingOfTheHill) return "koth";
 		else if (mode == Race) return "race";
-		else if (mode == ElimAlt) return "a.elim";
-		else if (mode == TeamElimAlt) return "ta.elim";
+		else if (mode == ElimAlt) return "lms";
+		else if (mode == TeamElimAlt) return "lts";
 		else return "dm";
 	}
 

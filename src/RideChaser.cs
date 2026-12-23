@@ -24,8 +24,12 @@ public class RideChaser : Actor, IDamagable {
 	public static Weapon getGunWeapon() { return new Weapon(WeaponIds.RideChaserGun, 170); }
 	public bool mountedOnce;
 
-	public RideChaser(Player owner, Point pos, int neutralId, ushort? netId, bool ownedByLocalPlayer, bool sendRpc = false) :
-		base("ridechaser_idle", pos, netId, ownedByLocalPlayer, true) {
+	public RideChaser(
+		Player owner, Point pos, int neutralId,
+		ushort? netId, bool ownedByLocalPlayer, bool sendRpc = false
+	) : base(
+		"ridechaser_idle", pos, netId, ownedByLocalPlayer, true
+	) {
 		netOwner = owner;
 		health = maxHealth;
 
@@ -35,6 +39,7 @@ public class RideChaser : Actor, IDamagable {
 		useFrameProjs = true;
 		splashable = true;
 		gravityWellable = true;
+		syncOnLateJoin = true;
 
 		Global.level.addGameObject(this);
 
@@ -42,6 +47,15 @@ public class RideChaser : Actor, IDamagable {
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, owner, null, getSerialExtra());
 		}
+	}
+
+	public override byte[] getSerialExtra() => [(byte)neutralId];
+
+	[RpcCreateActor(CActorIds.RideChaserCheval)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new RideChaser(
+			arg.player, arg.pos, arg.extraData[0], arg.netId, false
+		);
 	}
 
 	public override void preUpdate() {

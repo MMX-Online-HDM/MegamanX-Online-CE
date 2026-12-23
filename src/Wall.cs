@@ -241,7 +241,8 @@ public class CrackedWall : Actor, IDamagable {
 	public Wall wall;
 	public float health;
 	public float maxHealth;
-	public string destroyInstanceName;
+	public string[] destroyInstanceNames;
+	public string[] enableInstanceNames;
 	public byte id;
 	public bool destroySilently;
 	public int flag;
@@ -258,7 +259,9 @@ public class CrackedWall : Actor, IDamagable {
 
 	public CrackedWall(
 		Point pos, string crackedWallSprite, string gibSprite,
-		int xDir, int yDir, int flag, int health, string destroyInstanceName, bool ownedByLocalPlayer
+		int xDir, int yDir, int flag, int health,
+		string destroyInstanceName, string enableInstanceName,
+		bool ownedByLocalPlayer
 	) : base(
 		crackedWallSprite, pos, null, ownedByLocalPlayer, false
 	) {
@@ -294,9 +297,27 @@ public class CrackedWall : Actor, IDamagable {
 
 		wall.isCracked = true;
 		Global.level.addGameObject(wall);
-
-		this.destroyInstanceName = destroyInstanceName;
 		Global.level.modifyObjectGridGroups(this, isActor: true, isTerrain: true);
+
+		// Get a list of instances.
+		List<string> tempDestroyInstanceNames = destroyInstanceName.Split(",").ToList();
+		List<string> tempEnableInstanceNames = enableInstanceName.Split(",").ToList();
+		// Remove full whitespace ones.
+		for (int i = tempDestroyInstanceNames.Count - 1; i >= 0; i--) {
+			tempDestroyInstanceNames[i] = tempDestroyInstanceNames[i].Trim();
+			if (tempDestroyInstanceNames[i] == "") {
+				tempDestroyInstanceNames.RemoveAt(i);
+			}
+		}
+		for (int i = tempEnableInstanceNames.Count - 1; i >= 0; i--) {
+			tempEnableInstanceNames[i] = tempEnableInstanceNames[i].Trim();
+			if (tempEnableInstanceNames[i] == "") {
+				tempEnableInstanceNames.RemoveAt(i);
+			}
+		}
+		// Write list.
+		destroyInstanceNames = tempDestroyInstanceNames.ToArray();
+		enableInstanceNames = tempEnableInstanceNames.ToArray();
 	}
 
 	public override void preUpdate() {
@@ -307,7 +328,7 @@ public class CrackedWall : Actor, IDamagable {
 			if (respawnTimer <= 0) {
 				if (disabled) {
 					respawnAlpha = 0;
-					playSound("icewall");
+					playSound("boomerkTeleport");
 				}
 				respawnTimer = 0;
 				wall.disabled = false;
@@ -495,16 +516,17 @@ public class CrackedWall : Actor, IDamagable {
 		base.onDestroy();
 		if (destroyed) {
 			wall.destroySelf();
-		}
-		if (!string.IsNullOrEmpty(destroyInstanceName)) {
-			if (destroyInstanceName.StartsWith("No Scroll")) {
-				Global.level.noScrolls.RemoveAll(ns => ns.name == destroyInstanceName);
-			} else {
-				var toRemove = Global.level.gameObjects.FirstOrDefault(
-					go => go.name == destroyInstanceName
-				);
-				if (toRemove != null) {
-					Global.level.removeGameObject(toRemove);
+
+			foreach (string instanceName in destroyInstanceNames) {
+				if (instanceName.StartsWith("No Scroll")) {
+					Global.level.noScrolls.RemoveAll(ns => ns.name == instanceName);
+				} else {
+					var toRemove = Global.level.gameObjects.FirstOrDefault(
+						go => go.name == instanceName
+					);
+					if (toRemove != null) {
+						Global.level.removeGameObject(toRemove);
+					}
 				}
 			}
 		}
@@ -534,52 +556,57 @@ public class CrackedWall : Actor, IDamagable {
 	}
 
 	public void disableLinkedActors() {
-		if (string.IsNullOrEmpty(destroyInstanceName)) {
-			return;
-		}
-		string linkTarget = destroyInstanceName.ToLowerInvariant().Trim();
-		if (destroyInstanceName.StartsWith("No Scroll")) {
-			return;
-		}
-		bool isDestroy = !isGlass && respawnTime == null;
-
-		var tartgetFunct = (GameObject go) => go.name.ToLowerInvariant().Trim() == linkTarget;
-		GameObject? toRemove = Global.level.gameObjects.FirstOrDefault(tartgetFunct);
-		toRemove ??= Global.level.mapSprites.FirstOrDefault(tartgetFunct);
-		if (toRemove is Actor rActor) {
-			if (!isDestroy) {
-				rActor.disabled = true;
-				rActor.visible = false;
-			} else {
-				rActor.destroySelf();
+		foreach (string instanceName in destroyInstanceNames) {
+			string linkTarget = instanceName.ToLowerInvariant();
+			if (instanceName.StartsWith("No Scroll")) {
+				NoScroll? noScroll = Global.level.noScrolls.FirstOrDefault(
+					ns => ns.name == instanceName
+				);
+				noScroll?.disabled = true;
 			}
-		}
-		if (toRemove is Geometry rGeomery) {
-			if (!isDestroy) {
-				rGeomery.disabled = true;
-			} else {
-				rGeomery.destroySelf();
+			bool isDestroy = !isGlass && respawnTime == null;
+
+			var tartgetFunct = (GameObject go) => go.name.ToLowerInvariant().Trim() == linkTarget;
+			GameObject? toRemove = Global.level.gameObjects.FirstOrDefault(tartgetFunct);
+			toRemove ??= Global.level.mapSprites.FirstOrDefault(tartgetFunct);
+			if (toRemove is Actor rActor) {
+				if (!isDestroy) {
+					rActor.disabled = true;
+					rActor.visible = false;
+				} else {
+					rActor.destroySelf();
+				}
+			}
+			if (toRemove is Geometry rGeomery) {
+				if (!isDestroy) {
+					rGeomery.disabled = true;
+				} else {
+					rGeomery.destroySelf();
+				}
 			}
 		}
 	}
 
 	public void enableLinkedActors() {
-		if (string.IsNullOrEmpty(destroyInstanceName)) {
-			return;
-		}
-		string linkTarget = destroyInstanceName.ToLowerInvariant().Trim();
-		if (destroyInstanceName.StartsWith("No Scroll")) {
-			return;
-		}
-		var tartgetFunct = (GameObject go) => go.name.ToLowerInvariant().Trim() == linkTarget;
-		GameObject? toRemove = Global.level.gameObjects.FirstOrDefault(tartgetFunct);
-		toRemove ??= Global.level.mapSprites.FirstOrDefault(tartgetFunct);
-		if (toRemove is Actor rActor) {
-			rActor.disabled = false;
-			rActor.visible = true;
-		}
-		if (toRemove is Geometry rGeomery) {
-			rGeomery.disabled = false;
+		foreach (string instanceName in destroyInstanceNames) {
+			string linkTarget = instanceName.ToLowerInvariant().Trim();
+			if (instanceName.StartsWith("No Scroll")) {
+				NoScroll? noScroll = Global.level.noScrolls.FirstOrDefault(
+					ns => ns.name == instanceName
+				);
+				noScroll?.disabled = false;
+				return;
+			}
+			var tartgetFunct = (GameObject go) => go.name.ToLowerInvariant().Trim() == linkTarget;
+			GameObject? toRemove = Global.level.gameObjects.FirstOrDefault(tartgetFunct);
+			toRemove ??= Global.level.mapSprites.FirstOrDefault(tartgetFunct);
+			if (toRemove is Actor rActor) {
+				rActor.disabled = false;
+				rActor.visible = true;
+			}
+			if (toRemove is Geometry rGeomery) {
+				rGeomery.disabled = false;
+			}
 		}
 	}
 

@@ -212,6 +212,7 @@ public class Maverick : Actor, IDamagable, IHudDrawable {
 		this.ownerActor = owner;
 		this.xDir = xDir;
 		rootWeapon = new MaverickWeapon(netOwner, (int)MaverickModeId.TagTeam);
+		syncOnLateJoin = true;
 
 		spriteToCollider["enter"] = null;
 		spriteToCollider["exit"] = null;

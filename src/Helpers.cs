@@ -612,14 +612,13 @@ public class Helpers {
 	}
 
 	public static List<string> getFiles(string path, bool recursive, params string[] filters) {
-		var files = new List<string>();
+		List<string> files = [];
 		if (Directory.Exists(path)) {
 			files = Directory.GetFiles(
 				path, "*", recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly
 			).ToList();
 		}
-
-		return files.Where(f => {
+		files = files.Where(f => {
 			if (filters == null) return true;
 			foreach (var filter in filters) {
 				if (f.EndsWith(filter, StringComparison.OrdinalIgnoreCase)) {
@@ -628,6 +627,8 @@ public class Helpers {
 			}
 			return false;
 		}).Select(f => normalizePath(f)).ToList();
+		files.Sort();
+		return files;
 	}
 
 	public static string getBaseDocumentsPath() {

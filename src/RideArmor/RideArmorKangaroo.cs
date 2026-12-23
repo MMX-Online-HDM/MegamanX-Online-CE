@@ -16,6 +16,7 @@ public class RArmorKangaroo : RideArmor {
 	) : base(
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
+		raNum = RaNumIds.Kangaroo;
 		cActorId = CActorIds.RideArmorKangaroo;
 		useDefaultHover = true;
 

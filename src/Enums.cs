@@ -3,12 +3,12 @@
 // Higher values are drawn above
 public class ZIndex {
 	public const long Default = 0;
-	public const long Actor = -500000;
-	public const long MainPlayer = -1000000;
-	public const long Character = -2000000;
+	public const long Parallax = -5000000;
 	public const long Background = -3000000;
 	public const long Backwall = -4000000;
-	public const long Parallax = -5000000;
+	public const long Character = -2000000;
+	public const long MainPlayer = -1000000;
+	public const long Actor = -500000;
 	public const long Foreground = 2000000;
 	public const long HUD = 1000000;
 	public const long AboveFont = 2000000;

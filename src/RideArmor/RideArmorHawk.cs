@@ -17,6 +17,7 @@ public class RArmorHawk : RideArmor {
 	) : base(
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
+		raNum = RaNumIds.Hawk;
 		cActorId = CActorIds.RideArmorHawk;
 		useDefaultHover = false;
 		maxHealth = 24;
@@ -85,8 +86,8 @@ public class RArmorHawk : RideArmor {
 		if (shootPosA == null || shootPosB == null) {
 			return;
 		}
-		shootCooldown = 6;
-		streamCooldowns.Add(75);
+		shootCooldown = 10;
+		streamCooldowns.Add(90);
 		new RAHawkMissile(
 			shootPosA.Value, xDir, this, false,
 			player.getNextActorNetId(), sendRpc: true
@@ -209,7 +210,7 @@ public class HawkAirShootDown : RideArmorHawkState {
 		base.update();
 		if (shootPosA != null && shootPosB != null && !shot && ride.sprite.frameIndex >= 1) {
 			shot = true;
-			hawk.shootCooldown = 9;
+			hawk.shootCooldown = 12;
 			hawk.streamCooldowns.Add(90);
 			new RAHawkMissile(
 				shootPosA.Value, hawk.xDir, ride, true,

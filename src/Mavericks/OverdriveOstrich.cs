@@ -72,19 +72,23 @@ public class OverdriveOstrich : Maverick {
 		}
 
 		// Momentum carrying states
-		if (state is OverdriveOShootState or
-			OverdriveOShoot2State or MRun or MFall or MJumpStart or MLand
+		if (state.airMove ||
+			state is OverdriveOShootState or
+			OverdriveOShoot2State or MRun or
+			MJump or MFall or MJumpStart or MLand
 		) {
 			int inputDir = input.getXDir(player);
 			if (inputDir != xDir && (state is not MRun || inputDir == 0)) {
 				accSpeed = Helpers.lerp(accSpeed, 0, Global.spf * 5);
 			}
-		} else {
+		} else if (state is not OverdriveOJumpKickState) {
 			accSpeed = Helpers.lerp(accSpeed, 0, Global.spf * 5);
 		}
 
-		if (state is OverdriveOShootState || state is OverdriveOShoot2State) {
-			var moveAmount = new Point(getRunSpeed() * xDir, 0);
+		if (state is OverdriveOShootState or OverdriveOShoot2State ||
+			input.getXDir(player) != 0 && state is MJumpStart or MLand
+		) {
+			Point moveAmount = new Point(getRunSpeed() * xDir, 0);
 			if (moveAmount.magnitude > 0) {
 				move(moveAmount);
 			}
@@ -240,8 +244,12 @@ public class OOstrichMState : MaverickState {
 
 public class OverdriveOShootState : OOstrichMState {
 	bool shotOnce;
+
 	public OverdriveOShootState() : base("attack") {
+		canStopJump = true;
+		canJump = true;
 	}
+
 	public override void update() {
 		base.update();
 
@@ -323,7 +331,10 @@ public class OverdriveOSonicSlicerUpProj : Projectile {
 
 public class OverdriveOShoot2State : OOstrichMState {
 	bool shotOnce;
+
 	public OverdriveOShoot2State() : base("attack2") {
+		canStopJump = true;
+		canJump = true;
 	}
 
 	public override void update() {

@@ -14,6 +14,7 @@ public class RArmorBlackbear : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		cActorId = CActorIds.RideArmorBlackBear;
+		raNum = RaNumIds.BlackBear;
 		useDefaultHover = true;
 
 		if (sendRpc) {
@@ -110,6 +111,7 @@ public class RArmorBlackbearMK2 : RideArmor {
 	) : base(
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
+		raNum = RaNumIds.BlackBearMK2;
 		cActorId = CActorIds.RideArmorBlackBear;
 		shieldHealth = maxHealth;
 		useDefaultHover = true;

@@ -233,6 +233,12 @@ public class MaverickState {
 		}
 		maverick.isDashing = false;
 		maverick.jumpChargeSpeed = 1;
+		if (maverick.grounded && maverick is OverdriveOstrich) {
+			if (input.getXDir(player) != 0) {
+				maverick.changeState(new MRun());
+				return;
+			}
+		}
 		if (exitMLand) maverick.changeState(new MLand(maverick.landingVelY));
 		else maverick.changeToIdleFallOrFly();
 	}

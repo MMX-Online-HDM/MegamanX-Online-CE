@@ -17,7 +17,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public Input input => pilot != null && !shutdown ? pilot.player.input : nullInput;
 
 	// Etc.
-	public int raNum = 0;
+	public RaNumIds raNum = 0;
 	public int menuIcon = 37;
 	public static Weapon netWeapon = new Weapon(WeaponIds.MechGenericWeapon, 0);
 	public float? selfDestructTime = null;
@@ -1107,4 +1107,20 @@ public class InRideArmor : CharState {
 			);
 		}
 	}
+}
+
+public enum RaNumIds {
+	Null = -1,
+	BlackBear,
+	Kangaroo,
+	Hawk,
+	Frog,
+	BlackBearMK2,
+	Goliath,
+	DevilBear,
+	Chimera = 10,
+	Rabbit,
+	MiniGoliath,
+	Cyclops,
+	Golem
 }

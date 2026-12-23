@@ -15,6 +15,8 @@ public class NoScroll {
 	public ScrollFreeDir freeDir;
 	public bool snap;
 	public string name;
+	public bool disabled;
+
 	public NoScroll(string name, Shape shape, ScrollFreeDir dir, bool snap) {
 		this.name = name;
 		this.shape = shape;

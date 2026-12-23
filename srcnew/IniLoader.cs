@@ -17,24 +17,24 @@ public class IniParser {
 		LineBreak,
 	}
 
-	public static dynamic Parse(string fileLocation) {
+	public static IniMap Parse(string fileLocation) {
 		string fileText = File.ReadAllText(fileLocation, Encoding.UTF8);
 		(Token token, string value)[] data = TokenizeIni(fileText);
 
-		var parsedIni = ParseTokens(data);
+		IniMap parsedIni = ParseTokens(data);
 		return parsedIni;
 	}
 
-	public static dynamic ParseText(string fileText) {
+	public static IniMap ParseText(string fileText) {
 		(Token token, string value)[] data = TokenizeIni(fileText);
 
-		var parsedIni = ParseTokens(data);
+		IniMap parsedIni = ParseTokens(data);
 		return parsedIni;
 	}
 
-	static dynamic ParseTokens((Token token, string value)[] data) {
-		dynamic parsedIni = new Dictionary<string, dynamic>();
-		List<Dictionary<string, dynamic>> levels = new() { parsedIni };
+	static IniMap ParseTokens((Token token, string value)[] data) {
+		IniMap parsedIni = [];
+		List<IniMap> levels = [parsedIni];
 
 		for (int i = 0; i < data.Length; i++) {
 			var currentLevel = levels.Last();
@@ -44,7 +44,7 @@ public class IniParser {
 					if (levels.Count > 1) {
 						levels.RemoveAt(levels.Count - 1);
 					}
-					Dictionary<string, dynamic> newLevel = new();
+					IniMap newLevel = new();
 					levels.Last()[data[i].value] = newLevel;
 					levels.Add(newLevel);
 				} else {
@@ -105,9 +105,9 @@ public class IniParser {
 				}
 			}
 			// WhiteSpace
-			else if (Char.IsWhiteSpace(fileText[pos]) && fileText[pos] != '\n') {
+			else if (char.IsWhiteSpace(fileText[pos]) && fileText[pos] != '\n') {
 				while (pos + 1 < fileText.Length &&
-					Char.IsWhiteSpace(fileText[pos+1]) && fileText[pos+1] != '\n'
+					char.IsWhiteSpace(fileText[pos+1]) && fileText[pos+1] != '\n'
 				) {
 					pos++;
 				}
@@ -201,5 +201,26 @@ public class IniParser {
 		}
 		// Variable names.
 		return (Token.Literal, literal);
+	}
+}
+
+// Dictionary whose values are always lowercase and can be null-ed out.
+public class IniMap : Dictionary<string, object> {
+	public new object this[string key] {
+		get {
+			key = key.ToLowerInvariant();
+			if (!ContainsKey(key)) {
+				return null;
+			}
+			return base[key];
+		}
+		set {
+			key = key.ToLowerInvariant();
+			if (value == null) {
+				if (ContainsKey(key)) { Remove(key); }
+				return;
+			}
+			base[key] = value;
+		}
 	}
 }

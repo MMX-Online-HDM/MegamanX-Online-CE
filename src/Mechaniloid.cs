@@ -153,6 +153,7 @@ public class Mechaniloid : Actor, IDamagable {
 		cleanUpOnPlayerLeave = true;
 		splashable = true;
 		gravityWellable = true;
+		syncOnLateJoin = true;
 
 		if (type == MechaniloidType.Tank) {
 			speed = 100;
@@ -199,6 +200,19 @@ public class Mechaniloid : Actor, IDamagable {
 			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 	}
+	
+	// TODO: Re-code this.
+	[RpcCreateActor(CActorIds.ViralSigmaMechaniloidPlaceholder)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		MechaniloidType type = (MechaniloidType)arg.extraData[0];
+		return new Mechaniloid(
+			arg.pos, arg.player, arg.xDir,
+			new MechaniloidWeapon(arg.player, type),
+			type, arg.netId, false
+		);
+	}
+
+	public override byte[] getSerialExtra() => [(byte)type];
 
 	public override void preUpdate() {
 		base.preUpdate();

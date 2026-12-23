@@ -20,6 +20,11 @@ public class AcidBurst : Weapon {
 		effect = "Both:Reduces Enemy Defense. Poison stops when healed,\nvaccinated or immersed in water.\nPoison wont't give assists. DOT: 2+1/3+1 seconds. ";
 	}
 
+	public override float getAmmoUsage(int chargeLevel = 0) {
+		if (chargeLevel >= 3) return 3;
+		else return 1;
+	}
+
 	public override void shoot(Character character, int[] args) {
 		int chargeLevel = args[0];
 		Point pos = character.getShootPos();

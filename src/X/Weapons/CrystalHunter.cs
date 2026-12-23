@@ -44,7 +44,7 @@ public class CrystalHunter : Weapon {
 			new CrystalHunterProj(pos, xDir, mmx, player, player.getNextActorNetId(), rpc: true);
 		} else {
 			new CrystalHunterCharged(
-				pos, player, player.getNextActorNetId(), player.ownedByLocalPlayer, sendRpc: true
+				mmx, pos, player.getNextActorNetId(), sendRpc: true
 			);
 		}
 	}
@@ -82,7 +82,7 @@ public class CrystalHunterProj : Projectile {
 
 public class CrystalHunterCharged : Actor {
 	public float time;
-	public Player owner;
+	public Player ownerPlayer;
 	public ShaderWrapper? timeSlowShader;
 	public const int radius = 120;
 	public float drawRadius = 120;
@@ -93,31 +93,44 @@ public class CrystalHunterCharged : Actor {
 	public Actor? rootProj;
 
 	public CrystalHunterCharged(
-		Point pos, Player owner, ushort? netId, bool ownedByLocalPlayer, 
-		float? overrideTime = null, bool sendRpc = false
+		Actor owner, Point pos, ushort? netId,
+		Player? altPlayer = null, float? overrideTime = null,
+		bool sendRpc = false
 	) : base(
-		"empty", pos, netId, ownedByLocalPlayer, false
+		"empty", pos, netId,
+		altPlayer?.ownedByLocalPlayer ?? owner?.ownedByLocalPlayer ??
+		(netId == null || Global.level.getPlayerByIdSafe(netId.Value).ownedByLocalPlayer),
+		false
 	) {
+		netOwner = (
+			altPlayer ?? owner?.netOwner ?? Global.level.getPlayerByIdSafe(netId)
+		);
+		ownerPlayer = netOwner;
 		useGravity = false;
-		this.owner = owner;
 		isSnails = overrideTime != null;
 
 		if (Options.main.enablePostProcessing) {
-			timeSlowShader = owner.timeSlowShader;
+			timeSlowShader = ownerPlayer.timeSlowShader;
 		}
-
 		Global.level.chargedCrystalHunters.Add(this);
 
 		if (isSnails) {
 			maxTime = overrideTime!.Value;
 		}
-		netOwner = owner;
 		cActorId = CActorIds.CrystalHunterCharged;
 
 		if (sendRpc) {
 			RPC.createActor.sendRpc(this, netOwner, null, getSerialExtra());
 		}
 		canBeLocal = false;
+		syncOnLateJoin = true;
+	}
+
+	[RpcCreateActor(CActorIds.CrystalHunterCharged)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new CrystalHunterCharged(
+			arg.owner, arg.pos, arg.netId, arg.player
+		);
 	}
 
 	public override void update() {
@@ -164,7 +177,7 @@ public class CrystalHunterCharged : Actor {
 		Color fillColor = new Color(99, 82, 247, 32);
 		Color outlineColor = new Color(66, 49, 247, 32);
 		Color lineColor = new Color(208, 200, 240, 128);
-		if (owner.alliance != Global.level.mainPlayer.alliance) {
+		if (ownerPlayer.alliance != Global.level.mainPlayer.alliance) {
 			Level level = Global.level;
 			if (level != null && level.gameMode?.isTeamMode == true) {
 				fillColor = new Color(247, 82, 99, 32);

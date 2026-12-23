@@ -671,8 +671,8 @@ public class CSnailTimeStopState : SnailMState {
 			}
 
 			CristarMymine.chargedCrystalHunter = new CrystalHunterCharged(
-				shootPos.Value, player, player.getNextActorNetId(),
-				player.ownedByLocalPlayer, overrideTime: overrideTime, sendRpc: true
+				maverick, shootPos.Value, player.getNextActorNetId(),
+				overrideTime: overrideTime, sendRpc: true
 			);
 			maverick.playSound("csnailSlowStart", sendRpc: true);
 		}

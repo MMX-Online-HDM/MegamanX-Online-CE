@@ -813,12 +813,19 @@ class Program {
 			if (File.Exists(levelIniLocation)) {
 				levelIniText = File.ReadAllText(levelIniLocation);
 			}
-			var levelData = new LevelData(levelText, levelIniText, false);
-
+			// Load level itself.
+			var levelData = new LevelData(
+				levelText, levelIniText, false, out string tempMapJsonString
+			);
 			var pathPieces = levelPath.Split('/').ToList();
 			string fileName = pathPieces.Pop();
 			string folderName = pathPieces.Pop();
+			// Save checksum.
 			fileChecksumDict[folderName + "/" + fileName] = levelText;
+			// Check if extra sprites were loaded, if so add to checksum.
+			if (levelData.tempMapJsonString != "") {
+				fileChecksumDict[folderName + "/" + fileName] += tempMapJsonString;
+			}
 
 			if (levelData.name.EndsWith("_inverted")) {
 				invertedMaps.Add(levelData.name.Replace("_inverted", ""));
@@ -1129,19 +1136,19 @@ class Program {
 			Path.GetDirectoryName(file) + "/" +
 			Path.GetFileNameWithoutExtension(file) + ".ini"
 		);
-		Dictionary<string, object> iniData = IniParser.Parse(iniLocation);
+		IniMap iniData = IniParser.Parse(iniLocation);
 
 		float startPos = 0;
 		float endPos = 0;
 		bool loop = true;
-		if (iniData.ContainsKey("loopData") && iniData["loopData"] is Dictionary<string, object> loopData) {
-			if (loopData.ContainsKey("loopStart") && loopData["loopStart"] is decimal loopStart) {
+		if (iniData["loopData"] is IniMap loopData) {
+			if (loopData["loopStart"] is decimal loopStart) {
 				startPos = float.Parse(loopStart.ToString());
 			}
-			if (loopData.ContainsKey("loopEnd") && loopData["loopEnd"] is decimal loopEnd) {
+			if (loopData["loopEnd"] is decimal loopEnd) {
 				endPos = float.Parse(loopEnd.ToString());
 			}
-			if (loopData.ContainsKey("loop") && loopData["loop"] as string == "false") {
+			if (loopData["loop"] as string == "false") {
 				loop = false;
 			}
 		}

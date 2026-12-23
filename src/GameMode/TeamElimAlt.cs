@@ -244,7 +244,7 @@ public class TeamElimAlt : GameMode {
 			winningAlliances = [winningAlliance],
 			winMessage = "Victory!",
 			winMessage2 = message2,
-			loseMessage = "Defeat!",
+			loseMessage = "YOU DIED",
 			loseMessage2 = message2
 		}, true);
 	}

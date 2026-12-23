@@ -658,7 +658,9 @@ public class HostMenu : IMainMenu {
 									minimumTimeLimit = 1;
 								}
 							}
-							if (!is1v1 && selectedGameMode == GameMode.TeamElimAlt) {
+							if (!is1v1 && (selectedGameMode == GameMode.TeamElimAlt ||
+								selectedGameMode == GameMode.ElimAlt
+							)) {
 								minimumTimeLimit = 1;
 							}
 							if (timeLimit < minimumTimeLimit) {
@@ -1348,11 +1350,14 @@ public class HostMenu : IMainMenu {
 			timeLimit = 7;
 		} else if (selectedGameMode == GameMode.KingOfTheHill) {
 			timeLimit = 5;
-		} else if (selectedGameMode == GameMode.TeamElimAlt) {
+		} else if (
+			selectedGameMode == GameMode.TeamElimAlt ||
+			selectedGameMode == GameMode.ElimAlt
+		) {
 			if (!playToDirty) {
 				playTo = 3;
 			}
-			timeLimit = 2;
+			timeLimit = 1;
 		}
 	}
 

@@ -5,17 +5,16 @@ namespace MMXOnline;
 
 public class BubbleSplash : Weapon {
 	public static BubbleSplash netWeapon = new();
-
-	public List<BubbleSplashProj> bubblesOnField = new List<BubbleSplashProj>();
-	public List<float> bubbleAfterlifeTimes = new List<float>();
 	public float hyperChargeDelay;
 	public bool freeAmmoNextCharge;
 
 	public BubbleSplash() : base() {
 		displayName = "Bubble Splash";
-		shootSounds = new string[] { "bubbleSplash", "bubbleSplash", "bubbleSplash", "bubbleSplashCharged" };
-		fireRate = 6;
+		shootSounds = ["bubbleSplash", "bubbleSplash", "bubbleSplash", "bubbleSplashCharged"];
+		fireRate = 5;
 		isStream = true;
+		maxStreams = 7;
+		streamFireRate = 60;
 		index = (int)WeaponIds.BubbleSplash;
 		weaponBarBaseIndex = 10;
 		weaponBarIndex = weaponBarBaseIndex;
@@ -25,7 +24,10 @@ public class BubbleSplash : Weapon {
 		switchCooldown = 15;
 		damage = "1/1*6";
 		ammousage = 0.5;
-		effect = "U:Bubbles have less gravity underwater.\nC:Grants Jump boost.\nBoth:Will destroy Speed Burner uncharged on contact.";
+		effect = (
+			"U:Bubbles have less gravity underwater.\n" +
+			"C:Grants Jump boost.\nBoth:Will destroy Speed Burner uncharged on contact."
+		);
 		maxAmmo = 28;
 		ammo = maxAmmo;
 	}
@@ -45,28 +47,7 @@ public class BubbleSplash : Weapon {
 		if (!base.canShoot(chargeLevel, player)) return false;
 		if (hyperChargeDelay > 0) return false;
 
-		return bubblesOnField.Count + bubbleAfterlifeTimes.Count < 7;
-	}
-
-	public override void update() {
-		base.update();
-		Helpers.decrementFrames(ref hyperChargeDelay);
-
-		for (int i = bubblesOnField.Count - 1; i >= 0; i--) {
-			if (bubblesOnField[i].destroyed) {
-				float timeCutShort = bubblesOnField[i].maxTime - bubblesOnField[i].time;
-				bubbleAfterlifeTimes.Add(0.4f);
-				bubblesOnField.RemoveAt(i);
-				continue;
-			}
-		}
-
-		for (int i = bubbleAfterlifeTimes.Count - 1; i >= 0; i--) {
-			bubbleAfterlifeTimes[i] -= Global.spf;
-			if (bubbleAfterlifeTimes[i] <= 0) {
-				bubbleAfterlifeTimes.RemoveAt(i);
-			}
-		}
+		return ammo > 0;
 	}
 
 	// Friendly reminder that this method MUST be deterministic across all clients,
@@ -88,9 +69,10 @@ public class BubbleSplash : Weapon {
 			if (player.input.isHeld(Control.Up, player)) {
 				type = 1;
 			}
-			bubblesOnField.Add(
-				new BubbleSplashProj(type, pos, xDir, mmx, player, player.getNextActorNetId(), rpc: true)
-			);
+			if (mmx.getChargeLevel() == 0) {
+				mmx.stopCharge();
+			}
+			new BubbleSplashProj(type, pos, xDir, mmx, player, player.getNextActorNetId(), rpc: true);
 		} else if (chargeLevel >= 3) {
 			if (mmx.chargedBubbles.Count >= 5) {
 				mmx.specialBuster.shoot(character, [3, 1]);

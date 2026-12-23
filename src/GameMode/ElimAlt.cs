@@ -215,7 +215,7 @@ public class ElimAlt : GameMode {
 			winningAlliances = [playersAliveList[0].alliance],
 			winMessage = "Victory!",
 			winMessage2 = message2,
-			loseMessage = "Defeat!",
+			loseMessage = "YOU DIED",
 			loseMessage2 = message2
 		}, true);
 	}

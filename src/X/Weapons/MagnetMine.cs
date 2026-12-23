@@ -195,7 +195,7 @@ public class MagnetMineProjCharged : Projectile {
 		base.update();
 		for (int i = Global.level.chargedCrystalHunters.Count - 1; i >= 0; i--) {
 			var cch = Global.level.chargedCrystalHunters[i];
-			if (cch.pos.distanceTo(pos) < CrystalHunterCharged.radius && cch.owner.alliance != damager.owner.alliance) {
+			if (cch.pos.distanceTo(pos) < CrystalHunterCharged.radius && cch.ownerPlayer.alliance != damager.owner.alliance) {
 				cch.destroySelf(doRpcEvenIfNotOwned: true);
 				size = 11;
 				changeSprite("magnetmine_charged3", true);

@@ -837,6 +837,7 @@ public partial class Level {
 				}
 				int health = instance.properties.destructableHealth ?? 12;
 				string destroyInstanceName = instance.properties.destroyInstanceName ?? "";
+				string enableInstanceName = instance.properties.enableInstanceName ?? "";
 
 				var spriteWidth = Global.sprites[spriteName].frames[0].rect.w();
 				var spriteHeight = Global.sprites[spriteName].frames[0].rect.h();
@@ -874,7 +875,8 @@ public partial class Level {
 							);
 							CrackedWall crackedWall = new CrackedWall(
 								mapSpritePos, spriteName, gibSpriteName,
-								xDir, yDir, destructableFlag, health, destroyInstanceName, true
+								xDir, yDir, destructableFlag, health,
+								destroyInstanceName, enableInstanceName, true
 							);
 							crackedWall.name = instanceName;
 							crackedWall.isGlass = instance.properties.isGlass ?? false;
@@ -2038,19 +2040,19 @@ public partial class Level {
 		if (actor is Projectile || actor is Character || actor is Anim || actor is RideArmor || actor is Maverick) {
 			foreach (var cch in chargedCrystalHunters) {
 				var chr = go as Character;
-				if (chr != null && chr.player.alliance == cch.owner.alliance) continue;
+				if (chr != null && chr.player.alliance == cch.ownerPlayer.alliance) continue;
 				if (chr != null && chr.isTimeImmune()) continue;
 
 				var proj = go as Projectile;
-				if (proj != null && proj.damager.owner.alliance == cch.owner.alliance) {
+				if (proj != null && proj.damager.owner.alliance == cch.ownerPlayer.alliance) {
 					continue;
 				}
 				var mech = go as RideArmor;
-				if (mech != null && mech.player != null && mech.player.alliance == cch.owner.alliance) {
+				if (mech != null && mech.player != null && mech.player.alliance == cch.ownerPlayer.alliance) {
 					continue;
 				}
 				var mvrk = actor as Maverick;
-				if (mvrk != null && mvrk.player != null && mvrk.player.alliance == cch.owner.alliance) {
+				if (mvrk != null && mvrk.player != null && mvrk.player.alliance == cch.ownerPlayer.alliance) {
 					continue;
 				}
 				if (cch.pos.distanceTo(actor.getCenterPos()) < CrystalHunterCharged.radius) {

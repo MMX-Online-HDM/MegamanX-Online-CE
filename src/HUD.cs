@@ -558,15 +558,18 @@ public class LevelCamera {
 		// Base speed of 4.
 		// If changed also change the equation bellow.
 		// This is NOT max speed but base speed and multipled.
-		int camSpeed = 4;
+		int camSpeedX = 4;
+		int camSpeedY = 4;
 		// Delta equation for X.
 		// Camera can break the base speed if far away.
-		if (Math.Abs(deltaX) > camSpeed) {
-			deltaX = MathF.Sign(deltaX) * camSpeed;
+		if (Math.Abs(deltaX) > camSpeedX) {
+			int diference = MathInt.Floor(MathF.Abs((camSpeedX - MathF.Abs(deltaX)) / 24f));
+			deltaX = (camSpeedX + diference) * MathF.Sign(deltaX);
 		}
 		// Delta for Y.
-		if (Math.Abs(deltaY) > camSpeed) {
-			deltaY = Math.Sign(deltaY) * camSpeed;
+		if (Math.Abs(deltaY) > camSpeedY) {
+			int diference = MathInt.Floor(MathF.Abs((camSpeedY - MathF.Abs(deltaY)) / 24f));
+			deltaY = (camSpeedY + diference) * MathF.Sign(deltaY);
 		}
 		// Change the cam pos based on the delta.
 		move(deltaX, deltaY);
@@ -702,6 +705,9 @@ public class LevelCamera {
 		Rect camRect = new Rect(x, y, x + scaledCanvasW, y + scaledCanvasH);
 		Shape camRectShape = camRect.getShape();
 		foreach (NoScroll noScroll in level.noScrolls) {
+			if (noScroll.disabled) {
+				continue;
+			}
 			if (!noScroll.snap) {
 				if (camRectShape.maxY > noScroll.shape.minY && camRectShape.minY < noScroll.shape.maxY) {
 					if ((noScroll.freeDir == ScrollFreeDir.Left || 

@@ -145,9 +145,17 @@ public class WolfSigmaHead : Actor, IDamagable {
 
 		netOwner = player;
 		cActorId = CActorIds.WolfSigmaHead;
+		syncOnLateJoin = true;
 		if (rpc) {
 			RPC.createActor.sendRpc(this, player, null, getSerialExtra());
 		}
+	}
+
+	[RpcCreateActor(CActorIds.WolfSigmaHead)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new WolfSigmaHead(
+			arg.pos, arg.player, arg.netId, false
+		);
 	}
 
 	public override void onStart() {
@@ -430,12 +438,18 @@ public class WolfSigmaHand : Actor, IDamagable {
 
 		netOwner = player;
 		cActorId = CActorIds.WolfSigmaHand;
+		syncOnLateJoin = true;
 		if (rpc) {
 			RPC.createActor.sendRpc(this, player, null, getSerialExtra());
 		}
 	}
 
-	
+	[RpcCreateActor(CActorIds.WolfSigmaHand)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new WolfSigmaHead(
+			arg.pos, arg.player, arg.netId, false
+		);
+	}
 
 	public override void preUpdate() {
 		base.preUpdate();

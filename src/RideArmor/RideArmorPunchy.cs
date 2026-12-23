@@ -101,6 +101,7 @@ public class RArmorChimera : RideArmor {
 	) : base(
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
+		raNum = RaNumIds.Chimera;
 		cActorId = CActorIds.RideArmorChimera;
 		useDefaultHover = true;
 
@@ -188,6 +189,7 @@ public class RArmorDevilBear : RideArmor {
 	) : base(
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
+		raNum = RaNumIds.DevilBear;
 		cActorId = CActorIds.RideArmorDevilBear;
 		useDefaultHover = true;
 		shieldHealth = 32;
