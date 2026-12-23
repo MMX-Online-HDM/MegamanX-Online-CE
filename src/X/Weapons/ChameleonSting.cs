@@ -63,6 +63,8 @@ public class StingProj : Projectile {
 		weapon = ChameleonSting.netWeapon;
 		projId = (int)ProjIds.Sting;
 		maxTime = 0.6f;
+		fadeSprite = "buster1_fade";
+		this.type = type;
 		if (type == 1) {
 			var sprite = "sting_flat";
 			changeSprite(sprite, false);
@@ -80,14 +82,6 @@ public class StingProj : Projectile {
 			damager.damage = 2;
 			projId = (int)ProjIds.StingDiag;
 		}
-		this.type = type;
-		/*
-		if (player.character?.isInvisibleBS?.getValue() == true)
-		{
-			damager.damage = 1;
-		}
-		*/
-
 		if (rpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir, (byte)type);
 		}

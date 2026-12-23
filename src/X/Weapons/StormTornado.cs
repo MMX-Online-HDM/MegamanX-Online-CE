@@ -174,7 +174,7 @@ public class TornadoProjCharged : Projectile {
 		damager.damage = 2;
 		damager.flinch = Global.defFlinch;
 		vel = new Point(0 * xDir, 0);
-		damager.hitCooldown = 20;
+		damager.hitCooldown = 24;
 		projId = (int)ProjIds.TornadoCharged;
 		sprite.visible = false;
 		spriteStart = new Sprite("tornado_charge");

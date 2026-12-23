@@ -920,8 +920,10 @@ public class LevelData {
 				backwallShaderImage = "palettePDopplerCBW";
 				break;
 			case "Weather Control Center":
-				backwallShader = "WeatherControlCenterBW";
+			case "Weather Control Center MD":
+				backwallShader = "weatherShader";
 				backwallShaderImage = "paletteBWweatherControl";
+				foregroundShader = "weatherShader";
 				break;
 			case "Dinosaur Type Terrestrial":
 				backwallShader = "DinosaurTankBW";

@@ -219,7 +219,7 @@ public class RAHawkMissile : Projectile, IDamagable {
 		maxTime = 0.5f;
 		fadeOnAutoDestroy = true;
 		fadeSprite = "explosion";
-		fadeSound = "explosion";
+		fadeSound = "explosionX3";
 		reflectableFBurner = true;
 		this.isDown = isDown;
 		if (isDown) {
@@ -321,13 +321,13 @@ public class MechBusterProj2 : Projectile {
 	public MechBusterProj2(Weapon weapon, Point pos, int xDir, int type, Player player, ushort netProjId, bool rpc = false) :
 		base(weapon, pos, xDir, 200, 4, player, "ra_minigoliath_proj2", Global.defFlinch, 0.25f, netProjId, player.ownedByLocalPlayer) {
 		maxTime = 0.75f;
-		projId = (int)ProjIds.MechBuster;
+		projId = (int)ProjIds.MechBuster2;
 		startY = pos.y;
 		this.type = type;
-
 		if (rpc) {
-			rpcCreate(pos, player, netProjId, xDir);
+			rpcCreate(pos, player, netProjId, xDir, (byte)type);
 		}
+		projId = (int)ProjIds.MechBuster;
 	}
 
 	public override void update() {

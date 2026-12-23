@@ -214,6 +214,7 @@ public class ZeroUppercut : ZeroState {
 		}
 		startedGrounded = character.grounded;
 		zero.airRisingUses++;
+		zero.fallSaberAnimationCounter++;
 	}
 
 	public override void onExit(CharState? newState) {
