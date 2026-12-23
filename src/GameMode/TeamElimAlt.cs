@@ -110,13 +110,9 @@ public class TeamElimAlt : GameMode {
 		}
 		int maxTeams = Global.level.teamNum;
 		Player mainPlayer = Global.level.mainPlayer;
-		float mapOffset = shouldDrawRadar() ? 0 : 48;
 
-		string teamText = $"{teamInitals[teamSide]}: {teamPoints[teamSide]}";
-		Fonts.drawText(
-			teamFontsSmall[teamSide], teamText,
-			Global.screenW - 56 + mapOffset, 7, Alignment.Right
-		);
+		string teamText = $"{teamInitals[teamSide]}: {teamPoints[teamSide]} ";
+		Fonts.drawText(teamFontsSmall[teamSide], teamText, 5, 5, Alignment.Right);
 		int textSize = Fonts.measureText(FontType.Blue, teamText);
 
 		int leaderTeam = 0;
@@ -132,26 +128,16 @@ public class TeamElimAlt : GameMode {
 			}
 		}
 		if (!moreThanOneLeader) {
-			Fonts.drawText(
-				teamFontsSmall[leaderTeam], $"L: {leaderScore} ",
-				Global.screenW - 56 + mapOffset - textSize, 7, Alignment.Right
-			);
+			Fonts.drawText(teamFontsSmall[leaderTeam], $"L: {leaderScore} ", 5 + textSize, 15);
 		} else {
-			Fonts.drawText(
-				FontType.Blue, $"L: {leaderScore} ",
-				Global.screenW - 56 + mapOffset - textSize, 7, Alignment.Right
-			);
+			Fonts.drawText(FontType.Pink, $"L: {leaderScore} ", 5 + textSize, 5);
 		}
 		// Draw lives.
 		Player[] playersAlive = level.players.Where(p => !p.isSpectator && p.elimAlive).ToArray();
 		Player[] alliesAlive = playersAlive.Where(p => p.alliance == mainPlayer.alliance).ToArray();
 
-		Fonts.drawText(
-			FontType.Blue, $"Alive: {alliesAlive.Length} / {playersAlive.Length}",
-			Global.screenW - 56 + mapOffset, 17, Alignment.Right
-		);
-
-		drawTimeIfSet(37, finalZoneTime);
+		Fonts.drawText(FontType.Blue, $"Alive: {alliesAlive.Length} / {playersAlive.Length}", 5, 15);
+		drawTimeIfSet(25, finalZoneTime);
 	}
 
 	public override void checkIfWinLogic() {
@@ -161,7 +147,7 @@ public class TeamElimAlt : GameMode {
 
 	public void roundWinLogic() {
 		// If we are respawning then we just continue.
-		if (respawnWindow > 0 && resultTime > 0 && Global.level.time >= 10 || isOver) {
+		if (respawnWindow > 0 && resultTime > 0 || Global.level.time <= 6 || isOver) {
 			return;
 		}
 		// Vars.
@@ -238,13 +224,13 @@ public class TeamElimAlt : GameMode {
 		roundDrawTime = 0;
 		// Get winning team id.
 		int winningAlliance = teamsAlive.IndexOf(true);
-		string message2 = $"{teamNames[winningAlliance]} wins the round";
+		string message2 = $"{teamNames[winningAlliance]} survived";
 		// Generate the standart response.
 		addResult(new RPCMatchOverResponse() {
 			winningAlliances = [winningAlliance],
-			winMessage = "Victory!",
+			winMessage = "TARGET DESTROYED",
 			winMessage2 = message2,
-			loseMessage = "YOU DIED",
+			loseMessage = "MISSION FAILED",
 			loseMessage2 = message2
 		}, true);
 	}

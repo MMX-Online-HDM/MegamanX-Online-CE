@@ -66,7 +66,7 @@ public class AI {
 	public void doJump(float jumpTime = 0.75f) {
 		if (this.jumpTime == 0) {
 			//this.player.release(Control.Jump);
-			player.press(Control.Jump);
+			player.presshold(Control.Jump, 45);
 			this.jumpTime = jumpTime;
 		}
 	}
@@ -282,7 +282,7 @@ public class AI {
 				}
 				if (jumpZoneDir == 0) jumpZoneDir = -1;
 
-				/*if (jumpTime <= 0 && jumpZone.targetNodes.Length == 0 ||
+				if (jumpTime <= 0 && jumpZone.targetNodes.Length == 0 ||
 					jumpZone.targetNodes.Contains(aiState.getNextNodeName())
 				) {
 					if (aiState is not FindPlayer) {
@@ -303,8 +303,7 @@ public class AI {
 							}
 						}
 					}
-				} else {
-				}*/
+				}
 			} else {
 				jumpZoneTime = 0;
 			}

@@ -104,15 +104,11 @@ public class ElimAlt : GameMode {
 		List<Player> activePlayers = Global.level.nonSpecPlayers();
 		int maxPlayers = activePlayers.Count;
 		Player mainPlayer = Global.level.mainPlayer;
-		float mapOffset = shouldDrawRadar() ? 0 : 48;
 
 		// Draw points.
-		string teamText = $"P: {mainPlayer.score}";
-		Fonts.drawText(
-			FontType.Grey, teamText,
-			Global.screenW - 56 + mapOffset, 7, Alignment.Right
-		);
-		int textSize = Fonts.measureText(FontType.Grey, teamText);
+		string teamText = $"P: {mainPlayer.score} ";
+		Fonts.drawText(FontType.Green, teamText, 5, 5);
+		int textSize = Fonts.measureText(FontType.Green, teamText);
 		// Get max score.
 		int leaderScore = -1;
 		foreach (Player player in activePlayers) {
@@ -120,17 +116,12 @@ public class ElimAlt : GameMode {
 				leaderScore = player.score;
 			}
 		}
-		Fonts.drawText(
-			FontType.Grey, $"L: {leaderScore} ",
-			Global.screenW - 56 + mapOffset - textSize, 7, Alignment.Right
-		);
+		Fonts.drawText(FontType.Blue, $"L: {leaderScore} ", 5 + textSize, 5);
 		// Draw lives.
 		Player[] playersAlive = activePlayers.Where(p => !p.isSpectator && p.elimAlive).ToArray();
-		Fonts.drawText(
-			FontType.Grey, $"Alive: {playersAlive.Length}",
-			Global.screenW - 56 + mapOffset, 17, Alignment.Right
-		);
-		drawTimeIfSet(37, finalZoneTime);
+		Fonts.drawText(FontType.Red, $"Alive: {playersAlive.Length}", 5, 15);
+
+		drawTimeIfSet(25, finalZoneTime);
 	}
 
 	public override void checkIfWinLogic() {
@@ -140,7 +131,7 @@ public class ElimAlt : GameMode {
 
 	public void roundWinLogic() {
 		// If we are respawning then we just continue.
-		if (respawnWindow > 0 && resultTime > 0 && Global.level.time >= 10 || isOver) {
+		if (respawnWindow > 0 && resultTime > 0 || Global.level.time <= 6 || isOver) {
 			return;
 		}
 		// Vars.
@@ -209,13 +200,13 @@ public class ElimAlt : GameMode {
 		}
 		roundDrawTime = 0;
 		// Get winning team id.
-		string message2 = $"{playersAliveList[0].name} wins the round";
+		string message2 = $"{playersAliveList[0].name} survived";
 		// Generate the standart response.
 		addResult(new RPCMatchOverResponse() {
 			winningAlliances = [playersAliveList[0].alliance],
-			winMessage = "Victory!",
+			winMessage = "TARGET DESTROYED",
 			winMessage2 = message2,
-			loseMessage = "YOU DIED",
+			loseMessage = "MISSION FAILED",
 			loseMessage2 = message2
 		}, true);
 	}

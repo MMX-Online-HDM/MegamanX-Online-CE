@@ -46,6 +46,8 @@ public class GameMode {
 	public float drawMaxTime = 60;
 
 	public bool noContest;
+	public bool permadeathSoundPlayed;
+	public float respawnFadeIn = 1;
 
 	public byte[] teamPoints = new byte[6];
 	public byte[] teamAltPoints = new byte[6];
@@ -2360,6 +2362,7 @@ public class GameMode {
 	public void drawWinScreen() {
 		string text = "";
 		string subtitle = "";
+		FontType fontType = FontType.Blue;
 		if (matchOverResponse == null) {
 			return;
 		}
@@ -2367,6 +2370,7 @@ public class GameMode {
 			text = matchOverResponse.winMessage;
 			subtitle = matchOverResponse.winMessage2;
 		} else {
+			fontType = FontType.Red;
 			text = matchOverResponse.loseMessage;
 			subtitle = matchOverResponse.loseMessage2;
 		}
@@ -2395,13 +2399,13 @@ public class GameMode {
 
 		// Title
 		Fonts.drawText(
-			FontType.Grey, text.ToUpperInvariant(),
+			fontType, text.ToUpperInvariant(),
 			Global.halfScreenW, titleY, Alignment.Center
 		);
 
 		// Subtitle
 		Fonts.drawText(
-			FontType.Grey, subtitle,
+			fontType, subtitle,
 			Global.halfScreenW, subtitleY, Alignment.Center
 		);
 
@@ -2442,8 +2446,7 @@ public class GameMode {
 						FontType.Green, reviveText,
 						Global.screenW / 2, 10 + Global.screenH / 2, Alignment.Center
 					);
-				}
-				else if (level.mainPlayer.lastDeathWasVileMK2) {
+				} else if (level.mainPlayer.lastDeathWasVileMK2) {
 					string reviveText = Helpers.controlText(
 						$"[CMD]: Revive as Vile V (5 {Global.nameCoins})"
 					);
@@ -2484,62 +2487,86 @@ public class GameMode {
 
 		if (level.mainPlayer.randomTip == null) return;
 		if (level.mainPlayer.isSpectator) return;
+		if (!level.mainPlayer.readyTextOver) return;
 
 		bool drawTip = true;
 		bool drawMainBg = false;
 		FontType respawnFont = FontType.BlueMenu;
+		bool overrideDisplay = false;
 
+		if (respawnFadeIn < 1) {
+			respawnFadeIn += 0.015f * Global.gameSpeed;
+			if (respawnFadeIn >= 1) { respawnFadeIn = 1; }
+		}
 		if (!canRespawn()) {
 			if (level.mainPlayer.respawnTime > 0) {
-				respawnStr = "You Died";
+				if (!permadeathSoundPlayed) {
+					Global.playSound("youDied");
+					respawnFadeIn = 0.01f;
+					permadeathSoundPlayed = true;
+				}
+				respawnStr = "YOU DIED";
 				respawnFont = FontType.Red;
 				drawMainBg = true;
+				overrideDisplay = true;
+				drawTip = false;
+
+				if (level.mainPlayer.respawnTime < 1) {
+					respawnFadeIn = level.mainPlayer.respawnTime;
+				}
 			} else {
+				respawnFadeIn = 1;
 				respawnStr = "";
 				drawTip = false;
 			}
+		} else {
+			permadeathSoundPlayed = false;
+		}
+		byte byteFade = (byte)(255 * respawnFadeIn);
+
+		if (!overrideDisplay && level.mainPlayer.character != null) {
+			return;
+		}
+		if (level.mainPlayer.eliminated()) {
+			Fonts.drawText(
+				FontType.Red, "You were eliminated!",
+				Global.screenW / 2, -15 + Global.screenH / 2, Alignment.Center
+			);
+			Fonts.drawText(
+				FontType.BlueMenu, "Spectating in " + Math.Round(level.mainPlayer.respawnTime),
+				Global.screenW / 2, Global.screenH / 2, Alignment.Center
+			);
 		}
 
-		if (level.mainPlayer.character == null && level.mainPlayer.readyTextOver) {
-			if (level.mainPlayer.eliminated()) {
-				Fonts.drawText(
-					FontType.Red, "You were eliminated!",
-					Global.screenW / 2, -15 + Global.screenH / 2, Alignment.Center
-				);
-				Fonts.drawText(
-					FontType.BlueMenu, "Spectating in " + Math.Round(level.mainPlayer.respawnTime),
-					Global.screenW / 2, Global.screenH / 2, Alignment.Center
-				);
-			}
+		if (drawMainBg) {
+			byte bg = (byte)(128 * respawnFadeIn);
+			DrawWrappers.DrawRect(
+				-20, Global.halfScreenH - 14,
+				Global.screenW + 20, Global.halfScreenH + 1,
+				true, new Color(0, 0, 0, bg), 1, ZIndex.HUD, false, new Color(255, 255, 255, bg)
+			);
+		}
 
-			if (drawMainBg) {
-				DrawWrappers.DrawRect(
-					-20, Global.halfScreenH - 14,
-					Global.screenW + 20, Global.halfScreenH + 1,
-					true, new Color(0, 0, 0, 128), 1, ZIndex.HUD, false, new Color(255, 255, 255, 128)
-				);
-			}
-
-			if (respawnStr != "") {
+		if (respawnStr != "") {
+			Fonts.drawText(
+				respawnFont, respawnStr,
+				Global.screenW / 2, -10 + Global.screenH / 2, Alignment.Center,
+				alpha: byteFade
+			);
+		}
+		if (!Menu.inMenu && drawTip) {
+			DrawWrappers.DrawRect(
+				0, Global.halfScreenH + 40, Global.screenW,
+				Global.halfScreenH + 40 + (14 * level.mainPlayer.randomTip.Length),
+				true, new Color(0, 0, 0, 224), 0, ZIndex.HUD, false
+			);
+			for (int i = 0; i < level.mainPlayer.randomTip.Length; i++) {
+				var line = level.mainPlayer.randomTip[i];
+				if (i == 0) line = "Tip: " + line;
 				Fonts.drawText(
-					respawnFont, respawnStr,
-					Global.screenW / 2, -10 + Global.screenH / 2, Alignment.Center
+					FontType.BlueMenu, line,
+					Global.screenW / 2, (Global.screenH / 2) + 45 + (12 * i), Alignment.Center
 				);
-			}
-			if (!Menu.inMenu && drawTip) {
-				DrawWrappers.DrawRect(
-					0, Global.halfScreenH + 40, Global.screenW,
-					Global.halfScreenH + 40 + (14 * level.mainPlayer.randomTip.Length),
-					true, new Color(0, 0, 0, 224), 0, ZIndex.HUD, false
-				);
-				for (int i = 0; i < level.mainPlayer.randomTip.Length; i++) {
-					var line = level.mainPlayer.randomTip[i];
-					if (i == 0) line = "Tip: " + line;
-					Fonts.drawText(
-						FontType.BlueMenu, line,
-						Global.screenW / 2, (Global.screenH / 2) + 45 + (12 * i), Alignment.Center
-					);
-				}
 			}
 		}
 	}

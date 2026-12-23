@@ -272,7 +272,7 @@ public partial class Player {
 		}
 	}
 	public bool altSpectator => (
-		!elimAlive && !Global.level.gameMode.canRespawn() && respawnTime <= 0 && character == null
+		!elimAlive && !Global.level.gameMode.canRespawn() && character == null
 	);
 	private bool isOfflineSpectator;
 	public bool is1v1Combatant;
@@ -1008,7 +1008,7 @@ public partial class Player {
 	}
 
 	public byte[] getCharSpawnData(int charNum, bool sendData = true, LoadoutData? loadout = null) {
-		if (ownedByLocalPlayer && sendData) {
+		if (ownedByLocalPlayer && sendData && !isBot) {
 			applyLoadoutChange();
 			syncLoadout();
 		}
@@ -1075,7 +1075,7 @@ public partial class Player {
 				currentMaverickCommand = (
 					Options.main.maverickStartFollow ? MaverickAIBehavior.Follow : MaverickAIBehavior.Defend
 				);
-			} else if (isAI && Global.level.isTraining()) {
+			} else if (ownedByLocalPlayer && isBot && Global.level.isTraining()) {
 				previousLoadout = loadout;
 				applyLoadoutChange();
 				hyperChargeSlot = Global.level.is1v1() ? 0 : Options.main.hyperChargeSlot;
@@ -2223,7 +2223,7 @@ public partial class Player {
 			return 2;
 		}
 		if (Global.level.gameMode is TeamElimAlt or ElimAlt) {
-			return 4;
+			return 6;
 		}
 		if (Global.level?.server?.customMatchSettings != null) {
 			return Global.level.server.customMatchSettings.respawnTime;
@@ -2713,6 +2713,16 @@ public partial class Player {
 		if (control == null) return;
 		Key key = (Key)control;
 		input.keyPressed[key] = !input.keyHeld.GetValueOrDefault(key);
+		input.keyHeld[key] = true;
+		input.keyHeldAI[key] = frames;
+	}
+
+	public void presshold(string inputMapping, int frames) {
+		string keyboard = "keyboard";
+		int? control = Control.controllerNameToMapping[keyboard].GetValueOrDefault(inputMapping);
+		if (control == null) return;
+		Key key = (Key)control;
+		input.keyPressed[key] = true;
 		input.keyHeld[key] = true;
 		input.keyHeldAI[key] = frames;
 	}
