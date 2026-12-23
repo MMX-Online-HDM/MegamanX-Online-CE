@@ -266,6 +266,7 @@ public class LaunchOWhirlpoolProj : Projectile {
 		damager.hitCooldown = 15;
 		vel = new Point(1 * xDir, 0);
 		projId = (int)ProjIds.LaunchOWhirlpool;
+		cleanUpOnPlayerLeave = true;
 		shouldShieldBlock = false;
 		shouldVortexSuck = false;
 		destroyOnHit = false;

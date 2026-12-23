@@ -56,6 +56,7 @@ public class ElimAlt : GameMode {
 			return;
 		}
 		Player mainPlayer = Global.level.mainPlayer;
+		FontType fontType = FontType.Yellow;
 		string text;
 		string subtitle;
 
@@ -63,6 +64,7 @@ public class ElimAlt : GameMode {
 			text = roundResult.winMessage;
 			subtitle = roundResult.winMessage2;
 		} else {
+			fontType = FontType.RedishOrange;
 			text = roundResult.loseMessage;
 			subtitle = roundResult.loseMessage2;
 		}
@@ -90,12 +92,12 @@ public class ElimAlt : GameMode {
 		);
 		// Title
 		Fonts.drawText(
-			FontType.Grey, text.ToUpperInvariant(),
+			fontType, text.ToUpperInvariant(),
 			Global.halfScreenW, titleY, Alignment.Center
 		);
 		// Subtitle
 		Fonts.drawText(
-			FontType.Grey, subtitle,
+			fontType, subtitle,
 			Global.halfScreenW, subtitleY, Alignment.Center
 		);
 	}
@@ -157,8 +159,8 @@ public class ElimAlt : GameMode {
 		if (remainingTime <= 0 && virusStarted >= 3 && roundDrawTime == 0) {
 			addResult(new RPCMatchOverResponse() {
 				winningAlliances = [nullAlliance],
-				winMessage = "Stalemate!",
-				loseMessage = "Stalemate!"
+				winMessage = "SLATEMATE!",
+				loseMessage = "SLATEMATE!"
 			}, true);
 			return;
 		}
@@ -175,10 +177,10 @@ public class ElimAlt : GameMode {
 					lastPlayer0?.alliance ?? nullAlliance,
 					lastPlayer1?.alliance ?? nullAlliance
 				],
-				winMessage = "Draw!",
-				loseMessage = "Draw!",
-				winMessage2 = messageSub,
-				loseMessage2 = messageSub
+				winMessage = "DRAW",
+				loseMessage = "DRAW",
+				winMessage2 = "All units eliminated",
+				loseMessage2 = "All units eliminated"
 			}, true);
 			return;
 		}
@@ -200,14 +202,13 @@ public class ElimAlt : GameMode {
 		}
 		roundDrawTime = 0;
 		// Get winning team id.
-		string message2 = $"{playersAliveList[0].name} survived";
 		// Generate the standart response.
 		addResult(new RPCMatchOverResponse() {
 			winningAlliances = [playersAliveList[0].alliance],
 			winMessage = "TARGET DESTROYED",
-			winMessage2 = message2,
+			winMessage2 = "All enemies eliminated.",
 			loseMessage = "MISSION FAILED",
-			loseMessage2 = message2
+			loseMessage2 =  $"{playersAliveList[0].name} remaining."
 		}, true);
 	}
 

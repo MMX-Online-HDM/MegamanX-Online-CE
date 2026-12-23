@@ -427,6 +427,7 @@ public class BCrabShieldProj : Projectile, IDamagable {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
 		}
 		canBeLocal = false;
+		cleanUpOnPlayerLeave = true;
 	}
 	public static Projectile rpcInvoke(ProjParameters args) {
 		return new BCrabShieldProj(

@@ -155,7 +155,7 @@ public class Zero : Character {
 				if (musicSource == null) {
 					addMusicSource("XvsZeroV2_megasfc", getCenterPos(), true);
 				}
-			} else if (isViral && ownedByLocalPlayer) {
+			} else if (isViral && player == Global.level.mainPlayer) {
 				if (musicSource == null) {
 					addMusicSource("introStageZeroX5_megasfc", getCenterPos(), true);
 				}
