@@ -341,10 +341,10 @@ public partial class DrawWrappers {
 
 	public static void DrawLine(float x1, float y1, float x2, float y2, Color color, float thickness, long depth, bool isWorldPos = true) {
 		if (isWorldPos && Options.main.enablePostProcessing) {
-			x1 -= Global.level.camX;
-			x2 -= Global.level.camX;
-			y1 -= Global.level.camY;
-			y2 -= Global.level.camY;
+			x1 -= Global.level.camera.fpX;
+			x2 -= Global.level.camera.fpX;
+			y1 -= Global.level.camera.fpY;
+			y2 -= Global.level.camera.fpY;
 		}
 
 		LineShape line = new LineShape(new Vector2f(x1, y1), new Vector2f(x2, y2), color, thickness);
@@ -367,8 +367,8 @@ public partial class DrawWrappers {
 
 	public static void DrawCircle(float x, float y, float radius, bool filled, Color color, float thickness, long depth, bool isWorldPos = true, Color? outlineColor = null, uint? pointCount = null) {
 		if (isWorldPos && Options.main.enablePostProcessing) {
-			x -= Global.level.camX;
-			y -= Global.level.camY;
+			x -= Global.level.camera.fpX;
+			y -= Global.level.camera.fpY;
 		}
 
 		CircleShape circle = new CircleShape(radius);
@@ -400,8 +400,8 @@ public partial class DrawWrappers {
 	public static RenderTexture pixel = new RenderTexture((1, 1));
 	public static void DrawPixel(float x, float y, Color color, long depth, bool isWorldPos = true) {
 		if (isWorldPos && Options.main.enablePostProcessing) {
-			x -= Global.level.camX;
-			y -= Global.level.camY;
+			x -= Global.level.camera.fpX;
+			y -= Global.level.camera.fpY;
 		}
 
 		pixel.Clear(color);
@@ -419,10 +419,10 @@ public partial class DrawWrappers {
 
 	public static void DrawRect(float x1, float y1, float x2, float y2, bool filled, Color color, float thickness, long depth, bool isWorldPos = true, Color? outlineColor = null) {
 		if (isWorldPos && Options.main.enablePostProcessing) {
-			x1 -= Global.level.camX;
-			x2 -= Global.level.camX;
-			y1 -= Global.level.camY;
-			y2 -= Global.level.camY;
+			x1 -= Global.level.camera.fpX;
+			x2 -= Global.level.camera.fpX;
+			y1 -= Global.level.camera.fpY;
+			y2 -= Global.level.camera.fpY;
 		}
 
 		RectangleShape rect = new RectangleShape(new Vector2f(x2 - x1, y2 - y1));
@@ -460,7 +460,7 @@ public partial class DrawWrappers {
 		}
 		if (isWorldPos && Options.main.enablePostProcessing) {
 			for (int i = 0; i < points.Count; i++) {
-				points[i] = new Point(points[i].x - Global.level.camX, points[i].y - Global.level.camY);
+				points[i] = new Point(points[i].x - Global.level.camera.fpX, points[i].y - Global.level.camera.fpY);
 			}
 		}
 		ConvexShape shape = new ConvexShape((uint)points.Count);
@@ -479,7 +479,6 @@ public partial class DrawWrappers {
 			shape.OutlineColor = outlineColor.Value;
 			shape.OutlineThickness = thickness;
 		}
-
 		if (isWorldPos) {
 			DrawLayer drawLayer = getDrawLayer(depth);
 			drawLayer.oneOffs.Add(new DrawableWrapper([], shape, Color.White));
@@ -494,14 +493,15 @@ public partial class DrawWrappers {
 		float cx = 0, float cy = 0,
 		float xScale = 1, float yScale = 1,
 		float angle = 0, float alpha = 1,
-		List<ShaderWrapper> shaders = null!, bool isWorldPos = true
+		List<ShaderWrapper>? shaders = null, bool isWorldPos = true,
+		Color? color = null
 	) {
 		if (texture == null) return;
 		shaders ??= [];
 
 		if (isWorldPos && Options.main.enablePostProcessing) {
-			dx -= Global.level.camX;
-			dy -= Global.level.camY;
+			dx -= Global.level.camera.fpX;
+			dy -= Global.level.camera.fpY;
 		}
 		dx = MathF.Round(dx);
 		dy = MathF.Round(dy);
@@ -513,7 +513,9 @@ public partial class DrawWrappers {
 		sprite.Position = new Vector2f(dx, dy);
 		sprite.Origin = new Vector2f(cx, cy);
 		sprite.Scale = new Vector2f(xScale, yScale);
-		sprite.Color = new Color(sprite.Color.R, sprite.Color.G, sprite.Color.B, (byte)(int)(alpha * 255));
+		Color finalColor = color ?? new Color(sprite.Color.R, sprite.Color.G, sprite.Color.B);
+		finalColor.A = (byte)(int)(alpha * 255);
+		sprite.Color = finalColor;
 		sprite.Rotation = angle;
 
 		if (isWorldPos) {
@@ -531,14 +533,14 @@ public partial class DrawWrappers {
 		float cx = 0, float cy = 0,
 		float xScale = 1, float yScale = 1,
 		float angle = 0, float alpha = 1,
-		List<ShaderWrapper>? shaders = null, bool isWorldPos = true
+		List<ShaderWrapper>? shaders = null, bool isWorldPos = true, Color? color = null
 	) {
 		if (shaders == null) {
 			shaders = new();
 		}
 		if (isWorldPos && Options.main.enablePostProcessing) {
-			dx -= Global.level.camX;
-			dy -= Global.level.camY;
+			dx -= Global.level.camera.fpX;
+			dy -= Global.level.camera.fpY;
 		}
 		dx = MathF.Round(dx);
 		dy = MathF.Round(dy);
@@ -556,7 +558,7 @@ public partial class DrawWrappers {
 			sprite.Origin = new Vector2f(0, 0);
 			sprite.Scale = new Vector2f(1, 1);
 			sprite.Rotation = 0;
-			sprite.Color = Color.White;
+			sprite.Color = color ?? Color.White;
 			drawables[i] = new DrawableSprite([], sprite, sprite.Color, size);
 		}
 
@@ -579,8 +581,8 @@ public partial class DrawWrappers {
 		if (screenRenderTexture == null) {
 			Global.window.SetView(Global.view);
 		} else {
-			x = x - Global.level.camX;
-			y = y - Global.level.camY;
+			x = x - Global.level.camera.fpX;
+			y = y - Global.level.camera.fpY;
 
 			// High speed scrolling may look better with this code. Might cause issues elsewhere so limiting to race
 			if (Global.level.gameMode is Race) {
@@ -604,9 +606,9 @@ public partial class DrawWrappers {
 					// Don't draw tiles out of the screen for optimization
 					var rect = Rect.createFromWH(origX + xOffset, origY + yOffset, tileW, tileH);
 					var camRect = new Rect(
-						Global.level.camX, Global.level.camY,
-						Global.level.camX + Global.viewScreenW,
-						Global.level.camY + Global.viewScreenH
+						Global.level.camera.fpX, Global.level.camera.fpY,
+						Global.level.camera.fpX + Global.viewScreenW,
+						Global.level.camera.fpY + Global.viewScreenH
 					);
 					if (!rect.overlaps(camRect)) {
 						continue;
@@ -629,5 +631,43 @@ public partial class DrawWrappers {
 				}
 			}
 		}
+	}
+}
+
+public struct Color15b {
+	public byte r;
+	public byte g;
+	public byte b;
+	public byte a;
+
+	public static readonly Color black = new Color(0, 0, 0);
+	public static readonly Color white = new Color(31, 31, 31);
+	public static readonly Color red = new Color(31, 0, 0);
+	public static readonly Color green = new Color(0, 31, 0);
+	public static readonly Color blue = new Color(0, 0, 31);
+	public static readonly Color yellow = new Color(31, 31, 0);
+	public static readonly Color cyan = new Color(0, 31, 31);
+	public static readonly Color magenta = new Color(0, 0, 0);
+
+	public Color15b(byte r, byte g, byte b, byte a = 31) {
+		this.r = r;
+		this.g = g;
+		this.b = b;
+		this.a = a;
+	}
+
+	public Color15b(int r, int g, int b, int a = 31) {
+		this.r = (byte)Math.Clamp(r, 0, 31);
+		this.g = (byte)Math.Clamp(g, 0, 31);
+		this.b = (byte)Math.Clamp(b, 0, 31);
+		this.a = (byte)Math.Clamp(a, 0, 31);
+	}
+
+	public static byte to24Bit(byte col) {
+		return (byte)(col << 3 | col >> 2);
+	}
+
+	public static implicit operator SFML.Graphics.Color(Color15b c) {
+		return new SFML.Graphics.Color(to24Bit(c.r), to24Bit(c.g), to24Bit(c.b), to24Bit(c.a));
 	}
 }

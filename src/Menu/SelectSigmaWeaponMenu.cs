@@ -290,7 +290,7 @@ public class SelectSigmaWeaponMenu : IMainMenu {
 				0 => $"3 {Global.nameCoins}",
 				1 => $"3 {Global.nameCoins}",
 				2 => "Free",
-				3 => $"5 {Global.nameCoins}",
+				3 => $"3 {Global.nameCoins}",
 				_ => "ERROR"
 			};
 			string title = cursors[3].index switch {

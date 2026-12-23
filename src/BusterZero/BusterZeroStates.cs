@@ -366,7 +366,7 @@ public class HyperBusterZeroStart : BusterZeroState {
 		base.onEnter(oldState);
 		character.clenaseEverithing();
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMovingS();
 		LightX3 = new Anim(
 				character.pos.addxy(50 * character.xDir, 0f),
 				"LightX3", -character.xDir,
@@ -383,6 +383,7 @@ public class HyperBusterZeroStart : BusterZeroState {
 		character.useGravity = true;
 		if (character != null) {
 			character.invulnTime = 0.5f;
+			character.maxInvulnTime = character.invulnTime;
 		}
 	}
 
@@ -399,7 +400,7 @@ public class HyperBusterZeroStart2 : BusterZeroState {
 	public float radius = 200;
 	public float time;
 	Anim? virusEffectParts;
-	Anim[] virusAnim = new Anim[3];
+	Anim?[] virusAnim = new Anim?[3];
 	float[] delayedVirusTimer = { 0, 7, 14 };
 	string virusAnimName = "";
 
@@ -414,23 +415,21 @@ public class HyperBusterZeroStart2 : BusterZeroState {
 		if (virusAnimName != "") {
 			int animCount = 0;
 			for (int i = 0; i < virusAnim.Length; i++) {
-				if (virusAnim[i] != null) {
-					if (virusAnim[i].pos == character.getCenterPos()) {
-						virusAnim[i].destroySelf();
-					}
-					if (virusAnim[i].destroyed) {
-						character.playSound("shingetsurinx5", true);
+				if (virusAnim[i] is Anim anim) {
+					if (anim.destroyed) {
 						if (stateFrames > 55) {
-							virusAnim[i] = null!;
+							virusAnim[i] = null;
 							continue;
 						}
-						virusAnim[i] = virusAnim[i] = createVirusAnim();
+						anim = createVirusAnim();
+						virusAnim[i] = anim;
 					} else {
 						animCount++;
 					}
-					virusAnim[i].moveToPos(character.getCenterPos(), 300);
-					if (virusAnim[i].pos.distanceTo(character.getCenterPos()) < 10) {
-						virusAnim[i].destroySelf();
+					anim.moveToPos(character.getCenterPos(), 300);
+					if (anim.pos.distanceTo(character.getCenterPos()) < 10) {
+						anim.destroySelf();
+						character.playSound("shingetsurinx5", true);
 					}
 				} else if (delayedVirusTimer[i] > 0) {
 					delayedVirusTimer[i] -= Global.speedMul;
@@ -465,7 +464,7 @@ public class HyperBusterZeroStart2 : BusterZeroState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
+		character.stopMovingS();
 		character.clenaseEverithing();
 		if (zero == null) {
 			throw new NullReferenceException();
@@ -493,6 +492,7 @@ public class HyperBusterZeroStart2 : BusterZeroState {
 		character.useGravity = true;
 		if (character != null) {
 			character.invulnTime = 0.5f;
+			character.maxInvulnTime = character.invulnTime;
 		}
 		virusEffectParts?.destroySelf();
 		bool playedHitSound = false;

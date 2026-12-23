@@ -148,10 +148,19 @@ public class RaySplasherTurret : Actor, IDamagable {
 	ShaderWrapper? replaceColorShader;
 
 	public RaySplasherTurret(
-		Point pos, Player player, int xDir, ushort netId, bool ownedByLocalPlayer, bool rpc = false, MegamanX? mmx = null
-	) : base("raysplasher_turret_start", pos, netId, ownedByLocalPlayer, false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false
+	) : base(
+		"raysplasher_turret_start", pos, netId,
+		altPlayer?.ownedByLocalPlayer ?? owner?.ownedByLocalPlayer ??
+		(netId == null || Global.level.getPlayerByIdSafe(netId.Value).ownedByLocalPlayer),
+		false
 	) {
-		this.mmx = mmx;
+		cleanUpOnNoResponse = true;
+		mmx = owner as MegamanX;
+		netOwner = (
+			altPlayer ?? owner?.netOwner ?? Global.level.getPlayerByIdSafe(netId)
+		);
 		useGravity = false;
 		velY = -50;
 
@@ -163,26 +172,33 @@ public class RaySplasherTurret : Actor, IDamagable {
 		replaceColorShader = replaceColorShaderAlly;
 		if (replaceColorShader != null) {
 			Vec4 origColor = new Vec4(8 / 255f, 8 / 255f, 8 / 255f, 0);
-			if (player.isMainPlayer) {
+			if (netOwner.isMainPlayer) {
 				replaceColorShader = replaceColorShaderAlly;
 				replaceColorShader.SetUniform("origColor", origColor);
 				replaceColorShader.SetUniform("replaceColor", new Vec4(0, 0.75f, 0, 0.5f));
-			} else if (Global.level.gameMode.isTeamMode && player.alliance == GameMode.redAlliance) {
+			} else if (Global.level.gameMode.isTeamMode && netOwner.alliance == GameMode.redAlliance) {
 				replaceColorShader = replaceColorShaderRed;
 				replaceColorShader.SetUniform("origColor", origColor);
 				replaceColorShader.SetUniform("replaceColor", new Vec4(0.75f, 0, 0, 0.5f));
-			} else if (Global.level.gameMode.isTeamMode && player.alliance == GameMode.blueAlliance) {
+			} else if (Global.level.gameMode.isTeamMode && netOwner.alliance == GameMode.blueAlliance) {
 				replaceColorShader = replaceColorShaderBlue;
 				replaceColorShader.SetUniform("origColor", origColor);
 				replaceColorShader.SetUniform("replaceColor", new Vec4(0, 0, 0.75f, 0.5f));
 			}
 		}
-
-		netOwner = player;
-		netActorCreateId = NetActorCreateId.RaySplasherTurret;
-		if (rpc) {
-			createActorRpc(player.id);
+		cActorId = CActorIds.RaySplasherTurret;
+		canBeLocal = false;
+		syncOnLateJoin = true;
+		if (sendRpc) {
+			RPC.createActor.sendRpc(this, netOwner, owner, getSerialExtra());
 		}
+	}
+
+	[RpcCreateActor(CActorIds.RaySplasherTurret)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new RaySplasherTurret(
+			arg.owner, arg.pos, arg.xDir, arg.netId, arg.player
+		);
 	}
 
 	public override List<ShaderWrapper>? getShaders() {
@@ -199,7 +215,6 @@ public class RaySplasherTurret : Actor, IDamagable {
 
 	public override void update() {
 		base.update();
-
 		if (!ownedByLocalPlayer) return;
 
 		if (state == 1 || state == 2) {
@@ -287,11 +302,10 @@ public class RaySplasherTurret : Actor, IDamagable {
 		return false;
 	}
 
-	public bool canBeHealed(int healerAlliance) {
-		return netOwner?.alliance == healerAlliance && health < maxHealth;
-	}
+	public bool canBeHealed() => health < maxHealth;
+	public bool canBeHealed(int healerAlliance) => netOwner?.alliance == healerAlliance && canBeHealed();
 
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
+	public void heal(Player healer, float healAmount, bool drawHealText = true) {
 		health += healAmount;
 		if (drawHealText && healer != netOwner && ownedByLocalPlayer) {
 			addDamageTextHelper(netOwner, -healAmount, 16, sendRpc: true);
@@ -332,10 +346,6 @@ public class RaySplasherTurret : Actor, IDamagable {
 
 		renderDamageText(10);
 	}
-
-	public bool isPlayableDamagable() {
-		return false;
-	}
 }
 
 
@@ -362,19 +372,12 @@ public class RaySplasherTurretProj : Projectile {
 			new byte[] { (byte)spriteType,});
 		}
 	}
-
-	public static Projectile rpcInvoke(ProjParameters args) {
-		return new RaySplasherTurretProj(
-			args.pos, args.xDir, args.extraData[0], args.byteAngle,
-			args.owner, args.player, args.netId
-		);
-	}
 }
 
 
-public class RaySplasherChargedState : CharState {
-	MegamanX mmx = null!;
+public class RaySplasherChargedState : XState {
 	bool fired = false;
+
 	public RaySplasherChargedState() : base("point_up") {
 		superArmor = true;
 		landSprite = "point_up";
@@ -388,9 +391,8 @@ public class RaySplasherChargedState : CharState {
 		if (character.frameIndex >= 5 && !fired) {
 			fired = true;
 			var turret = new RaySplasherTurret(
-				character.getShootPos(), player, character.xDir, 
-				player.getNextActorNetId(), character.ownedByLocalPlayer, rpc: true,
-				mmx
+				character, character.getShootPos(), character.xDir, 
+				player.getNextActorNetId(), sendRpc: true
 			);
 			mmx.rayTurrets.Add(turret);
 			if (mmx.rayTurrets.Count > 1) {
@@ -406,8 +408,7 @@ public class RaySplasherChargedState : CharState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		character.useGravity = false;
-		character.vel = new Point();
-		mmx = character as MegamanX ?? throw new NullReferenceException();
+		character.stopMoving();
 		if (!character.grounded) {
 			sprite = airSprite;
 			character.changeSpriteFromName(sprite, true);

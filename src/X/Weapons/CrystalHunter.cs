@@ -64,7 +64,7 @@ public class CrystalHunterProj : Projectile {
 		maxTime = 0.6f;
 		useGravity = true;
 		destroyOnHit = true;
-		reflectable = true;
+		//reflectable = true;
 		gravityModifier = 0.4f;
 		projId = (int)ProjIds.CrystalHunter;
 
@@ -111,19 +111,18 @@ public class CrystalHunterCharged : Actor {
 		if (isSnails) {
 			maxTime = overrideTime!.Value;
 		}
-
 		netOwner = owner;
-		netActorCreateId = NetActorCreateId.CrystalHunterCharged;
-		if (sendRpc) {
-			createActorRpc(owner.id);
-		}
+		cActorId = CActorIds.CrystalHunterCharged;
 
+		if (sendRpc) {
+			RPC.createActor.sendRpc(this, netOwner, null, getSerialExtra());
+		}
 		canBeLocal = false;
 	}
 
 	public override void update() {
 		base.update();
-		var screenCoords = new Point(pos.x - Global.level.camX, pos.y - Global.level.camY);
+		var screenCoords = new Point(pos.x - Global.level.camera.fpX, pos.y - Global.level.camera.fpY);
 		var normalizedCoords = new Point(screenCoords.x / Global.viewScreenW, 1 - screenCoords.y / Global.viewScreenH);
 
 		//if (isSnails) {

@@ -37,20 +37,9 @@ public class CallDownMech : VileState {
 			return;
 		}
 
-		if (rideArmor.rideArmorState is not RACalldown) {
-			/*
-			if (character.isVileMK5)
-			{
-				if (stateTime > 0.75f)
-				{
-					character.changeToIdleOrFall();
-				}
-				return;
-			}
-			*/
-
-			if (vile.isVileMK5 != true && MathF.Abs(character.pos.x - rideArmor.pos.x) < 10) {
-				rideArmor.putCharInRideArmor(character);
+		if (rideArmor.state is not RACalldown) {
+			if (vile.isVileMK5 != true && character.pos.distanceTo(rideArmor.pos) <= 8) {
+				rideArmor.setPilot(character);
 			} else {
 				character.changeToIdleOrFall();
 			}
@@ -59,7 +48,7 @@ public class CallDownMech : VileState {
 
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
-		rideArmor.changeState(new RACalldown(character.pos, isNew), true);
+		rideArmor.changeState(new RACalldown(character.pos, isNew));
 		rideArmor.xDir = character.xDir;
 	}
 }
@@ -67,12 +56,13 @@ public class CallDownMech : VileState {
 public class VileRevive : VileState {
 	public float radius = 200;
 	public Anim? drDopplerAnim;
-	public bool isMK5;
+	public bool toPenta;
+	public bool flagsSet;
 
-	public VileRevive(bool isMK5) : base(isMK5 ? "revive_to5" : "revive") {
+	public VileRevive(bool toPenta) : base(toPenta ? "revive_to5" : "revive") {
 		invincible = true;
 		statusEffectImmune = true;
-		this.isMK5 = isMK5;
+		this.toPenta = toPenta;
 	}
 
 	public override void update() {
@@ -89,30 +79,41 @@ public class VileRevive : VileState {
 		} else {
 			character.removeRenderEffect(RenderEffectType.Flash);
 		}
-		if (character.frameIndex == 7 && !once) {
+		if ((character.frameIndex >= 7 || character.isAnimOver()) && !once) {
 			character.playSound("ching");
+			character.alive = true;
 			character.health = 1;
 			character.addHealth(character.maxHealth);
 			once = true;
 		}
-		if (character.ownedByLocalPlayer) {
-			if (character.isAnimOver()) {
-				setFlags();
-				character.changeState(character.getFallState(), true);
-			}
-		} else if (character?.sprite?.name != null) {
-			if (!character.sprite.name.EndsWith("_revive") && !character.sprite.name.EndsWith("_revive_to5") && radius <= 0) {
-				setFlags();
-				character.changeState(character.getFallState(), true);
-			}
+		if (character.isAnimOver()) {
+			setFlags();
+			character.changeState(character.getFallState(), true);
 		}
 	}
 
 	public void setFlags() {
-		if (!isMK5) {
-			vile.vileForm = 1;
-		} else {
+		if (flagsSet) {
+			return;
+		}
+		flagsSet = true;
+		if (toPenta) {
+			if (vile.isVileMK2) {
+				vile.isExForm = true;
+			} else {
+				vile.isPuppeteer = true;
+			}
 			vile.vileForm = 2;
+		}
+		else {
+			if (vile.isVileMK5) {
+				vile.isExForm = true;
+			}
+			vile.vileForm = 1;
+		}
+		if (vile.isPuppeteer && vile.linkedRideArmor != null) {
+			vile.linkedRideArmor.isPenta = true;
+			vile.linkedRideArmor.heal(player, vile.linkedRideArmor.maxHealth, false);
 		}
 	}
 
@@ -123,15 +124,14 @@ public class VileRevive : VileState {
 		character.alive = true;
 		character.playSound("revive");
 		character.addMusicSource("demo_X3", character.getCenterPos(), false, loop: false);
-		if (!isMK5) {
-			drDopplerAnim = new Anim(character.pos.addxy(30 * character.xDir, -15), "drdoppler", -character.xDir, null, false);
+		if (!toPenta || vile.isVileMK2) {
+			drDopplerAnim = new Anim(
+				character.pos.addxy(30 * character.xDir, -15), "drdoppler", -character.xDir, null, false
+			);
 			drDopplerAnim.blink = true;
 		} else {
 			drDopplerAnim = new Anim(character.pos.addxy(30 * character.xDir, -15), "vilemk5_lumine", character.xDir, null, false);
 			drDopplerAnim.blink = true;
-			if (vile.linkedRideArmor != null) {
-				vile.linkedRideArmor.ownedByMK5 = true;
-			}
 		}
 	}
 
@@ -145,6 +145,7 @@ public class VileRevive : VileState {
 		drDopplerAnim?.destroySelf();
 		if (character != null) {
 			character.invulnTime = 0.5f;
+			character.maxInvulnTime = character.invulnTime;
 		}
 	}
 
@@ -174,7 +175,6 @@ public class VileHover : VileState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (character.flag != null) {
 			character.changeToIdleOrFall();
@@ -189,7 +189,9 @@ public class VileHover : VileState {
 
 		if (character.charState is not VileHover) return;
 
-		if (Global.level.checkTerrainCollisionOnce(character, 0, -character.getYMod()) != null && character.vel.y * character.getYMod() < 0) {
+		if (Global.level.checkTerrainCollisionOnce(character, 0, -character.gravitySign()) != null &&
+			character.vel.y * character.gravitySign() < 0
+		) {
 			character.vel.y = 0;
 		}
 
@@ -198,10 +200,16 @@ public class VileHover : VileState {
 		if (!character.sprite.name.EndsWith("cannon_air") || character.sprite.time > 0.1f) {
 			if (MathF.Abs(move.x) > 75 && !character.isUnderwater()) {
 				sprite = "hover_forward";
-				character.changeSpriteFromNameIfDifferent("hover_forward", false);
+				shootSprite = "hover_forward_shoot";
+				character.changeSpriteFromNameIfDifferent(
+					vile.shootAnimTime > 0 ? shootSprite : sprite, false
+				);
 			} else {
 				sprite = "hover";
-				character.changeSpriteFromNameIfDifferent("hover", false);
+				shootSprite = "hover_shoot";
+				character.changeSpriteFromNameIfDifferent(
+					vile.shootAnimTime > 0 ? shootSprite : sprite, false
+				);
 			}
 		}
 
@@ -229,7 +237,7 @@ public class VileHover : VileState {
 		if (inputDir.x > 0) character.xDir = 1;
 		if (inputDir.x < 0) character.xDir = -1;
 
-		if (inputDir.y == 0 || character.gravityWellModifier > 1) {
+		if (!isSoftLocked && (inputDir.y == 0 || character.gravityWellModifier > 1)) {		
 			if (character.frameIndex >= character.sprite.loopStartFrame) {
 				character.frameIndex = character.sprite.loopStartFrame;
 				character.frameSpeed = 0;
@@ -238,7 +246,11 @@ public class VileHover : VileState {
 		} else {
 			character.frameSpeed = 1;
 			fallY = Helpers.lerp(fallY, 0, Global.spf * 10);
-			vile.vileHoverTime += Global.spf;
+			if (isSoftLocked) {
+				vile.vileHoverTime += Global.spf / 2f;
+			} else {
+				vile.vileHoverTime += Global.spf;
+			}
 		}
 
 		if (inputDir.isZero()) {

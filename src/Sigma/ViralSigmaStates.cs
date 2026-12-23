@@ -512,6 +512,7 @@ public class ViralSigmaRevive : CharState {
 				character.frameSpeed = 1;
 
 				character.invulnTime = 0.5f;
+				character.maxInvulnTime = character.invulnTime;
 				character.useGravity = false;
 				character.angle = 0;
 				character.stopMovingS();

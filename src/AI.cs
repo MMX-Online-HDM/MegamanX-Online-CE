@@ -240,7 +240,7 @@ public class AI {
 			if (target != null && (
 					target.destroyed ||
 					character.pos.distanceTo(target.pos) > 400 ||
-					!Global.level.gameObjects.Contains(target)
+					!Global.level.hasGameObject(target)
 				)
 			) {
 				target = null;
@@ -394,10 +394,13 @@ public class AI {
 		}
 	}
 	public float getMaxDist() {
-		var maxDist = Global.screenW / 4;
-		int? raNum = player.character?.rideArmor?.raNum;
-		if (raNum != null && raNum != 2) maxDist = 60;
-		if (character is Zero or BaseSigma or PunchyZero) return 60;
+		uint maxDist = Global.screenW / 4;
+		if (character.rideArmor is not null and not RArmorHawk) {
+			maxDist = 60;
+		}
+		if (character is Zero or BaseSigma or PunchyZero) {
+			return 60;
+		}
 		return maxDist;
 	}
 
@@ -499,7 +502,7 @@ public class AI {
 		if (aiState.randomlyChangeWeapon &&
             character is MegamanX or Axl &&
             !player.lockWeapon && player.character?.isStealthy(-1) != null &&
-            (character as MegamanX)?.chargedRollingShieldProj == null
+            (character as MegamanX)?.rshieldActive != true
         ) {
             weaponTime += Global.spf;
 				if (weaponTime > 3) {

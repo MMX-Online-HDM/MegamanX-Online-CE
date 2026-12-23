@@ -184,8 +184,8 @@ public class SpeedBurnerCharState : CharState {
 	Anim? proj;
 
 	public SpeedBurnerCharState() : base("speedburner") {
+		useDashJumpSpeed = true;
 		superArmor = true;
-		pushImmune = true;
 	}
 
 	public override void update() {

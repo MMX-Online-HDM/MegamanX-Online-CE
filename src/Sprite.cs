@@ -19,7 +19,8 @@ public class Sprite {
 	public static Texture[] xArmorHelmetBitmap = new Texture[4];
 	public static Texture[] xArmorArmBitmap = new Texture[4];
 	public static Texture[] xSaberBitmap = new Texture[2];
-	public static Texture axlArmBitmap = null!;
+	public static Texture axlArmBitmap = new Texture((32, 32));
+	public static Texture armorlessDillo = new Texture((32, 32));
 
 	public float time;
 	public int frameIndex;
@@ -89,7 +90,7 @@ public class Sprite {
 		if (currentFrame == null || frameSpeed == 0) {
 			return false;
 		}
-		if (frameTime >= currentFrame.duration) {
+		if (frameSpeed > 0 && frameTime >= currentFrame.duration) {
 			bool onceEnd = !animData.loop && frameIndex == animData.frames.Length - 1;
 			if (!onceEnd) {
 				frameTime = 0;
@@ -175,9 +176,8 @@ public class Sprite {
 		HashSet<RenderEffectType>? renderEffects, float alpha,
 		float scaleX, float scaleY, long zIndex,
 		List<ShaderWrapper>? shaders = null,
-		float angle = 0,
-		Actor? actor = null,
-		bool useFrameOffsets = false
+		float angle = 0, Actor? actor = null,
+		bool useFrameOffsets = false, Color? color = null
 	) {
 		if (!visible) return;
 		if (actor != null) {
@@ -568,7 +568,7 @@ public class Sprite {
 				cx - frameOffsetX * xDirArg,
 				cy - (frameOffsetY - extraYOff) * yDirArg,
 				xDirArg, yDirArg,
-				angle, alpha, shaders, true
+				angle, alpha, shaders, true, color
 			);
 		} else {
 			DrawWrappers.DrawCompositeTexture(
@@ -581,7 +581,7 @@ public class Sprite {
 				cx - (frameOffsetX - extraXOff) * xDirArg,
 				cy - (frameOffsetY - extraYOff) * yDirArg,
 				xDirArg, yDirArg,
-				angle, alpha, shaders, true
+				angle, alpha, shaders, true, color
 			);
 		}
 		// Old X armor draw for fast shaders.
@@ -602,7 +602,7 @@ public class Sprite {
 				x, y, zIndex,
 				cx - frameOffsetX * xDirArg,
 				cy - frameOffsetY * yDirArg,
-				xDirArg, yDirArg, angle, alpha, upShaders, true
+				xDirArg, yDirArg, angle, alpha, upShaders, true, color
 			);
 		}
 		if (animData.isAxlSprite && drawAxlArms) {
@@ -614,7 +614,7 @@ public class Sprite {
 				x, y, zIndex,
 				cx - frameOffsetX * xDirArg,
 				cy - frameOffsetY * yDirArg,
-				xDirArg, yDirArg, 0, alpha, shaders, true
+				xDirArg, yDirArg, 0, alpha, shaders, true, color
 			);
 		}
 	}
@@ -833,7 +833,7 @@ public class AnimData {
 			float offsetY = (float)Convert.ToDouble(hitboxJson["offset"]["y"]);
 			bool isTrigger = Convert.ToBoolean(hitboxJson["isTrigger"]);
 			int flag = Convert.ToInt32(hitboxJson["flag"]);
-			string hitboxName = Convert.ToString(hitboxJson["name"]);
+			string? hitboxName = Convert.ToString(hitboxJson["name"]);
 
 			Collider hitbox = new Collider(
 				new List<Point>() {
@@ -847,7 +847,7 @@ public class AnimData {
 				(HitboxFlag)flag,
 				new Point(offsetX, offsetY)
 			);
-			hitbox.name = hitboxName;
+			hitbox.name = hitboxName ?? "";
 			hitbox.originalSprite = this.name;
 			hitboxes.Add(hitbox);
 		}

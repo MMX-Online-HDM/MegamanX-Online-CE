@@ -12,7 +12,7 @@ public enum AxlBulletWeaponType {
 }
 public class AxlBullet : AxlWeapon {
 	public AxlBullet(AxlBulletWeaponType type = AxlBulletWeaponType.AxlBullets) : base(0) {
-		shootSounds = new string[] { "axlBullet", "axlBullet", "axlBullet", "axlBulletCharged" };
+		shootSounds = ["axlBullet", "axlBullet", "axlBullet", "axlBulletCharged"];
 		this.type = (int)type;
 		index = (int)WeaponIds.AxlBullet;
 		weaponBarBaseIndex = 28;
@@ -28,6 +28,7 @@ public class AxlBullet : AxlWeapon {
 		canHealAmmo = true;
 		isAxlBullets = true;
 	}
+
 	public override float getAmmoUsage(int chargeLevel) {
 		switch (chargeLevel) {
 			case 1:
@@ -40,15 +41,18 @@ public class AxlBullet : AxlWeapon {
 				return 1;
 		}
 	}
+
 	public override void axlShoot(Character character, int[] args) {
-		if (altShotCooldown > 0) return;
+		if (altShotCooldown > 0) { return; }
 		base.axlShoot(character, args);
 	}
+
 	public override void axlAltShoot(Character character, int[] args) {
 		if (shootCooldown > 0) return;
 		if (character.currentWeapon?.ammo < 4) return;
 		base.axlAltShoot(character, args);
 	}
+
 	public override void axlGetAltProjectile(
 		Weapon weapon, Point bulletPos, int xDir, Player player, float angle,
 		IDamagable? target, Character? headshotTarget, Point cursorPos, int chargeLevel, ushort netId
@@ -72,8 +76,8 @@ public class AxlBullet : AxlWeapon {
 			RPC.axlShoot.sendRpc(player.id, bullet.projId, netId, bulletPos, xDir, angle);
 		}
 	}
-
 }
+
 public class DoubleBullet : AxlWeapon {
 	public DoubleBullet() : base(0) {
 		sprite = "axl_arm_pistol";

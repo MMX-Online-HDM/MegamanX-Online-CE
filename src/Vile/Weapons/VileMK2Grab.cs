@@ -1,6 +1,8 @@
 ﻿namespace MMXOnline;
 
 public class VileMK2Grab : Weapon {
+	public static VileMK2Grab netWeapon = new();
+
 	public VileMK2Grab() : base() {
 		fireRate = 45;
 		index = (int)WeaponIds.VileMK2Grab;
@@ -10,20 +12,20 @@ public class VileMK2Grab : Weapon {
 
 public class VileMK2GrabState : CharState {
 	public Character? victim;
-	float leechTime = 1;
+	float leechTime = 120;
 	public bool victimWasGrabbedSpriteOnce;
 	float timeWaiting;
 
 	public VileMK2GrabState(Character? victim) : base("grab") {
 		this.victim = victim;
-		grabTime = VileMK2Grabbed.maxGrabTime;
+		grabTime = VileMK2Grabbed.maxGrabTime * 60;
 		attackCtrl = true;
 	}
 
 	public override void update() {
 		base.update();
-		grabTime -= Global.spf;
-		leechTime += Global.spf;
+		grabTime -= character.speedMul;
+		leechTime += character.speedMul;
 
 		if (victimWasGrabbedSpriteOnce && !victim?.sprite.name.EndsWith("_grabbed") == true) {
 			character.changeToIdleOrFall();
@@ -34,12 +36,12 @@ public class VileMK2GrabState : CharState {
 			victimWasGrabbedSpriteOnce = true;
 		}
 		if (!victimWasGrabbedSpriteOnce) {
-			timeWaiting += Global.spf;
-			if (timeWaiting > 1) {
+			timeWaiting += character.speedMul;
+			if (timeWaiting >= 60) {
 				victimWasGrabbedSpriteOnce = true;
 			}
 			if (character.isDefenderFavored()) {
-				if (leechTime > 0.5f) {
+				if (leechTime >= 30) {
 					leechTime = 0;
 					character.addHealth(1);
 				}
@@ -47,11 +49,14 @@ public class VileMK2GrabState : CharState {
 			}
 		}
 
-		if (leechTime > 0.5f) {
+		if (leechTime >= 30) {
 			leechTime = 0;
 			character.addHealth(1);
-			var damager = new Damager(player, 1, 0, 30);
-			damager.applyDamage(victim, false, new VileMK2Grab(), character, (int)ProjIds.VileMK2Grab);
+			Damager damager = new Damager(player, 1, 0, 0);
+			damager.applyDamage(
+				victim, false, VileMK2Grab.netWeapon,
+				character, (int)ProjIds.VileMK2Grab
+			);
 		}
 
 		if (stateFrames >= 2 && player.input.isPressed(Control.Special1, player)) {
@@ -81,5 +86,15 @@ public class VileMK2GrabState : CharState {
 public class VileMK2Grabbed : GenericGrabbedState {
 	public const float maxGrabTime = 4;
 	public VileMK2Grabbed(Character? grabber) : base(grabber, maxGrabTime, "grab") {
+	}
+
+	public override void onEnter(CharState oldState) {
+		base.onEnter(oldState);
+		character.canBeGrounded = false;
+	}
+
+	public override void onExit(CharState? newState) {
+		base.onExit(newState);
+		character.canBeGrounded = true;
 	}
 }

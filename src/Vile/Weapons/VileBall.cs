@@ -17,6 +17,8 @@ public class VileBall : Weapon {
 		weaponBarIndex = weaponBarBaseIndex;
 		killFeedIndex = 15;
 	}
+
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
 }
 public class ExplosiveRound : VileBall {
 	public static ExplosiveRound netWeapon = new();
@@ -129,6 +131,7 @@ public class BallAttacks : VileState {
 	public BallAttacks(VileBall weapon) : base("crouch_nade") {
 		airSprite = "air_bomb_attack";
 		useDashJumpSpeed = true;
+		useGravity = false;
 		this.weapon = weapon;
 	}
 
@@ -187,15 +190,11 @@ public class BallAttacks : VileState {
 		if (!character.grounded) {
 			sprite = "air_bomb_attack";
 			character.changeSpriteFromName(sprite, true);
-			character.useGravity = false;
-			character.vel = new Point();
-			
 		}
 		
 	}
 	public override void onExit(CharState? newState) {
 		base.onExit(newState);
-		character.useGravity = true;
 		if (Global.level.server.customMatchSettings != null || Global.level.server?.customMatchSettings?.vileAirDashReset == true) {
 			if (vile.canAirDashReset){
 			vile.dashedInAir = 0;

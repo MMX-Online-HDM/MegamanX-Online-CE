@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Xml.Serialization;
 
 namespace MMXOnline;
 
@@ -8,21 +9,25 @@ public class ArmoredArmadillo : Maverick {
 	public ArmoredAChargeReleaseWeapon chargeReleaseWeapon = new();
 	public ArmoredARollWeapon rollWeapon = new();
 	public const float rollTransJumpPower = 250;
-	public bool noArmor;
+	public bool armorless;
+	public float absorbedDamage;
+	public float[] shootCooldowns = [0, 0];
+	public float shootMaxCooldown = 50;
 
 	public ArmoredArmadillo(
-		Player player, Point pos, int xDir, ushort? netId,
-		bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		/*stateCooldowns = new() {
 			typeof(MShoot), new(36, true),
 			//{ typeof(ArmoredARollEnterState), new(4 * 60)) }
 		};*/
 
-		spriteToCollider["roll"] = getRollCollider();
-		spriteToCollider["na_roll"] = getRollCollider();
+		spriteToCollider["armoreda_roll"] = getRollCollider();
+		onArmorChange();
 
 		weapon = new Weapon(WeaponIds.ArmoredAGeneric, 95);
 
@@ -30,118 +35,164 @@ public class ArmoredArmadillo : Maverick {
 		weakWeaponId = WeaponIds.ElectricSpark;
 		weakMaverickWeaponId = WeaponIds.SparkMandrill;
 
-		netActorCreateId = NetActorCreateId.ArmoredArmadillo;
-		netOwner = player;
+		cActorId = CActorIds.SigmaArmoredArmadillo;
 		if (sendRpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
+
 		// Ammo.
 		usesAmmo = true;
 		canHealAmmo = true;
-		ammo = 32;
-		maxAmmo = 32;
-		grayAmmoLevel = 2;
+		ammo = 16;
+		maxAmmo = 16;
 		barIndexes = (56, 45);
 		height = 34;
+		subtractTargetDistance = 50;
 	}
 
-	public override void setHealth(float lastHealth) {
-		base.setHealth(lastHealth);
-		/*
-		if (health < maxHealth * 0.5f) {
-			removeArmor(false);
-		}
-		*/
-	}
-
-	public void removeArmor(bool playAnim) {
-		if (!ownedByLocalPlayer) return;
-		if (!noArmor) {
-			noArmor = true;
-			changeSpriteFromName(state.sprite, true);
-			if (playAnim) {
-				Anim.createGibEffect("armoreda_armorpiece", getCenterPos(), player, sendRpc: true);
-				playSound("explosion", sendRpc: true);
-			}
-		}
+	[RpcCreateActor(CActorIds.SigmaArmoredArmadillo)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new ArmoredArmadillo(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
 	}
 
 	public override void update() {
 		base.update();
-		if (!ownedByLocalPlayer) return;
-		subtractTargetDistance = 50;
+		// Change armor class if unarmored.
+		armorClass = armorless ? ArmorClass.Light : ArmorClass.Medium;
+		// Exit for nonlocal.
+		if (!ownedByLocalPlayer) {
+			return;
+		}
+		// Shoot cooldown.
+		for (int i = 0; i < shootCooldowns.Length; i++) {
+			Helpers.decrementFrames(ref shootCooldowns[i]);
+		}
+		// Ammo.
 		if (state is ArmoredARollState) {
-			drainAmmo(4);
-		} else if (state is ArmoredAGuardState) {
-			drainAmmo(1);
-		} else {
-			rechargeAmmo(3);
+			drainAmmo(2);
+		}  else if (state is ArmoredAGuardState) {
+			rechargeAmmo(0.25f);
+		} else if (state is not ArmoredAGuardChargeState) {
+			rechargeAmmo(1);
 		}
-
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (grounded && state.attackCtrl) {
-				if (shootPressed()) {
-					changeState(new ArmoredAShootState());
-				} else if (specialPressed() && !noArmor && state is not ArmoredAGuardState) {
-					if (ammo > 0) {
-						changeState(new ArmoredAGuardState());
-					}
-				} else if (input.isPressed(Control.Dash, player)) {
-					if (ammo >= 2) {
-						deductAmmo(2);
-						changeState(new ArmoredARollEnterState());
-					}
-				}
-			}
-		} else {
-			if (state is MIdle or MRun or MLand or MShoot && collider != null) {
-				bool shouldGuard = false;
-				Rect rect = collider.shape.getRect();
-				if (xDir == -1) {
-					rect.x1 -= rect.w() * 3;
-				} else {
-					rect.x2 += rect.w() * 3;
-				}
-				var hits = Global.level.checkCollisionsShape(rect.getShape(), null);
-				foreach (var hit in hits) {
-					if (hit.gameObject is Projectile proj && proj.owner.alliance != player.alliance &&
-						MathF.Sign(proj.deltaPos.x) != xDir
-					) {
-						shouldGuard = true;
-						break;
-					}
-				}
-
-				if (shouldGuard) {
-					changeState(new ArmoredAGuardState());
-				}
-			}
-		}
-
-		/*
-		if (state is not ArmoredAZappedState && state is not MDie && !noArmor && health < maxHealth * 0.5f)
-		{
+		// Armor stuff.
+		if (ammo <= 0 && !armorless) {
 			removeArmor(true);
 		}
-		*/
+		grayAmmoLevel = armorless ? 8 : 0;
+		aiGuard();
 	}
 
-	public override string getMaverickPrefix() {
-		return "armoreda";
+	public override bool attackCtrl() {
+		if (shootPressed() && canShoot()) {
+			changeState(new ArmoredAShootState());
+			return true;
+		}
+		if (armorless && ammo >= 8 && specialPressed() && input.isHeld(Control.Down, player)) {
+			changeState(new ArmoredAArmorRestoreState());
+			return true;
+		}
+		if (input.isHeld(Control.Special1, player) && state is not ArmoredAGuardState) {
+			changeState(new ArmoredAGuardState());
+			return true;
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			if (ammo >= 2) {
+				deductAmmo(1);
+				changeState(new ArmoredARollEnterState());
+				return true;
+			}
+		}
+		return base.attackCtrl();
 	}
 
-	public bool hasNoArmor() {
-		return sprite.name.Contains("armoreda_na_");
+	
+	public bool canShoot() {
+		for (int i = 0; i < shootCooldowns.Length; i++) {
+			if (shootCooldowns[i] <= 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public void triggerShootCooldown() {
+		for (int i = 0; i < shootCooldowns.Length; i++) {
+			if (shootCooldowns[i] <= 0) {
+				shootCooldowns[i] = shootMaxCooldown;
+				return;
+			}
+		}
+	}
+
+	public void removeArmor(bool playAnim) {
+		if (armorless) {
+			return;
+		}
+		armorless = true;
+		onArmorChange();
+		if (playAnim) {
+			Anim.createGibEffect("armoreda_armorpiece", getCenterPos(), player, sendRpc: true);
+			playSound("explosion", sendRpc: true);
+			changeState(new MHurt(-xDir, Global.defFlinch));
+		}
+	}
+
+	public void restoreArmor() {
+		if (!armorless) { return; }
+		armorless = false;
+		onArmorChange();
+	}
+
+	public void onArmorChange() {
+		changeSpriteFromName(state.sprite, false);
+		if (armorless) {
+			//canStomp = false; 
+			armorClass = ArmorClass.Light;
+			spriteFrameToSounds["armoreda_run/5"] = "";
+			spriteFrameToSounds["armoreda_run/9"] = "";
+			if (sprite.animData.textureName == "armored_armadillo") {
+				sprite.overrideTexture = Global.textures["armorless_armadillo"];
+			}
+		} else {
+			//canStomp = true; // Has no hitbox, but the shake is source accuarate.
+			armorClass = ArmorClass.Medium;
+			spriteFrameToSounds["armoreda_run/5"] = "ridewalk";
+			spriteFrameToSounds["armoreda_run/9"] = "ridewalk";
+			if (sprite.overrideTexture == Global.textures["armorless_armadillo"]) {
+				sprite.overrideTexture = null;
+			}
+		}
+	}
+
+	public override float getRunSpeed() {
+		if (!armorless) {
+			return base.getRunSpeed();
+		}
+		return 2 * 60 * getRunDebuffs() * getRunBuffs();
+	}
+	
+	public override string getMaverickPrefix() => "armoreda";
+	public override void changeSprite(string spriteName, bool resetFrame) {
+		base.changeSprite(spriteName, resetFrame);
+		if (armorless && sprite.animData.textureName == "armored_armadillo") {
+			sprite.overrideTexture = Global.textures["armorless_armadillo"];;
+		}
 	}
 
 	public Collider getRollCollider() {
 		var rect = new Rect(0, 0, 32, 26);
-		return new Collider(rect.getPoints(), false, this, false, false, HitboxFlag.Hurtbox, new Point(0, 0));
+		return new Collider(
+			rect.getPoints(), false, this, false, false,
+			HitboxFlag.Hurtbox, new Point(0, 0)
+		);
 	}
 
 	public override MaverickState[] strikerStates() {
 		return [
-			new ArmoredAShootState(),
+			getShootState(true),
 			new ArmoredARollEnterState(),
 			new ArmoredAGuardState()
 		];
@@ -149,17 +200,21 @@ public class ArmoredArmadillo : Maverick {
 
 	public override MaverickState[] aiAttackStates() {
 		List<MaverickState> aiStates = [
-			getShootState(true),
+			new ArmoredAShootState(),
 			new ArmoredARollEnterState()
 		];
 		return aiStates.ToArray();
 	}
+
 	public override void aiUpdate() {
 		base.aiUpdate();
 		if (controlMode == MaverickModeId.Summoner && Helpers.randomRange(0, 10) == 1 &&
-			 ammo >= 10 && !state.aiAttackCtrl && state.normalCtrl) {
+		 	!state.aiAttackCtrl && state.normalCtrl
+		) {
 			foreach (GameObject gameObject in getCloseActors(32, true, false, false)) {
-				if (gameObject is Projectile proj && proj.damager.owner.alliance != player.alliance && !proj.isMelee
+				if (gameObject is Projectile proj &&
+					proj.damager.owner.alliance != player.alliance &&
+					!proj.isMelee
 				) {
 					changeState(new ArmoredAGuardState());
 				}
@@ -168,27 +223,54 @@ public class ArmoredArmadillo : Maverick {
 	}
 
 	private MaverickState getShootState(bool isAI) {
+		if (!isAI) {
+			return new ArmoredAShootState();
+		}
 		var shootState = new MShoot((Point pos, int xDir) => {
 			new ArmoredAProj(pos, xDir, this, player.getNextActorNetId(), sendRpc: true);
 		}, "energyBall");
-		if (isAI) {
-			shootState.consecutiveData = new MaverickStateConsecutiveData(0, 2, 0.1f);//; 0.33f);
-		}
+		shootState.consecutiveData = new MaverickStateConsecutiveData(0, 2, 0.1f);//; 0.33f);
 		return shootState;
+	}
+
+	public void aiGuard() {
+		if (aiBehavior != MaverickAIBehavior.Control &&
+			state.attackCtrl && collider != null
+		) {
+			bool shouldGuard = false;
+			Rect rect = collider.shape.getRect();
+			if (xDir == -1) {
+				rect.x1 -= rect.w() * 3;
+			} else {
+				rect.x2 += rect.w() * 3;
+			}
+			var hits = Global.level.checkCollisionsShape(rect.getShape(), null);
+			foreach (var hit in hits) {
+				if (hit.gameObject is Projectile proj && proj.owner.alliance != player.alliance &&
+					MathF.Sign(proj.deltaPos.x) != xDir
+				) {
+					shouldGuard = true;
+					break;
+				}
+			}
+			if (shouldGuard) {
+				changeState(new ArmoredAGuardState());
+			}
+		}
 	}
 
 	// Melee IDs for attacks.
 	public enum MeleeIds {
 		None = -1,
+		Block,
 		Roll,
-		RollArmorless,
 	}
 
 	// This can run on both owners and non-owners. So data used must be in sync.
 	public override int getHitboxMeleeId(Collider hitbox) {
 		return (int)(sprite.name switch {
+			//"armoreda_block" => MeleeIds.Block,
 			"armoreda_roll" => MeleeIds.Roll,
-			"armoreda_na_roll" => MeleeIds.RollArmorless,
 			_ => MeleeIds.None
 		});
 	}
@@ -197,10 +279,6 @@ public class ArmoredArmadillo : Maverick {
 	public override Projectile? getMeleeProjById(int id, Point pos, bool addToLevel = true) {
 		return (MeleeIds)id switch {
 			MeleeIds.Roll => new GenericMeleeProj(
-				rollWeapon, pos, ProjIds.ArmoredARoll, player,
-				3, Global.defFlinch, 45, addToLevel: addToLevel
-			),
-			MeleeIds.RollArmorless => new GenericMeleeProj(
 				rollWeapon, pos, ProjIds.ArmoredARoll, player,
 				3, Global.defFlinch, 45, addToLevel: addToLevel
 			),
@@ -245,12 +323,12 @@ public class ArmoredAProj : Projectile {
 		pos, xDir, owner, "armoreda_proj", netId, altPlayer
 	) {
 		weapon = ArmoredAProjWeapon.netWeapon;
-		damager.damage = 3;
-		damager.hitCooldown = 1;
+		damager.damage = 2;
 		vel = new Point(200 * xDir, 0);
 		projId = (int)ProjIds.ArmoredAProj;
 		maxTime = 0.7f;
 		fadeSprite = "armoreda_proj_fade";
+		fadeOnAutoDestroy = true;
 
 		if (sendRpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir);
@@ -273,6 +351,10 @@ public class ArmoredAChargeReleaseProj : Projectile {
 		damager.damage = damage;
 		damager.hitCooldown = 30;
 		damager.flinch = Global.defFlinch;
+		destroyOnHit = false;
+		fadeSprite = "shinbuster_lemon_fade";
+		fadeOnAutoDestroy = true;
+
 		vel = new Point(400 * xDir, 0);
 		byteAngle = byteAngle % 256;
 		vel.x = 400 * Helpers.cosb(byteAngle);
@@ -295,7 +377,7 @@ public class ArmoredAChargeReleaseProj : Projectile {
 
 #region states
 public class ArmadilloMState : MaverickState {
-	public ArmoredArmadillo armorArmarge = null!;
+	public ArmoredArmadillo dillo = null!;
 	public ArmadilloMState(
 		string sprite, string transitionSprite = ""
 	) : base(
@@ -305,7 +387,7 @@ public class ArmadilloMState : MaverickState {
 
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
-		armorArmarge = maverick as ArmoredArmadillo ?? throw new NullReferenceException();
+		dillo = maverick as ArmoredArmadillo ?? throw new NullReferenceException();
 
 	}
 }
@@ -313,7 +395,10 @@ public class ArmoredAShootState : ArmadilloMState {
 	public bool shoot;
 
 	public ArmoredAShootState() : base("shoot") {
+		airMove = true;
 		aiAttackCtrl = true;
+		landSprite = "shoot";
+		airSprite = "shoot_air";
 	}
 
 	public override void update() {
@@ -323,19 +408,27 @@ public class ArmoredAShootState : ArmadilloMState {
 		if (!shoot && shootPos != null) {
 			shoot = true;
 			maverick.playSound("energyBall", sendRpc: true);
+			dillo.triggerShootCooldown();
 			new ArmoredAProj(
 				shootPos.Value, maverick.xDir, maverick, player.getNextActorNetId(), sendRpc: true
 			);
 		}
 
-		if (maverick.frameIndex >= 3) {
+		if (maverick.frameIndex >= 2 && maverick.frameTime >= 5) {
 			attackCtrl = true;
 			normalCtrl = true;
 			aiAttackCtrl = true;
+			if (maverick.grounded && input.getXDir(player) != 0) {
+				maverick.changeState(new MRun());
+				return;
+			}
 		}
 
 		if (maverick.isAnimOver()) {
 			maverick.changeToIdleOrFall();
+			if (maverick.state is MFall) {
+				maverick.frameIndex = 1;
+			}
 		}
 	}
 
@@ -358,36 +451,32 @@ public class ArmoredAGuardState : ArmadilloMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
-
-		if (input.isHeld(Control.Left, player)) maverick.xDir = -1;
-		else if (input.isHeld(Control.Right, player)) maverick.xDir = 1;
-
-		if (maverick is ArmoredArmadillo aa && aa.noArmor) {
-			maverick.changeState(new MIdle());
-			return;
+		int ixDir = input.getXDir(player);
+		if (ixDir != 0) {
+			maverick.xDir = ixDir;
 		}
 
-		if (maverick.aiBehavior == MaverickAIBehavior.Control && !player.input.isHeld(Control.Special1, player)) {
-			maverick.changeState(new MIdle());
+		if (maverick.aiBehavior == MaverickAIBehavior.Control &&
+			!input.isHeld(Control.Special1, player)
+		) {
+			maverick.changeToIdleOrFall();
 			return;
 		}
 		if (isAI) {
-			if (maverick is ArmoredArmadillo armored) {
-				if (stateTime > 30f / 60f) {
-					maverick.changeToIdleFallOrFly();
-				}
+			if (stateTime > 30f / 60f) {
+				maverick.changeToIdleFallOrFly();
 			}
 		}
-
 		if (maverick.ammo <= 0) {
 			maverick.changeToIdleOrFall();
 			return;
 		}
 	}
 
-	public override bool canEnter(Maverick maverick) {
-		return base.canEnter(maverick) && maverick is ArmoredArmadillo aa && !aa.noArmor;
+	public override void onEnter(MaverickState oldState) {
+		base.onEnter(oldState);
+		dillo.absorbedDamage = 0;
+		maverick.frameIndex = 1;
 	}
 }
 
@@ -405,10 +494,16 @@ public class ArmoredAGuardChargeState : ArmadilloMState {
 
 	public override void update() {
 		base.update();
-		if (armorArmarge == null) return;
-
-		if (stateTime > 1.7f) {
-			maverick.changeState(new ArmoredAGuardReleaseState(damage));
+		int ixDir = input.getXDir(player);
+		if (ixDir != 0) {
+			maverick.xDir = ixDir;
+		}
+		if (stateFrame >= 60) {
+			maverick.changeState(new ArmoredAGuardReleaseState(
+				MathF.Floor(dillo.absorbedDamage / 3)
+			));
+			maverick.deductAmmo(2);
+			dillo.absorbedDamage = 0;
 		}
 	}
 }
@@ -416,6 +511,7 @@ public class ArmoredAGuardChargeState : ArmadilloMState {
 public class ArmoredAGuardReleaseState : ArmadilloMState {
 	float damage;
 	public ArmoredAGuardReleaseState(float damage) : base("release") {
+		invincible = true;
 		aiAttackCtrl = true;
 		this.damage = damage;
 	}
@@ -427,19 +523,18 @@ public class ArmoredAGuardReleaseState : ArmadilloMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (!once && maverick.frameIndex >= 2) {
 			once = true;
 			for (int i = 256; i >= 0; i -= 32) {
 				new ArmoredAChargeReleaseProj(
 					maverick.getCenterPos(), 1, i, damage,
-					armorArmarge, player, player.getNextActorNetId(), rpc: true);
+					dillo, player, player.getNextActorNetId(), rpc: true);
 			}
 		}	
 
 		if (maverick.isAnimOver()) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
@@ -454,7 +549,6 @@ public class ArmoredAZappedState : ArmadilloMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (stateTime < 0.33f) {
 			maverick.move(pushDir);
@@ -483,6 +577,7 @@ public class ArmoredAZappedState : ArmadilloMState {
 
 public class ArmoredARollEnterState : ArmadilloMState {
 	public ArmoredARollEnterState() : base("roll_enter") {
+		airMove = true;
 	}
 
 	public override void onEnter(MaverickState oldState) {
@@ -493,14 +588,11 @@ public class ArmoredARollEnterState : ArmadilloMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
-
-		maverick.stopCeiling();
 
 		if (maverick.vel.y > 0) {
 			maverick.frameSpeed = 1;
 		}
-		if (maverick.grounded && stateFrame >= 2) {
+		if (maverick.grounded && stateFrame >= 2 || maverick.isAnimOver()) {
 			maverick.changeState(new ArmoredARollState());
 		}
 	}
@@ -508,11 +600,11 @@ public class ArmoredARollEnterState : ArmadilloMState {
 
 public class ArmoredARollState : ArmadilloMState {
 	public Point rollDir;
-	const float rollSpeed = 300;
 	public int bounceCount;
-	float rollDirTime;
-	const float jumpPower = 350;
-	float jumpHeldTime;
+	public float rollDirTime;
+	public float jumpHeldTime;
+	public float rollSpeed = 4 * 60;
+	public float jumpPower = 4.25f * 60;
 
 	public ArmoredARollState() : base("roll") {
 		aiAttackCtrl = true;
@@ -520,7 +612,6 @@ public class ArmoredARollState : ArmadilloMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		if (input.isPressed(Control.Dash, player)) {
 			maverick.changeState(new ArmoredARollExitState());
@@ -529,7 +620,7 @@ public class ArmoredARollState : ArmadilloMState {
 
 		if (input.isPressed(Control.Jump, player) && maverick.grounded) {
 			jumpHeldTime = Global.spf;
-			maverick.vel.y = -250;
+			maverick.vel.y = -jumpPower;
 		}
 
 		if (jumpHeldTime > 0) {
@@ -537,7 +628,7 @@ public class ArmoredARollState : ArmadilloMState {
 				jumpHeldTime = 0;
 			} else {
 				jumpHeldTime += Global.spf;
-				maverick.vel.y = -250;
+				maverick.vel.y =  -jumpPower;
 				if (jumpHeldTime > 0.25f) {
 					jumpHeldTime = 0;
 				}
@@ -565,7 +656,7 @@ public class ArmoredARollState : ArmadilloMState {
 					// maverick.vel.y = 0;
 					if (input.isHeld(Control.Jump, player) && maverick.vel.y <= 0) {
 						jumpHeldTime = Global.spf;
-						maverick.vel.y = -250;
+						maverick.vel.y = -jumpPower;
 					}
 				} else {
 					newRollDir = new Point(maverick.xDir, 0).normalize();
@@ -595,7 +686,8 @@ public class ArmoredARollState : ArmadilloMState {
 
 		if (stopBouncing || 
 			maverick.ammo <= 0 ||
-			maverick.controlMode is MaverickModeId.Summoner or MaverickModeId.Striker && stateTime > 0.8f
+			maverick.controlMode is MaverickModeId.Summoner or MaverickModeId.Striker &&
+			stateTime > 0.8f
 		) {
 			maverick.changeState(new ArmoredARollExitState());
 		}
@@ -604,6 +696,10 @@ public class ArmoredARollState : ArmadilloMState {
 	public override void onEnter(MaverickState oldState) {
 		base.onEnter(oldState);
 		rollDir = new Point(maverick.xDir, 0);
+		if (dillo.armorless) {
+			rollSpeed = 5 * 60;
+			jumpPower = 4.75f * 60;
+		}
 	}
 
 	public override void onExit(MaverickState newState) {
@@ -614,6 +710,7 @@ public class ArmoredARollState : ArmadilloMState {
 public class ArmoredARollExitState : ArmadilloMState {
 	public ArmoredARollExitState() : base("roll_exit") {
 		aiAttackCtrl = true;
+		airMove = true;
 	}
 
 	public override void onEnter(MaverickState oldState) {
@@ -628,15 +725,70 @@ public class ArmoredARollExitState : ArmadilloMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
-		maverick.stopCeiling();
 		if (maverick.vel.y > 0) {
 			maverick.frameSpeed = 1;
 		}
 		if (maverick.grounded) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 }
+
+
+public class ArmoredAArmorRestoreState : ArmadilloMState {
+	public bool restored;
+	public bool effectPlayed;
+
+	public ArmoredAArmorRestoreState() : base("taunt") {
+		invincible = true;
+	}
+
+	public override void update() {
+		base.update();
+
+		if (stateFrame >= 2 && !effectPlayed) {
+			effectPlayed = true;
+			new Anim(
+				maverick.pos.addxy(0, -16), "rolling_shield_charge_flash",
+				maverick.xDir, player.getNextActorNetId(), true, sendRpc: true
+			);
+		}
+
+		if (maverick.frameIndex >= 3 && !restored) {
+			restored = true;
+			dillo.playSound("ching", sendRpc: true);
+			dillo.addRenderEffect(RenderEffectType.ChargeBlue, 0, 3);
+			dillo.restoreArmor();
+		}
+		if (maverick.isAnimOver()) {
+			maverick.changeToIdleOrFall();
+		}
+	}
+
+	public override void onExit(MaverickState newState) {
+		base.onExit(newState);
+	}
+}
 #endregion
+
+public class ArmoredArmadilloWeapon : MaverickWeapon {
+	public static ArmoredArmadilloWeapon netWeapon = new();
+
+	public ArmoredArmadilloWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.ArmoredArmadillo;
+		weaponSlotIndex = 68;
+		displayName = "Armored Armadillo";
+	}
+	
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new ArmoredArmadillo(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

@@ -13,16 +13,17 @@ public class ChillPenguin : Maverick {
 	public ChillPSlideWeapon slideWeapon = new();
 
 	public ChillPenguin(
-		Player player, Point destPos, int xDir,
-		ushort? netId, bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, destPos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
-			{ typeof(ChillPIceBlowState), new(2 * 60, false, true) },
+			{ typeof(ChillPIceBlowState), new(60, false, true) },
 			{ typeof(ChillPSlideState), new(30, false, true) },
 			{ typeof(ChillPBlizzardState), new(3 * 60) },
-			{ typeof(MShoot), new(45, true) }
+			{ typeof(MShoot), new(30, true) }
 		};
 		spriteToCollider["slide"] = getDashCollider();
 
@@ -32,53 +33,69 @@ public class ChillPenguin : Maverick {
 		weakWeaponId = WeaponIds.FireWave;
 		weakMaverickWeaponId = WeaponIds.FlameMammoth;
 
-		netActorCreateId = NetActorCreateId.ChillPenguin;
-		netOwner = player;
+		cActorId = CActorIds.SigmaChillPenguin;
 		if (sendRpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
 		armorClass = ArmorClass.Light;
 	}
 
-	public override void update() {
-		base.update();
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MTaunt && input.isHeld(Control.Taunt, player)) {
-				if (input.isPressed(Control.Down, player) || input.isPressed(Control.Up, player)) {
-					player.removeOwnedIceStatues();
-				} else if (input.isPressed(Control.Left, player) || input.isPressed(Control.Right, player)) {
-					if (player.iceStatues.Count <= 1) {
-						player.removeOwnedIceStatues();
+	[RpcCreateActor(CActorIds.SigmaChillPenguin)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new ChillPenguin(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
+	//public override void update() {
+		//base.update();
+		// Yeah... not much to do here.
+	//}
+
+	public override bool attackCtrl() {
+		if (state is MTaunt && input.isHeld(Control.Taunt, player)) {
+			if (input.isPressed(Control.Down, player) || input.isPressed(Control.Up, player)) {
+				//player.removeOwnedIceStatues();
+			} else if (input.isPressed(Control.Left, player) || input.isPressed(Control.Right, player)) {
+				if (player.iceStatues.Count <= 1) {
+					//player.removeOwnedIceStatues();
+				} else {
+					var sortedStatues = player.iceStatues.OrderBy(ic => ic.pos.x).ToList();
+					var leftStatue = sortedStatues[0];
+					var rightStatue = sortedStatues[1];
+					if (input.isPressed(Control.Left, player)) {
+						leftStatue.destroySelf();
 					} else {
-						var sortedStatues = player.iceStatues.OrderBy(ic => ic.pos.x).ToList();
-						var leftStatue = sortedStatues[0];
-						var rightStatue = sortedStatues[1];
-						if (input.isPressed(Control.Left, player)) {
-							leftStatue.destroySelf();
-						} else {
-							rightStatue.destroySelf();
-						}
-					}
-				}
-			}
-			if (state is MIdle or MRun or MLand) {
-				if (shootPressed()) {
-					changeState(getShootState(false));
-				} else if (specialPressed()) {
-					changeState(new ChillPIceBlowState());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new ChillPSlideState());
-				}
-			} else if (state is MJump || state is MFall) {
-				if (input.isHeld(Control.Special1, player)) {
-					var hit = Global.level.checkTerrainCollisionOnce(this, 0, -ChillPBlizzardState.switchSpriteHeight - 5);
-					if (vel.y < 0 && hit?.gameObject is Wall wall && !wall.topWall) {
-						changeState(new ChillPBlizzardState(false));
+						rightStatue.destroySelf();
 					}
 				}
 			}
 		}
+		if (!grounded) {
+			if (input.isHeld(Control.Special1, player)) {
+				CollideData? hit = Global.level.checkTerrainCollisionOnce(
+					this, 0, -ChillPBlizzardState.switchSpriteHeight - 10
+				);
+				if (vel.y < 0 && hit?.gameObject is Wall wall && !wall.topWall) {
+					changeState(new ChillPBlizzardState(false));
+					return true;
+				}
+			}
+		}
+		if (shootPressed()) {
+			changeState(getShootState(false));
+			return true;
+		}
+		if (specialPressed() && (grounded || !input.isHeld(Control.Up, player))) {
+			changeState(new ChillPIceBlowState());
+			return true;
+		}
+		if (input.isPressed(Control.Dash, player)) {
+			changeState(new ChillPSlideState());
+			return true;
+		}
+		return base.attackCtrl();
 	}
 
 	public override string getMaverickPrefix() {
@@ -91,7 +108,7 @@ public class ChillPenguin : Maverick {
 				pos, xDir, this, player,
 				input.isHeld(Control.Down, player) ? 1 : 0, player.getNextActorNetId(), rpc: true
 			);
-		}, "");
+		}, "shotgunIce");
 		if (isAI) {
 			mshoot.consecutiveData = new MaverickStateConsecutiveData(0, 4, 0.5f);
 		}
@@ -377,21 +394,6 @@ public class ChillPIceStatueProj : Projectile, IDamagable {
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return owner.alliance != damagerAlliance;
 	}
-
-	public bool isInvincible(Player attacker, int? projId) {
-		return false;
-	}
-
-	public bool canBeHealed(int healerAlliance) {
-		return false;
-	}
-
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-	}
-
-	public bool isPlayableDamagable() {
-		return false;
-	}
 }
 
 public class ChillPBlizzardProj : Projectile {
@@ -512,7 +514,7 @@ public class ChillPIceBlowState : PenguinMState {
 		}
 
 		if (maverick.sprite.loopCount > 12) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 
@@ -626,9 +628,9 @@ public class ChillPSlideState : PenguinMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
-		if (!maverick.isAnimOver()) return;
-
+		if (!maverick.isAnimOver()) {
+			return;
+		}
 		if (!soundOnce) {
 			soundOnce = true;
 			maverick.playSound("chillpSlide", sendRpc: true);
@@ -662,7 +664,7 @@ public class ChillPSlideState : PenguinMState {
 			float perc = 1 - ((slideTime - timeBeforeSlow) / slowTime);
 			slideSpeed = 300 * perc;
 			if (slideSpeed <= 1) {
-				maverick.changeState(new MIdle());
+				maverick.changeToIdleOrFall();
 			}
 		}
 	}
@@ -681,12 +683,11 @@ public class ChillPBurnState : PenguinMState {
 
 	public override void update() {
 		base.update();
-		if (player == null) return;
 
 		maverick.move(pushDir);
 
 		if (stateTime > 0.5f) {
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 		}
 	}
 
@@ -699,3 +700,24 @@ public class ChillPBurnState : PenguinMState {
 }
 
 #endregion
+
+public class ChillPenguinWeapon : MaverickWeapon {
+	public static ChillPenguinWeapon netWeapon = new();
+
+	public ChillPenguinWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.ChillPenguin;
+		weaponSlotIndex = 66;
+		displayName = "Chill Penguin";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new ChillPenguin(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

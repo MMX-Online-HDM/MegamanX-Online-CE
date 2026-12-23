@@ -21,7 +21,10 @@ public class VileMissile : Weapon {
 		weaponSlotIndex = 42;
 		killFeedIndex = 17;
 	}
+
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
 }
+
 public class ElectricShock : VileMissile {
 	public static ElectricShock netWeapon = new();
 	public ElectricShock() : base() {
@@ -45,22 +48,23 @@ public class ElectricShock : VileMissile {
 		}
 	}
 	public override void shoot(Character character, int[] args) {
-		if (character is not Vile vava) return;
-		vava.setVileShootTime(this);
-		vava.tryUseVileAmmo(vileAmmoUsage);
-		Point shootVel = vava.getVileShootVel(true);
-		if (vava.getShootXDir() == -1) shootVel = new Point(shootVel.x * vava.getShootXDir(), shootVel.y);
-		bool isMK2 = false;
-		isMK2 = vava.isVileMK2;
+		if (character is not Vile vile) {
+			return;
+		}
+		vile.setVileShootTime(this);
+		Point shootVel = vile.getVileShootVel(true);
+		if (vile.getShootXDir() == -1) shootVel = new Point(shootVel.x * vile.getShootXDir(), shootVel.y);
 		Point shootPos;
-		if (isMK2) {
-			shootPos = vava.getVileMK2StunShotPos();
+		if (!vile.isVileMK1) {
+			shootPos = vile.getVileMK2StunShotPos();
+		} else if (vile.charState is InRideArmor) {
+			shootPos = vile.getFirstPOIOrDefault();
 		} else {
-			shootPos = vava.setCannonAim(new Point(shootVel.x, shootVel.y));
+			shootPos = vile.setCannonAim(new Point(shootVel.x, shootVel.y));
 		}
 
 		int xDir = character.getShootXDir();
-		if (isMK2) {
+		if (vile.isVileMK2 || vile.isExForm) {
 			character.playSound("mk2stunshot", sendRpc: true);
 			new Anim(shootPos, "dust", 1, character.player.getNextActorNetId(), true, true);
 			new VileMK2StunShotProj(
@@ -91,7 +95,6 @@ public class VileMK2StunShot : VileMissile {
 	public override void shoot(Character character, int[] args) {
 		if (character is not Vile vava) return;
 		vava.setVileShootTime(this);
-		vava.tryUseVileAmmo(vileAmmoUsage);
 	}
 }
 public class HumerusCrush : VileMissile {
@@ -111,24 +114,28 @@ public class HumerusCrush : VileMissile {
 	public override void vileShoot(Vile vile) {
 		if (shootCooldown > 0) return;
 		if (vile.energy.ammo < vileAmmoUsage) return;
-		vile.changeState(new MissileAttack(this), true);
 		if (vile.charState is InRideArmor) {
 			shoot(vile, []);
+		} else {
+			vile.changeState(new MissileAttack(this), true);
 		}
 	}
 	public override void shoot(Character character, int[] args) {
-		if (character is not Vile vava) return;
-		vava.setVileShootTime(this);
-		vava.tryUseVileAmmo(vileAmmoUsage);
-		character.playSound("vileMissile", sendRpc: true);
-		Point shootVel = vava.getVileShootVel(false);
-		Point shootPos;
-		if (vava.isVileMK2 || vava.isVileMK5) {
-			shootPos = vava.getVileMK2StunShotPos();
-		} else {
-			shootPos = vava.setCannonAim(new Point(shootVel.x, shootVel.y));
+		if (character is not Vile vile) {
+			return;
 		}
-		if (vava.getShootXDir() == -1) shootVel = new Point(shootVel.x * vava.getShootXDir(), shootVel.y);
+		vile.setVileShootTime(this);
+		character.playSound("vileMissile", sendRpc: true);
+		Point shootVel = vile.getVileShootVel(false);
+		Point shootPos;
+		if (vile.isVileMK2 || vile.isVileMK5) {
+			shootPos = vile.getVileMK2StunShotPos();
+		} else if (vile.charState is InRideArmor) {
+			shootPos = vile.getFirstPOIOrDefault();
+		} else {
+			shootPos = vile.setCannonAim(new Point(shootVel.x, shootVel.y));
+		}
+		if (vile.getShootXDir() == -1) shootVel = new Point(shootVel.x * vile.getShootXDir(), shootVel.y);
 		int xDir = character.getShootXDir();
 		new VileMissileProj(
 			shootPos, xDir, 1, MathF.Round(shootVel.byteAngle), "missile_hc_proj",
@@ -161,18 +168,21 @@ public class PopcornDemon : VileMissile {
 		}
 	}
 	public override void shoot(Character character, int[] args) {
-		if (character is not Vile vava) return;
-		vava.setVileShootTime(this);
-		vava.tryUseVileAmmo(vileAmmoUsage);
-		character.playSound("vileMissile", sendRpc: true);
-		Point shootVel = vava.getVileShootVel(false);
-		Point shootPos;
-		if (vava.isVileMK2 || vava.isVileMK5) {
-			shootPos = vava.getVileMK2StunShotPos();
-		} else {
-			shootPos = vava.setCannonAim(new Point(shootVel.x, shootVel.y));
+		if (character is not Vile vile) {
+			return;
 		}
-		if (vava.getShootXDir() == -1) shootVel = new Point(shootVel.x * vava.getShootXDir(), shootVel.y);
+		vile.setVileShootTime(this);
+		character.playSound("vileMissile", sendRpc: true);
+		Point shootVel = vile.getVileShootVel(false);
+		Point shootPos;
+		if (vile.isVileMK2 || vile.isVileMK5) {
+			shootPos = vile.getVileMK2StunShotPos();
+		} else if (vile.charState is InRideArmor) {
+			shootPos = vile.getFirstPOIOrDefault();
+		} else {
+			shootPos = vile.setCannonAim(new Point(shootVel.x, shootVel.y));
+		}
+		if (vile.getShootXDir() == -1) shootVel = new Point(shootVel.x * vile.getShootXDir(), shootVel.y);
 		int xDir = character.getShootXDir();
 		new VileMissileProj(
 			shootPos, xDir, 2, MathF.Round(shootVel.byteAngle), "missile_pd_proj",
@@ -208,6 +218,7 @@ public class MissileAttack : VileState {
 		character.turnToInput(player.input, player);
 		if (character.sprite.frameIndex >= shootFrame && !shot) {
 			shot = true;
+			vile.tryUseVileAmmo(weapon.vileAmmoUsage);
 			weapon.shoot(vile, []);
 		}
 		if (character.isAnimOver() || character.loopCount >= 1) {
@@ -222,7 +233,6 @@ public class MissileAttack : VileState {
 			sprite = "cannon_air";
 			character.changeSpriteFromName(sprite, true);
 			character.useGravity = false;
-			character.vel = new Point();
 		}
 	}
 	public override void onExit(CharState? newState) {

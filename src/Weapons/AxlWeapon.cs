@@ -179,8 +179,7 @@ public class AxlWeapon : Weapon {
 
 					if (lastAmmoUsage > 0) {
 						float maxAmmo = player.axlBulletTypeAmmo[type];
-						maxAmmo = Helpers.clampMin0(maxAmmo - 1);
-						player.axlBulletTypeAmmo[type] = maxAmmo;
+						player.axlBulletTypeAmmo[type] = Helpers.clampMin0(maxAmmo - 1);
 						if (maxAmmo <= 0) canAddAmmo = false;
 					}
 				}
@@ -203,9 +202,8 @@ public class AxlWeapon : Weapon {
 						lastAmmoUsage = axl.ammoUsages.Pop();
 					}
 					if (lastAmmoUsage > 0) {
-						float maxAmmo = player.axlBulletTypeAmmo[type];
-						maxAmmo = Helpers.clampMin0(maxAmmo - 1);
-						player.axlBulletTypeAmmo[type] = maxAmmo;
+						float maxAmmo = ammo + player.axlBulletTypeAmmo[type];
+						player.axlBulletTypeAmmo[type] = Helpers.clampMin0(maxAmmo - 1);
 						if (maxAmmo <= 0) canAddAmmo = false;
 					}
 				}

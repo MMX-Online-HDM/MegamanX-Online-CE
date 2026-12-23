@@ -133,19 +133,25 @@ public class UpgradeMenu : IMainMenu {
 						chara.heartTanks++;
 						decimal currentMaxHp = chara.maxHealth;
 						chara.maxHealth = chara.getMaxHealth();
-						chara.addHealth(MathInt.Ceiling(chara.maxHealth - currentMaxHp));
+						chara.addHealth(MathInt.Ceiling(chara.maxHealth - currentMaxHp), false);
 					} else {
 						mainPlayer.maxHealth = mainPlayer.getMaxHealth();
 					}
-					/*
-					if (mainPlayer.character?.vileStartRideArmor != null) {
-						mainPlayer.character.vileStartRideArmor.addHealth(mainPlayer.getHeartTankModifier());
+					if (mainPlayer.character.linkedRideArmor != null) {
+						mainPlayer.character.linkedRideArmor.health += 1;
+						mainPlayer.character.linkedRideArmor.maxHealth += 1;
+					} else if (mainPlayer.lastLinkedRide != null) {
+						mainPlayer.lastLinkedRide.health += 1;
+						mainPlayer.lastLinkedRide.maxHealth += 1;
 					}
-					else if (mainPlayer?.currentMaverick != null) {
-						mainPlayer.currentMaverick.addHealth(mainPlayer.getHeartTankModifier(), false);
-						mainPlayer.currentMaverick.maxHealth += mainPlayer.getHeartTankModifier();
+					if (mainPlayer.currentMaverick != null &&
+						mainPlayer.currentMaverick.trueControlMode == MaverickModeId.TagTeam
+					) {
+						Maverick mv = mainPlayer.currentMaverick;
+						float currentMaxHp = mv.maxHealth;
+						mv.maxHealth = mainPlayer.getMaverickMaxHp(MaverickModeId.TagTeam);
+						mv.addHealth(MathInt.Ceiling(mv.maxHealth - currentMaxHp), false);
 					}
-					*/
 				}
 			} else if (selectArrowPosY >= 1) {
 				if (mainPlayer.subtanks.Count < selectArrowPosY && mainPlayer.currency >= getSubTankCost()) {

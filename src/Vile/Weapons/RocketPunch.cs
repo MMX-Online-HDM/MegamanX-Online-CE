@@ -282,7 +282,7 @@ public class GoGetterRightProj : Projectile {
 			}
 		}
 
-		if (!reversed && !owner.input.isHeld(Control.Special1, owner)) {
+		if (time >= 0.25f && !reversed && !owner.input.isHeld(Control.Special1, owner)) {
 			reversed = true;
 			vel.x = 500 * -xDir;
 		}

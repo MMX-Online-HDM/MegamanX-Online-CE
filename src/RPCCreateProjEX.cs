@@ -1,5 +1,8 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Reflection;
 
 namespace MMXOnline;
 
@@ -30,7 +33,6 @@ public partial class RPCCreateProj : RPC {
 		{ (int)ProjIds.Sting, StingProj.rpcInvoke },
 		{ (int)ProjIds.StingDiag, StingProj.rpcInvoke },
 		{ (int)ProjIds.RollingShield, RollingShieldProj.rpcInvoke },
-		{ (int)ProjIds.RollingShieldCharged, RollingShieldProjCharged.rpcInvoke },
 		{ (int)ProjIds.FireWave, FireWaveProj.rpcInvoke },
 		{ (int)ProjIds.FireWaveChargedStart, FireWaveProjChargedStart.rpcInvoke },
 		{ (int)ProjIds.FireWaveCharged, FireWaveProjCharged.rpcInvoke },
@@ -85,7 +87,6 @@ public partial class RPCCreateProj : RPC {
 		{ (int)ProjIds.SpinningBlade, SpinningBladeProj.rpcInvoke },
 		{ (int)ProjIds.SpinningBladeCharged, SpinningBladeProjCharged.rpcInvoke },
 		{ (int)ProjIds.RaySplasher, RaySplasherProj.rpcInvoke },
-		{ (int)ProjIds.RaySplasherChargedProj, RaySplasherTurretProj.rpcInvoke },
 		{ (int)ProjIds.GravityWell, GravityWellProj.rpcInvoke },
 		{ (int)ProjIds.GravityWellCharged, GravityWellProjCharged.rpcInvoke },
 		{ (int)ProjIds.FrostShield, FrostShieldProj.rpcInvoke },
@@ -142,7 +143,8 @@ public partial class RPCCreateProj : RPC {
 		{ (int)ProjIds.DistanceNeedler, VulcanDistanceNeedler.rpcInvoke },
 		{ (int)ProjIds.BuckshotDance, VulcanBuckshotDance.rpcInvoke },
 		{ (int)ProjIds.HexaInvolute, HexaInvoluteProj.rpcInvoke },
-
+		{ (int)ProjIds.GoliathTrap1, GoliathTrapProj.rpcInvoke },
+		{ (int)ProjIds.GoliathTrap2, GoliathTrapProj2.rpcInvoke },
 		// Zero
 		{ (int)ProjIds.SuiretsusanProj, SuiretsusenProj.rpcInvoke },
 		{ (int)ProjIds.TBreakerProj, TBreakerProj.rpcInvoke },
@@ -298,3 +300,58 @@ public struct ProjParameters {
 }
 
 public delegate Projectile ProjCreate(ProjParameters arg);
+
+[AttributeUsage(AttributeTargets.Method)]
+public class RPCCreateProjAttribute : Attribute {
+	public int[] projIds;
+
+	public RPCCreateProjAttribute(params int[] projIds) {
+		this.projIds = projIds;
+	}
+	public RPCCreateProjAttribute(params ProjIds[] projIds) {
+		this.projIds = projIds.Cast<int>().ToArray();
+	}
+
+	public static void populateInvokeList(bool isFirstLoad = false) {
+		// Local Invoke array.
+		MethodInfo[] invokeFields = (
+			// Get the current exe/dll data.
+			Assembly.GetExecutingAssembly()
+			// Get every single class inside the program.
+			.GetTypes()
+			// Select all public static stuff in the program.
+			.SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Static))
+			// Select now those marked with [RPCCreateProj].
+			.Where(f => f.IsDefined(typeof(RPCCreateProjAttribute), false))
+			// Put all that thing in a array.
+			.ToArray()
+		);
+
+		// Work with the function the array now.
+		foreach (MethodInfo data in invokeFields) {
+			// Get main attrib. Usually this should always exist.
+			// We error check anyway in case something very off goes on.
+			RPCCreateProjAttribute? attrib = data.GetCustomAttribute<RPCCreateProjAttribute>();
+			if (attrib == null) {
+				throw new Exception($"Error parsing CreateProj attrib on {data}");
+			}
+			// Get function.
+			// This can be the wrong function so we check that.
+			ProjCreate? value = data.CreateDelegate<ProjCreate>();
+			if (value == null) {
+				throw new Exception($"Error parsing CreateProj function on {attrib.projIds[0]}");
+			}
+			// Iterate each projId.
+			foreach (int projId in attrib.projIds) {
+				// Avoid duplicates.
+				if (RPCCreateProj.functs.ContainsKey(projId) && isFirstLoad) {
+					throw new Exception($"Error on CreateProj attrib, {projId} already exists.");
+				} else {
+					RPCCreateProj.functs.Remove(projId);
+				}
+				// Add to main list.
+				RPCCreateProj.functs.Add(projId, value);
+			}
+		}
+	}
+}

@@ -8,9 +8,11 @@ public class BlizzardBuffalo : Maverick {
 	public static Weapon netWeapon = new Weapon(WeaponIds.BBuffaloGeneric, 151);
 
 	public BlizzardBuffalo(
-		Player player, Point pos, int xDir, ushort? netId, bool ownedByLocalPlayer, bool sendRpc = false
+		Actor owner, Point pos, int xDir,
+		ushort? netId, Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true
 	) : base(
-		player, pos, xDir, netId, ownedByLocalPlayer
+		owner, pos, xDir, netId, altPlayer, overrideState, addToLevel
 	) {
 		stateCooldowns = new() {
 			{ typeof(MShoot), new(45, true) },
@@ -27,10 +29,9 @@ public class BlizzardBuffalo : Maverick {
 		weakWeaponId = WeaponIds.ParasiticBomb;
 		weakMaverickWeaponId = WeaponIds.BlastHornet;
 
-		netActorCreateId = NetActorCreateId.BlizzardBuffalo;
-		netOwner = player;
+		cActorId = CActorIds.SigmaBlizzardBuffalo;
 		if (sendRpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, player.character, getSerialExtra());
 		}
 
 		armorClass = ArmorClass.Heavy;
@@ -38,20 +39,36 @@ public class BlizzardBuffalo : Maverick {
 		gameMavs = GameMavs.X3;
 	}
 
+	[RpcCreateActor(CActorIds.SigmaBlizzardBuffalo)]
+	public static Actor rpcInvoke(ActorRpcParameters arg) {
+		return new BlizzardBuffalo(
+			arg.owner, arg.pos, arg.xDir, arg.netId
+		);
+	}
+
 	public override void update() {
 		base.update();
-		if (aiBehavior == MaverickAIBehavior.Control) {
-			if (state is MIdle or MRun or MLand) {
-				if (input.isPressed(Control.Shoot, player)) {
-					changeState(getShootState(false));
-				} else if (input.isPressed(Control.Special1, player)) {
-					changeState(new BBuffaloShootBeamState());
-				} else if (input.isPressed(Control.Dash, player)) {
-					changeState(new BBuffaloDashState());
-				}
-			} else if (state is MJump || state is MFall) {
-			}
+		// Nothing here either.
+	}
+
+	public override bool normalCtrl() {
+		if (input.isPressed(Control.Dash, player)) {
+			changeState(new BBuffaloDashState());
+			return true;
 		}
+		return base.normalCtrl();
+	}
+
+	public override bool attackCtrl() {
+		if (input.isPressed(Control.Shoot, player)) {
+			changeState(getShootState(false));
+			return true;
+		}
+		if (input.isPressed(Control.Special1, player)) {
+			changeState(new BBuffaloShootBeamState());
+			return true;
+		}
+		return base.attackCtrl();
 	}
 
 	public override float getRunSpeed() {
@@ -64,7 +81,7 @@ public class BlizzardBuffalo : Maverick {
 
 	public override MaverickState[] strikerStates() {
 		return [
-			new BBuffaloShootAI(isStriker: true),
+			new BBuffaloShootAI(true),
 			new BBuffaloShootBeamState(),
 			new BBuffaloDashState(),
 		];
@@ -326,10 +343,6 @@ public class BBuffaloIceProjGround : Projectile, IDamagable {
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return damagerAlliance != owner.alliance;
 	}
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) { }
-	public bool canBeHealed(int healerAlliance) => false;
-	public bool isInvincible(Player attacker, int? projId) => false;
-	public bool isPlayableDamagable() => false;
 
 	public override void onDestroy() {
 		base.onDestroy();
@@ -517,36 +530,47 @@ public class BBuffaloShootBeamState : BuffaloMState {
 }
 
 public class BBuffaloDashState : BuffaloMState {
+	public bool onceGrounded;
 	float dustTime;
 	Character? victim;
+
 	public BBuffaloDashState() : base("dash", "dash_start") {
+		canJump = true;
 	}
 
 	public override void update() {
 		base.update();
 
-		if (inTransition()) return;
-
+		if (maverick.grounded) {
+			onceGrounded = true;
+		}
+		if (inTransition()) {
+			return;
+		}
 		Helpers.decrementTime(ref dustTime);
-		if (dustTime == 0) {
-			new Anim(maverick.pos.addxy(-maverick.xDir * 30, 0), "dust", maverick.xDir, null, true) { vel = new Point(0, -25) };
+		if (dustTime == 0 && maverick.grounded) {
+			new Anim(maverick.pos.addxy(
+				-maverick.xDir * 30, 0), "dust", maverick.xDir, null, true
+			) {
+				vel = new Point(0, -25)
+			};
 			dustTime = 0.1f;
 		}
 
 		if (!player.ownedByLocalPlayer) return;
 
 		var move = new Point(150 * maverick.xDir, 0);
-
-		var hitGround = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 5, 20);
-		if (hitGround == null) {
-			maverick.changeToIdleOrFall();
-			return;
+		if (onceGrounded) {
+			var hitGround = Global.level.checkTerrainCollisionOnce(maverick, move.x * Global.spf * 5, 20);
+			if (hitGround == null) {
+				maverick.changeToIdleOrFall();
+				return;
+			}
 		}
-
 		var hitWall = Global.level.checkTerrainCollisionOnce(maverick, maverick.xDir * 20, -5);
 		if (hitWall?.isSideWallHit() == true) {
 			crashAndDamage();
-			maverick.changeState(new MIdle());
+			maverick.changeToIdleOrFall();
 			return;
 		}
 
@@ -822,3 +846,24 @@ public class BBuffaloIceProjAIStriker : Projectile {
 	}
 }
 #endregion
+
+public class BlizzardBuffaloWeapon : MaverickWeapon {
+	public static BlizzardBuffaloWeapon netWeapon = new();
+
+	public BlizzardBuffaloWeapon(Player? player = null, int controlMode = 0) : base(player, controlMode) {
+		index = (int)WeaponIds.BlizzardBuffalo;
+		weaponSlotIndex = 84;
+		displayName = "Blizzard Buffalo";
+	}
+
+	public override Maverick summonMV(
+		Actor owner, Point pos, int xDir, ushort? netId,
+		Player? altPlayer = null, bool sendRpc = false,
+		MaverickState? overrideState = null, bool addToLevel = true,
+		byte[]? extraArgs = null
+	) {
+		return new BlizzardBuffalo(
+			owner, pos, xDir, netId, altPlayer, sendRpc, overrideState, addToLevel
+		);
+	}
+}

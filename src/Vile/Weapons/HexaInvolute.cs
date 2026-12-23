@@ -22,7 +22,6 @@ public class HexaInvoluteState : VileState {
 
 	public HexaInvoluteState() : base("super") {
 		superArmor = true;
-		pushImmune = true;
 		invincible = true;
 		useGravity = false;
 	}

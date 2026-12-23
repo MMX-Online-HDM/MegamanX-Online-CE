@@ -62,7 +62,6 @@ public class VileWeaponSystem : Weapon {
 
 
 		// Populate unique weapon list.
-		int i = 0;
 		foreach (Weapon?[] weaponArray in iterationArray) {
 			foreach (Weapon? weapon in weaponArray) {
 				if (weapon != null) {
@@ -79,7 +78,7 @@ public class VileWeaponSystem : Weapon {
 		// Fixed slot weapons.
 		chargeWeapon = extraWeapons[0];
 		rideWeapon = extraWeapons[1];
-		rideGrenade = extraWeapons[1];
+		rideGrenade = extraWeapons[2];
 
 		// Generic weapon stuff.
 		index = (int)WeaponIds.VileWeaponSystem;
@@ -132,10 +131,10 @@ public class VileWeaponSystem : Weapon {
 		bool[] helds = new bool[3];
 		// We check if is pressed, if so we set it to max buffer time.
 		for (int i = 0; i < keys.Length; i++) {
-			helds[i] = vile.player.input.isHeld(keys[i], vile.player) || bufferedInputs[keys[i]] > 0;
-			if (helds[i]) {
+			if (vile.player.input.isPressed(keys[i], vile.player)) {
 				bufferedInputs[keys[i]] = bufferTime;
 			}
+			helds[i] = vile.player.input.isHeld(keys[i], vile.player) || bufferedInputs[keys[i]] > 0;
 		}
 		if (helds[0]) {
 			if (tartgetSlot.shoot.weaponSystemShoot(vile, keys[0])) {

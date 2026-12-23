@@ -39,6 +39,7 @@ public class WolfSigmaHeadState : CharState {
 		base.onEnter(oldState);
 		sigma = character as WolfSigma;
 		character.invulnTime = 0.5f;
+		character.maxInvulnTime = character.invulnTime;
 		character.stopMovingS();
 		startPos = character.pos;
 	}
@@ -128,8 +129,12 @@ public class WolfSigmaHead : Actor, IDamagable {
 		}
 	}
 
-	public WolfSigmaHead(Point pos, Player player, ushort netId, bool ownedByLocalPlayer, bool rpc = false) :
-		base("sigma_wolf_head", pos, netId, ownedByLocalPlayer, false) {
+	public WolfSigmaHead(
+		Point pos, Player player, ushort netId, bool ownedByLocalPlayer, bool rpc = false
+	) : base(
+		"sigma_wolf_head", pos, netId, ownedByLocalPlayer, false
+	) {
+		cleanUpOnPlayerLeave = true;
 		useGravity = false;
 		this.owner = player;
 		xDir = 1;
@@ -139,9 +144,9 @@ public class WolfSigmaHead : Actor, IDamagable {
 		frameIndex = 0;
 
 		netOwner = player;
-		netActorCreateId = NetActorCreateId.WolfSigmaHead;
+		cActorId = CActorIds.WolfSigmaHead;
 		if (rpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, null, getSerialExtra());
 		}
 	}
 
@@ -258,17 +263,6 @@ public class WolfSigmaHead : Actor, IDamagable {
 		return owner.alliance != damagerAlliance;
 	}
 
-	public bool isInvincible(Player attacker, int? projId) {
-		return true;
-	}
-
-	public bool canBeHealed(int healerAlliance) {
-		return false;
-	}
-
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-	}
-
 	public override void render(float x, float y) {
 		base.render(x, y);
 		if (!visible) return;
@@ -282,10 +276,6 @@ public class WolfSigmaHead : Actor, IDamagable {
 		if (explodeTime == 0) {
 			explodeTime = Global.spf;
 		}
-	}
-
-	public bool isPlayableDamagable() {
-		return false;
 	}
 }
 
@@ -414,8 +404,12 @@ public class WolfSigmaHand : Actor, IDamagable {
 		}
 	}
 
-	public WolfSigmaHand(Point pos, Player player, bool isLeft, ushort netId, bool ownedByLocalPlayer, bool rpc = false) :
-		base("sigma_wolf_hand", pos, netId, ownedByLocalPlayer, false) {
+	public WolfSigmaHand(
+		Point pos, Player player, bool isLeft, ushort netId, bool ownedByLocalPlayer, bool rpc = false
+	) : base(
+		"sigma_wolf_hand", pos, netId, ownedByLocalPlayer, false
+	) {
+		cleanUpOnPlayerLeave = true;
 		useGravity = false;
 		owner = player;
 		xDir = 1;
@@ -433,12 +427,11 @@ public class WolfSigmaHand : Actor, IDamagable {
 		isPlatform = true;
 		collider.isClimbable = true;
 		collider.wallOnly = false;
-		
 
 		netOwner = player;
-		netActorCreateId = NetActorCreateId.WolfSigmaHand;
+		cActorId = CActorIds.WolfSigmaHand;
 		if (rpc) {
-			createActorRpc(player.id);
+			RPC.createActor.sendRpc(this, player, null, getSerialExtra());
 		}
 	}
 
@@ -637,20 +630,8 @@ public class WolfSigmaHand : Actor, IDamagable {
 
 	public void applyDamage(float damage, Player? owner, Actor? actor, int? weaponIndex, int? projId) {
 	}
-
 	public bool canBeDamaged(int damagerAlliance, int? damagerPlayerId, int? projId) {
 		return owner.alliance != damagerAlliance;
-	}
-
-	public bool isInvincible(Player attacker, int? projId) {
-		return true;
-	}
-
-	public bool canBeHealed(int healerAlliance) {
-		return false;
-	}
-
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
 	}
 
 	public override void render(float x, float y) {
@@ -669,10 +650,6 @@ public class WolfSigmaHand : Actor, IDamagable {
 			DrawWrappers.DrawRect(topLeft.x, topLeft.y, botRight.x, botRight.y, true, Color.Black, 0, ZIndex.HUD - 1, outlineColor: Color.White);
 			DrawWrappers.DrawRect(topLeft.x + 1, topLeft.y + 1, topLeft.x + 1 + width, botRight.y - 1, true, Color.Yellow, 0, ZIndex.HUD - 1);
 		}
-	}
-
-	public bool isPlayableDamagable() {
-		return false;
 	}
 }
 

@@ -34,12 +34,13 @@ public class RideChaser : Actor, IDamagable {
 		this.neutralId = neutralId;
 		useFrameProjs = true;
 		splashable = true;
+		gravityWellable = true;
 
 		Global.level.addGameObject(this);
 
-		netActorCreateId = NetActorCreateId.RideChaser;
+		cActorId = CActorIds.RideChaserCheval;
 		if (sendRpc) {
-			createActorRpc(owner.id);
+			RPC.createActor.sendRpc(this, owner, null, getSerialExtra());
 		}
 	}
 
@@ -559,13 +560,14 @@ public class RideChaser : Actor, IDamagable {
 		return false;
 	}
 
+	
+	public bool canBeHealed() => character == null && health > 0 && health < maxHealth;
 	public bool canBeHealed(int healerAlliance) {
 		if (character == null) return false;
 		return character.player.alliance == healerAlliance && health > 0 && health < maxHealth;
 	}
 
-	public void heal(Player healer, float healAmount, bool allowStacking = true, bool drawHealText = false) {
-		if (!allowStacking && this.healAmount > 0) return;
+	public void heal(Player healer, float healAmount, bool drawHealText = true) {
 		commonHealLogic(healer, healAmount, health, maxHealth, drawHealText);
 		this.healAmount = healAmount;
 	}
@@ -612,27 +614,25 @@ public class RideChaser : Actor, IDamagable {
 	public void creditKill(Player killer, Player assister, int? weaponIndex) {
 		if (killer != null && killer != player) {
 			killer.addKill();
-			if (Global.level.gameMode is TeamDeathMatch) {
-				if (Global.isHost) {
-					if (killer.alliance != player.alliance) {
-						Global.level.gameMode.teamPoints[killer.alliance]++;
-						Global.level.gameMode.syncTeamScores();
-					}
-					Global.level.gameMode.syncTeamScores();
-				}
-			}
+			Global.level.gameMode.reportKill(false, killer, player, true);
+			Global.level.gameMode.reportDeath(false, killer, player, true);
 
 			killer.awardCurrency();
 		}
 
 		if (assister != null && assister != player) {
 			assister.addAssist();
-			assister.addKill();
+			Global.level.gameMode.reportKill(true, assister, player, true);
+			Global.level.gameMode.reportDeath(true, assister, player, true);
+
 			assister.awardCurrency();
 		}
 
 		if (ownedByLocalPlayer) {
 			RPC.creditPlayerKillVehicle.sendRpc(killer, assister, this, weaponIndex);
+		}
+		if (Global.canControlKillscore) {
+			RPC.updatePlayer.sendRpc(player);
 		}
 	}
 

@@ -8,8 +8,8 @@ namespace MMXOnline;
 public class Vile : Character {
 	public const float maxCalldownMechCooldown = 120;
 	public float vulcanLingerTime;
-	public const int callNewMechCost = 5;
-	public const int mk5AltCost = 2;
+	public const int callNewMechCost = 3;
+	public const int exAltCost = 2;
 
 	public float mechBusterCooldown;
 	public bool usedAmmoLastFrame;
@@ -18,11 +18,13 @@ public class Vile : Character {
 	public bool isShootingVulcan => vulcanLingerTime > 0;
 	public bool hasFrozenCastle;
 	public bool hasSpeedDevil;
-	public bool summonedGoliath;
 	public int vileForm;
 	public bool isVileMK1 { get { return vileForm == 0; } }
 	public bool isVileMK2 { get { return vileForm == 1; } }
 	public bool isVileMK5 { get { return vileForm == 2; } }
+	public bool isPuppeteer;
+	public bool isExForm;
+	public float mk2GrabCooldown;
 	public float vileHoverTime;
 	public float vileMaxHoverTime = 6;
 	public const decimal frozenCastlePercent = 0.125m;
@@ -38,6 +40,7 @@ public class Vile : Character {
 	public VileLoadout loadout;
 	public MechMenuWeapon rideMenuWeapon;
 	public VileWeaponSystem weaponSystem;
+	public float pupTetherOffset;
 
 	// When firing missile, you can't shoot cannon until it reaches 0
 	public float aiAttackCooldown;
@@ -57,11 +60,13 @@ public class Vile : Character {
 		if (isWarpIn) {
 			if (mk5VileOverride) {
 				vileForm = 2;
+				isPuppeteer = true;
 			} else if (mk2VileOverride) {
 				vileForm = 1;
 			}
 			if (player.vileFormToRespawnAs == 2 || Global.quickStartVileMK5 == true) {
 				vileForm = 2;
+				isPuppeteer = true;
 			} else if (player.vileFormToRespawnAs == 1 || Global.quickStartVileMK2 == true) {
 				vileForm = 1;
 			}
@@ -182,10 +187,9 @@ public class Vile : Character {
 		Helpers.decrementTime(ref mk2GrabCooldown);
 		rideArmorAttacks();
 		rideLinkPenta();
-		if (isVileMK2) mk2Buffs = true;
 		// GMTODO: Consider a better way here instead of a hard-coded deny list
 		// Gacel: Done, now it uses attackCtrl
-		if (!charState.attackCtrl || charState is VileMK2GrabState) {
+		if (!charState.attackCtrl && charState is not InRideArmor) {
 			chargeLogic(null);
 		} else {
 			chargeLogic(shoot);
@@ -206,17 +210,14 @@ public class Vile : Character {
 		return false;
 	}
 
-	public bool mk2Buffs = false;
-
-	public float mk2GrabCooldown;
-
 	public bool dashGrabSpecial() {
 		if (!player.input.isHeld(Control.Special1, player)) {
 			return false;
 		}
-		if (mk2GrabCooldown > 0) return false;
-
-		if (isDashing && (isVileMK2 || mk2Buffs) &&
+		if (mk2GrabCooldown > 0) {
+			return false;
+		}
+		if (isDashing && (isVileMK2 || isExForm) &&
 			charState is Dash or AirDash { stop: false }
 		) {
 			charState.isGrabbing = true;
@@ -228,32 +229,22 @@ public class Vile : Character {
 	}
 
 	public bool rideArmorAttacks() {
-		bool goliath = rideArmor?.raNum == 4;
-		bool stunShotPressed = player.input.isPressed(Control.Special1, player);
-		bool HeldDown = player.input.isHeld(Control.Down, player);
-		bool goliathShotPressed = (
-			player.input.isPressed(Control.WeaponLeft, player) ||
-			player.input.isPressed(Control.WeaponRight, player)
-		);
-		bool raStates = rideArmor?.rideArmorState is RAIdle or RAJump or RAFall or RADash;
-		if (rideArmor != null && charState is InRideArmor raState && !raState.isHiding) {
-			if (raStates) {
-				if (goliath && Options.main.swapGoliathInputs) {
-					(goliathShotPressed, stunShotPressed) = (stunShotPressed, goliathShotPressed);
-				}
-				Weapon rideWeapon = weaponSystem.rideWeapon;
-				if (stunShotPressed && !HeldDown && rideWeapon.shootCooldown <= 0) {
-					rideWeapon.vileShoot(this);
-				}
-				if (goliathShotPressed) {
-					if (goliath && !rideArmor.isAttacking() && mechBusterCooldown <= 0) {
-						rideArmor.changeState(new RAGoliathShoot(rideArmor.grounded), true);
-						mechBusterCooldown = 60;
-					}
-				}
+		if (player.input.isPressed(Control.Special1, player) &&
+			rideArmor?.state.attackCtrl == true &&
+			charState is InRideArmor raState
+		) {
+			if (!raState.isHiding && weaponSystem.rideWeapon.shootCooldown <= 0 &&
+				tryUseVileAmmo(weaponSystem.rideWeapon.getAmmoUsage(this))
+			) {
+				weaponSystem.rideWeapon.shoot(this, []);
+				weaponSystem.rideWeapon.triggerCooldown();
+			} else if (
+				raState.isHiding && weaponSystem.rideGrenade.shootCooldown <= 0 &&
+				tryUseVileAmmo(weaponSystem.rideGrenade.getAmmoUsage(this))
+			) {
+				weaponSystem.rideGrenade.shoot(this, []);
+				weaponSystem.rideGrenade.triggerCooldown();
 			}
-			player.gridModeHeld = false;
-			player.gridModePos = new Point();
 			return true;
 		}
 		return false;
@@ -283,7 +274,7 @@ public class Vile : Character {
 		return base.normalCtrl();
 	}
 	public void shoot(int chargeLevel) {
-		if (chargeLevel >= 4 && isVileMK5) {
+		if (chargeLevel >= 4 && (isVileMK5 || isExForm)) {
 			changeState(new HexaInvoluteState(), true);
 		} else if (chargeLevel >= 3) {
 			weaponSystem.chargeWeapon.vileShoot(this);
@@ -297,16 +288,20 @@ public class Vile : Character {
 		return player.input.isHeld(Control.Special1, player);
 	}
 
+	public override bool canShootCharge() {
+		return base.canShootCharge() || charState is InRideArmor;
+	}
+
 	public override bool canCharge() {
 		return (
-			!isInvulnerable(true) &&
-			alive && invulnTime == 0 &&
+			invulnTime <= 0 &&
+			!isInvulnerable(true) && alive &&
 			charState is not VileRevive and not Die and not HexaInvoluteState
 		);
 	}
 
 	public override int getMaxChargeLevel() {
-		return isVileMK5 ? 4 : 3;
+		return (isVileMK5 || isExForm) ? 4 : 3;
 	}
 
 	public override bool canShoot() {
@@ -318,21 +313,19 @@ public class Vile : Character {
 
 	public void rideLinkPenta() {
 		//Do not use if dead
-		if (!alive) {
+		if (!alive && !charState.normalCtrl) {
 			rideMenuWeapon.isMenuOpened = false;
 			return;
 		}
 		// Deactivation code.
-		if (isVileMK5 && linkedRideArmor != null &&
+		if (isPuppeteer && linkedRideArmor != null &&
 			player.input.isPressed(Control.Special2, player) &&
 			player.input.isHeld(Control.Down, player)
 		) {
-			if (linkedRideArmor.rideArmorState is RADeactive) {
-				linkedRideArmor.manualDisabled = false;
-				linkedRideArmor.changeState(new RAIdle("ridearmor_activating"), true);
+			if (linkedRideArmor.state is RADeactive) {
+				linkedRideArmor.manualShutdown = false;
 			} else {
-				linkedRideArmor.manualDisabled = true;
-				linkedRideArmor.changeState(new RADeactive(), true);
+				linkedRideArmor.manualShutdown = true;
 				Global.level.gameMode.setHUDErrorMessage(
 					player, "Deactivated Ride Armor.",
 					playSound: false, resetCooldown: true
@@ -340,7 +333,7 @@ public class Vile : Character {
 			}
 		}
 		// Vile V Ride control.
-		if (!isVileMK5 || linkedRideArmor == null) {
+		if (!isPuppeteer || linkedRideArmor == null) {
 			if (player.input.isPressed(Control.Special2, player) &&
 				rideMenuWeapon != null && calldownMechCooldown == 0 &&
 				(!alreadySummonedNewMech || linkedRideArmor != null)
@@ -349,7 +342,7 @@ public class Vile : Character {
 				return;
 			}
 			// Ride Menu
-		} else if (!oldATrans &&
+		} else if (!oldATrans && charState.normalCtrl &&
 			player.input.isPressed(Control.Special2, player) &&
 			!player.input.isHeld(Control.Down, player)
 		) {
@@ -359,37 +352,42 @@ public class Vile : Character {
 		// Menu controls.
 		if (rideMenuWeapon?.isMenuOpened == true) {
 			if (player.input.isPressed(Control.Special1, player) ||
-				player.input.isPressed(Control.WeaponLeft, player)
+				player.input.isPressed(Control.Shoot, player) ||
+				player.input.isPressed(Control.WeaponLeft, player)||
+				player.input.isPressed(Control.WeaponRight, player)
 			) {
 				rideMenuWeapon.isMenuOpened = false;
 			}
 		}
 		// Link code.
-		if (isVileMK5 && linkedRideArmor != null) {
+		if (isPuppeteer && linkedRideArmor != null) {
 			if (canLinkMK5()) {
-				if (linkedRideArmor.character == null) {
-					linkedRideArmor.linkMK5(this);
+				if (linkedRideArmor.pilot == null) {
+					linkedRideArmor.setRemote(this);
 				}
 			} else {
-				if (linkedRideArmor.character != null) {
-					linkedRideArmor.unlinkMK5();
+				if (linkedRideArmor.pilot != null) {
+					linkedRideArmor.disableRemote();
 				}
 			}
 		}
 	}
 	public bool canLinkMK5() {
 		if (linkedRideArmor == null) return false;
-		if (linkedRideArmor.rideArmorState is RADeactive && linkedRideArmor.manualDisabled) return false;
-		if (linkedRideArmor.pos.distanceTo(pos) > Global.screenW * 0.75f) return false;
-		return charState is not Die && charState is not VileRevive && charState is not CallDownMech && charState is not HexaInvoluteState;
+		if (linkedRideArmor.state is RADeactive && linkedRideArmor.manualShutdown) return false;
+		if (linkedRideArmor.pos.distanceTo(pos) > 256) {
+			return false;
+		}
+		return charState is not Die && charState is not VileRevive &&
+			charState is not CallDownMech && charState is not HexaInvoluteState;
 	}
 
 	public bool isVileMK5Linked() {
-		return isVileMK5 && linkedRideArmor?.character == this;
+		return isPuppeteer && linkedRideArmor?.pilot == this;
 	}
 
 	public bool canVileHover() {
-		return isVileMK5 && energy.ammo > 0 && flag == null;
+		return (isVileMK5 || isExForm) && energy.ammo > 0 && flag == null;
 	}
 
 	public override bool canTurn() {
@@ -420,13 +418,13 @@ public class Vile : Character {
 
 
 	public override bool canAffordRideArmor() {
-		if (isVileMK5 && !mk2Buffs) {
-			return player.currency >= Vile.mk5AltCost;
+		if (isExForm) {
+			return player.currency >= exAltCost;
 		}
 		if (Global.level.is1v1()) {
 			return health > Math.Floor(maxHealth / 2);
 		}
-		return player.currency >= Vile.callNewMechCost;
+		return player.currency >= callNewMechCost;
 	}
 
 	public override void buyRideArmor() {
@@ -434,8 +432,8 @@ public class Vile : Character {
 			health -= Math.Floor(maxHealth / 2);
 			return;
 		}
-		if (isVileMK5 && !mk2Buffs) {
-			player.currency -= mk5AltCost * (player.selectedRAIndex >= 4 ? 2 : 1);
+		if (isExForm) {
+			player.currency -= exAltCost * (player.selectedRAIndex >= 4 ? 2 : 1);
 			return;
 		}
 		player.currency -= callNewMechCost * (player.selectedRAIndex >= 4 ? 2 : 1);
@@ -455,10 +453,10 @@ public class Vile : Character {
 			calldownMechCooldown = maxCalldownMechCooldown;
 		}
 		if (linkedRideArmor != null) {
-			if (charState is not (Idle or Run or Crouch)) {
+			if (!charState.normalCtrl) {
 				return;
 			}
-			changeState(new CallDownMech(linkedRideArmor, false), true);
+			changeState(new CallDownMech(linkedRideArmor, false));
 			return;
 		}
 		if (alreadySummonedNewMech) {
@@ -466,7 +464,7 @@ public class Vile : Character {
 			return;
 		}
 		if (!canAffordRideArmor()) {
-			if (player.selectedRAIndex == 4 && player.currency < 10) {
+			if (player.selectedRAIndex == 4 && player.currency < callNewMechCost * 2) {
 				if (isVileMK2) {
 					int randomString = Helpers.randomRange(0, 1);
 					string brownOrGoliath = randomString == 0 ? "Brown Bear" : "Goliath";
@@ -484,23 +482,46 @@ public class Vile : Character {
 			}
 			return;
 		}
-		if (charState is not (Idle or Run or Crouch)) {
+		if (!charState.normalCtrl) {
 			return;
 		}
 		alreadySummonedNewMech = true;
 		buyRideArmor();
 		mmw.isMenuOpened = false;
 		int raIndex = player.selectedRAIndex;
-		if (isVileMK5 && raIndex == 4) {
-			raIndex++;
+		if (!isVileMK1 && raIndex == 0) {
+			raIndex = 10;
 		}
-		linkedRideArmor = new RideArmor(
-			player, pos, raIndex, 0, player.getNextActorNetId(), true, sendRpc: true
+		if (isVileMK2 && raIndex == 4) {
+			raIndex = 5;
+		}
+		if (isVileMK5 && raIndex == 4) {
+			raIndex = 6;
+		}
+		linkedRideArmor = RideArmor.createFromType(
+			raIndex, pos, player, isPuppeteer, player.getNextActorNetId(), sendRpc: true
 		);
-		if (linkedRideArmor.raNum == 4) summonedGoliath = true;
-		if (isVileMK5) {
-			linkedRideArmor.ownedByMK5 = true;
+		// HP changes with HT.
+		int hpDecay = heartTanks - 8;;
+		linkedRideArmor.maxHealth += hpDecay;
+		linkedRideArmor.shieldHealth = Math.Clamp(
+			linkedRideArmor.shieldHealth + hpDecay,
+			0, linkedRideArmor.maxHealth
+		);
+		// Pupeteer rides.
+		if (isPuppeteer) {
+			linkedRideArmor.isPenta = true;
 			linkedRideArmor.zIndex = zIndex - 1;
+			if (linkedRideArmor is RArmorDevilBear devilBear) {
+				devilBear.brickWallMode = true;
+				devilBear.brickWallLink = this;
+			}
+		}
+		if (rideArmor != null) {
+			rideArmor.unlinkRide(this);
+		}
+		if (rideArmorPlatform != null) {
+			rideArmorPlatform.unlinkRide(this);
 		}
 		changeState(new CallDownMech(linkedRideArmor, true), true);
 	}
@@ -641,7 +662,9 @@ public class Vile : Character {
 		targetCooldownWeapon ??= weapon;
 		if (isVileMK2 || isVileMK5) {
 			float innerModifier = 1f;
-			if (weapon is VileMissile) innerModifier = isVileMK2 ? 0.3333f : 0.6666f;
+			if (weapon is VileMissile) {
+				innerModifier = isVileMK2 || isExForm ? 0.3333f : 0.6666f;
+			}
 			weapon.shootCooldown = MathF.Ceiling(targetCooldownWeapon.fireRate * innerModifier * modifier);
 		} else {
 			weapon.shootCooldown = MathF.Ceiling(targetCooldownWeapon.fireRate * modifier);
@@ -656,10 +679,9 @@ public class Vile : Character {
 
 	// This can run on both owners and non-owners. So data used must be in sync.
 	public override int getHitboxMeleeId(Collider hitbox) {
-		if (sprite.name.Contains("dash_grab")) {
+		if (sprite.name == getSprite("dash_grab")) {
 			return (int)MeleeIds.Grab;
 		}
-		;
 		return (int)MeleeIds.None;
 	}
 
@@ -679,10 +701,13 @@ public class Vile : Character {
 		if (isShootingGizmo) {
 			return true;
 		}
-		if (isVileMK5 && linkedRideArmor != null && player.input.isHeld(Control.WeaponLeft, player)) {
+		if (isPuppeteer && linkedRideArmor != null && player.input.isHeld(Control.WeaponLeft, player)) {
 			return true;
 		}
 		if (sprite.name.EndsWith("_idle_shoot") && sprite.frameTime < 6) {
+			return true;
+		}
+		if (rideMenuWeapon.isMenuOpened) {
 			return true;
 		}
 		return base.isSoftLocked();
@@ -693,13 +718,6 @@ public class Vile : Character {
 			return false;
 		}
 		return base.canChangeWeapons();
-	}
-
-	public override bool canEnterRideArmor() {
-		if (isVileMK5) {
-			return false;
-		}
-		return base.canEnterRideArmor();
 	}
 
 	public override void changeSprite(string spriteName, bool resetFrame) {
@@ -747,7 +765,7 @@ public class Vile : Character {
 			);
 		}
 
-		if (player.isMainPlayer && isVileMK5 && vileHoverTime > 0 && charState is not HexaInvoluteState) {
+		if (player.isMainPlayer && vileHoverTime > 0 && charState is not HexaInvoluteState) {
 			float healthPct = Helpers.clamp01((vileMaxHoverTime - vileHoverTime) / vileMaxHoverTime);
 			float sy = -27;
 			float sx = 20;
@@ -755,7 +773,71 @@ public class Vile : Character {
 			drawFuelMeter(healthPct, sx, sy);
 		}
 		base.render(x, y);
+		drawPuppeteerTether();
+		drawRideMenu();
 	}
+
+
+	public void drawPuppeteerTether() {
+		if (!ownedByLocalPlayer || !isPuppeteer || linkedRideArmor == null ||
+			rideArmor == linkedRideArmor || rideArmorPlatform == linkedRideArmor
+		) {
+			return;
+		}
+		Point charPos = getCenterPos().addxy(0, -10);
+		Point raPos = linkedRideArmor.getPilotPos().addxy(0, 16);
+		Point dirTo = charPos.directionTo(raPos);
+		float dist = charPos.distanceTo(raPos);
+
+		float dashLen = 4;
+		pupTetherOffset += Global.gameSpeed / 2f;
+		if (pupTetherOffset >= dashLen * 2) {
+			pupTetherOffset = 0;
+		}
+
+		for (int i = 0; i < MathF.Floor(dist / dashLen); i++) {
+			Point dash = dirTo.normalize().times(dashLen);
+			Point offset = dirTo.normalize().times(pupTetherOffset);
+
+			if (i % 2 == 0) {
+				DrawWrappers.DrawLine(
+					charPos.x + offset.x, charPos.y + offset.y,
+					charPos.x + dash.x + offset.x, charPos.y + dash.y + offset.y,
+					new Color15b(31, 0, 0, 16), 1, ZIndex.HUD
+				);
+			}
+
+			charPos.x += dash.x;
+			charPos.y += dash.y;
+		}
+	}
+
+	public void drawRideMenu() {
+		if (!rideMenuWeapon.isMenuOpened) {
+			return;
+		}
+		float startX1 = Global.halfScreenW;
+		float startY2 = Global.screenH - 24;
+		int selected = player.selectedRAIndex;
+		// B, K, H, F.
+		int[] baseIcons = [ 0, 1, 2, 3, vileForm switch {
+			1 => 4,
+			2 => 5,
+			_ => 4
+		}];
+		int length = baseIcons.Length;
+		int current = selected % length;
+		int previous = (current - 1 + length) % length;
+		int next = (current + 1) % length;
+
+		DrawWrappers.DrawTextureHUD(Global.textures["vileRidesHUD2"], startX1 - 33, startY2 - 26);
+		Global.sprites["hud_vile_rides"].drawToHUD(baseIcons[current], startX1, startY2 - 6);
+		Global.sprites["hud_vile_rides_off"].drawToHUD(baseIcons[previous], startX1 - 17, startY2 - 6);
+		Global.sprites["hud_vile_rides_off"].drawToHUD(baseIcons[next], startX1 + 17, startY2 - 6);
+	}
+
+	public override (string, int) getBaseHpSprite() => ("hud_health_base", 4);
+	public override Weapon? getHudWeapon() => energy;
 
 	public override Point getAimCenterPos() {
 		if (sprite.name.Contains("_ra_")) {
@@ -822,11 +904,12 @@ public class Vile : Character {
 		return pos.addxy(0, -24);
 	}
 
-	public override void onDeath() {
-		base.onDeath();
+	public override bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
+		base.onDeath(killer, damager, enemyChar);
 		player.lastDeathWasVileMK2 = isVileMK2;
 		player.lastDeathWasVileV = isVileMK5;
 		deadCooldown = maxdeadCooldown;
+		return false;
 	}
 
 	public VileWeaponSystem setupWeaponSystem() {
@@ -923,7 +1006,10 @@ public class Vile : Character {
 
 		customData.Add(Helpers.boolArrayToByte([
 			hasFrozenCastle,
-			hasSpeedDevil
+			hasSpeedDevil,
+			isVileMK2,
+			isVileMK5,
+			isExForm
 		]));
 
 		return customData;
@@ -938,6 +1024,8 @@ public class Vile : Character {
 		bool[] boolData = Helpers.byteToBoolArray(data[0]);
 		hasFrozenCastle = boolData[0];
 		hasSpeedDevil = boolData[1];
+		vileForm = boolData[2] ? 1 : boolData[3] ? 2 : 0;
+		isExForm = boolData[4];
 	}
 
 	public override void aiAttack(Actor? target) {
@@ -948,7 +1036,7 @@ public class Vile : Character {
 		}
 
 		if (canShoot() && charState.attackCtrl && aiAttackCooldown <= 0) {
-			if (isVileMK2 && charState is Dash or AirDash && isFacingTarget) {
+			if ((isVileMK2 || isExForm) && charState is Dash or AirDash && isFacingTarget) {
 				player.press(Control.Special1);
 				aiAttackCooldown = 20;
 				return;
@@ -974,7 +1062,7 @@ public class Vile : Character {
 			if (player.canReviveVile() && isVileMK1) {
 				player.reviveVile(false);
 			}
-			if (isVileMK2 && player.canReviveVile()) {
+			else if (isVileMK2 && player.canReviveVile()) {
 				player.reviveVile(true);
 			}
 		}

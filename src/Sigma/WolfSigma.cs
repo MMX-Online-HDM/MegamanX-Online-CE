@@ -83,7 +83,7 @@ public class WolfSigma : Character {
 		// Do not Remove this bc it basically prevents shenanigans that would softlock him
 	}
 
-	public override Point getCamCenterPos(bool ignoreZoom = false) {
+	public override Point getCamCenterPos() {
 		if (player.weapon is WolfSigmaHandWeapon handWeapon && handWeapon.hand.isControlling) {
 			var hand = handWeapon.hand;
 			Point camCenter = sigmaHeadGroundCamCenterPos ?? getCenterPos();
@@ -130,8 +130,8 @@ public class WolfSigma : Character {
 	}
 	
 
-	public override void onDeath() {
-		base.onDeath();
+	public override bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
+		base.onDeath(killer, damager, enemyChar);
 		player.lastDeathWasSigmaHyper = true;
 
 		visible = false;
@@ -149,5 +149,6 @@ public class WolfSigma : Character {
 		);
 		ede.host = anim;
 		Global.level.addEffect(ede);
+		return false;
 	}
 }

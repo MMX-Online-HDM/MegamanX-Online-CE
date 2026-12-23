@@ -45,7 +45,8 @@ public class CharState {
 	public bool immuneToAll;
 	public bool invulnerable;
 	public bool immortal;
-
+	
+	public bool disableMelee;
 	public int accuracy;
 	public bool wasVileHovering;
 
@@ -73,6 +74,7 @@ public class CharState {
 	public bool exitOnLanding;
 	public bool exitOnAirborne;
 	public bool useDashJumpSpeed;
+	public bool forceAirborne;
 	public SpecialStateIds specialId;
 
 	public CharState(
@@ -167,13 +169,16 @@ public class CharState {
 	}
 
 	public virtual bool canEnter(Character character) {
-		if (character.charState is InRideArmor &&
-			!(this is Die || this is Idle || this is Jump || this is Fall || this is StrikeChainHooked || this is ParasiteCarry || this is VileMK2Grabbed || this is DarkHoldState ||
-			  this is UPGrabbed || this is WhirlpoolGrabbed || this is DeadLiftGrabbed || Helpers.isOfClass(this, typeof(GenericGrabbedState)))
+		/*if (character.charState is InRideArmor &&
+			!(this is Die || this is Idle || this is Jump || this is Fall ||
+				this is StrikeChainHooked || this is ParasiteCarry ||
+				this is VileMK2Grabbed || this is DarkHoldState ||
+				this is UPGrabbed || this is WhirlpoolGrabbed ||
+				this is DeadLiftGrabbed || Helpers.isOfClass(this, typeof(GenericGrabbedState)))
 		) {
 			//if (character.currentWeapon is NecroBurst && character.charState is LaserAttack) return false;
 			return false;
-		}
+		}*/
 		if (character.charState is DarkHoldState dhs && dhs.stunTime > 0) {
 			if (this is not Die && this is not Hurt) {
 				return false;
@@ -291,16 +296,6 @@ public class CharState {
 			} else {
 				character.sprite.frameIndex = character.sprite.totalFrameNum - 1;
 				character.sprite.frameTime = character.sprite.getCurrentFrame().duration;
-			}
-		}
-	}
-
-	public void groundCodeWithMove() {
-		if (character.canTurn()) {
-			if (player.input.isHeld(Control.Left, player) || player.input.isHeld(Control.Right, player)) {
-				if (player.input.isHeld(Control.Left, player)) character.xDir = -1;
-				if (player.input.isHeld(Control.Right, player)) character.xDir = 1;
-				if (character.canMove()) character.changeState(character.getRunState());
 			}
 		}
 	}
@@ -501,7 +496,7 @@ public class WarpIn : CharState {
 		destX = character.pos.x;
 		startY = character.pos.y;
 
-		if (player.warpedInOnce || Global.debug) {
+		if (player.warpedInOnce && character is BaseSigma or Vile) {
 			sigmaRounds = 4;
 		}
 		if (refillHP && character.ownedByLocalPlayer && !player.warpedInOnce) {
@@ -519,6 +514,7 @@ public class WarpIn : CharState {
 		}
 		if (addInvulnFrames && character.ownedByLocalPlayer) {
 			character.invulnTime = (player.warpedInOnce || Global.level.joinedLate) ? 2 : 0;
+			character.maxInvulnTime = character.invulnTime;
 		}
 		player.warpedInOnce = true;
 	}
@@ -574,6 +570,7 @@ public class WarpIdle : CharState {
 		character.useGravity = false;
 		specialId = SpecialStateIds.WarpIdle;
 		character.invulnTime = firstSpawn ? 5 : 0;
+		character.maxInvulnTime = character.invulnTime;
 	}
 
 	public override void onExit(CharState? newState) {
@@ -584,6 +581,7 @@ public class WarpIdle : CharState {
 		specialId = SpecialStateIds.None;
 		if (character.ownedByLocalPlayer) {
 			character.invulnTime = firstSpawn ? 1 : 0;
+			character.maxInvulnTime = character.invulnTime;
 		}
 	}
 }
@@ -657,10 +655,14 @@ public class Idle : CharState {
 		base.onEnter(oldState);
 		if (character is RagingChargeX || character.health < 4 && character.spawnHealthToAdd <= 0) {
 			if (Global.sprites.ContainsKey(character.getSprite("weak"))) {
-				defaultSprite = "weak";
-				if (!inTransition()) {
+				if (!inTransition() &&
+					character.sprite.name == character.getSprite(defaultSprite)
+				) {
+					defaultSprite = "weak";
 					sprite = defaultSprite;
 					character.changeSpriteFromName("weak", true);
+				} else {
+					defaultSprite = "weak";
 				}
 			}
 		}
@@ -670,12 +672,10 @@ public class Idle : CharState {
 	public override void update() {
 		base.update();
 
-		if (player.input.isHeld(Control.Left, player) || player.input.isHeld(Control.Right, player)) {
-			if (!character.isSoftLocked() && character.canTurn()) {
-				if (player.input.isHeld(Control.Left, player)) character.xDir = -1;
-				if (player.input.isHeld(Control.Right, player)) character.xDir = 1;
-				if (character.canMove()) character.changeState(character.getRunState());
-			}
+		int ixDir = player.input.getXDir(player);
+		if (ixDir != 0 && !character.isSoftLocked() && character.canTurn()) {
+			if (character.canTurn()) { character.xDir = ixDir; }
+			if (character.canMove()) { character.changeState(character.getRunState()); }
 		}
 		if (Global.level.gameMode.isOver) {
 			if (Global.level.gameMode.playerWon(player)) {
@@ -740,12 +740,10 @@ public class Run : CharState {
 		if (stateFrames <= 4) {
 			runSpeed = 1 * character.getRunDebuffs();
 		}
-		if (player.input.isHeld(Control.Left, player)) {
-			character.xDir = -1;
-			if (character.canMove()) move.x = -runSpeed;
-		} else if (player.input.isHeld(Control.Right, player)) {
-			character.xDir = 1;
-			if (character.canMove()) move.x = runSpeed;
+		int ixDir = player.input.getXDir(player);
+		if (ixDir != 0) {
+			if (character.canTurn()) { character.xDir = ixDir; }
+			if (character.canMove()) { move.x = runSpeed * ixDir; }
 		}
 		if (move.magnitude > 0) {
 			character.movePoint(move);
@@ -785,7 +783,7 @@ public class Crouch : CharState {
 
 		var dpadXDir = player.input.getXDir(player);
 		if (dpadXDir != 0) {
-			character.xDir = dpadXDir;
+			if (character.canTurn()) { character.xDir = dpadXDir; }
 		}
 
 		if (!character.grounded || !player.isCrouchHeld()) {
@@ -840,16 +838,16 @@ public class SwordBlock : CharState {
 }
 
 public class ZeroClang : CharState {
-	public bool once;
 	public int hurtDir;
 
 	public ZeroClang(int dir) : base("") {
 		hurtDir = dir;
+		disableMelee = true;
 	}
 
 	public override void update() {
 		base.update();
-		if (!once && stateFrames >= 6) {
+		if (!once && stateFrames >= 4) {
 			once = true;
 			character.changeSpriteFromName(sprite, true);
 		}
@@ -928,7 +926,7 @@ public class Fall : CharState {
 			character.stopMovingS();
 			character.useGravity = false;
 			if (limboVehicle is RideArmor ra) {
-				RPC.checkRAEnter.sendRpc(player.id, ra.netId, ra.neutralId, ra.raNum);
+				RPC.checkRAEnter.sendRpc(player, ra);
 			} else if (limboVehicle is RideChaser rc) {
 				RPC.checkRCEnter.sendRpc(player.id, rc.netId, rc.neutralId);
 			}
@@ -983,7 +981,7 @@ public class Dash : CharState {
 		}
 
 		if (dashTime < 4 || stop) {
-			if (inputXDir != 0 && inputXDir != dashDir) {
+			if (inputXDir != 0 && inputXDir != dashDir && character.canTurn()) {
 				character.xDir = inputXDir;
 				dashDir = character.xDir;
 			}
@@ -1092,7 +1090,7 @@ public class AirDash : CharState {
 			character.changeSpriteFromName(character.shootAnimTime > 0 ? shootSprite : sprite, true);
 		}
 		if (dashTime < 4 || stop) {
-			if (inputXDir != 0 && inputXDir != dashDir) {
+			if (inputXDir != 0 && inputXDir != dashDir && character.canTurn()) {
 				character.xDir = inputXDir;
 				dashDir = character.xDir;
 			}
@@ -1322,6 +1320,8 @@ public class LadderClimb : CharState {
 	public Ladder ladder;
 	public float snapX;
 	public float? incY;
+	public bool isAttacking;
+
 	public LadderClimb(Ladder ladder, float snapX, float? incY = null) : base("ladder_climb", "ladder_shoot", "ladder_attack", "ladder_start") {
 		this.ladder = ladder;
 		this.snapX = MathF.Round(snapX);
@@ -1361,16 +1361,23 @@ public class LadderClimb : CharState {
 		if (inTransition()) {
 			return;
 		}
-		bool isAttacking = (
-			character.sprite.name != character.getSprite("ladder_climb")
+		bool isTransition = inTransition();
+		bool isShooting = (
+			character.sprite.name == character.getSprite(shootSprite)
 		);
-
-		if (isAttacking) {
+		isAttacking = (
+			!isShooting && character.sprite.name != character.getSprite("ladder_climb") && !isTransition
+		);
+		if (isAttacking && character.isAnimOver()) {
+			isAttacking = false;
+			character.changeSpriteFromName("ladder_climb", true);
+		}
+		if (isAttacking || isShooting) {
 			character.frameSpeed = 1;
 		} else {
 			character.frameSpeed = 0;
 		}
-		if (!isAttacking && character.canClimbLadder()) {
+		if (!isAttacking && !isShooting && character.canClimbLadder()) {
 			if (player.input.isHeld(Control.Up, player)) {
 				character.move(new Point(0, -75));
 				character.frameSpeed = 1;
@@ -1488,8 +1495,6 @@ public class Die : CharState {
 		player.lastDeathWasVileV = false;
 		player.lastDeathWasSigmaHyper = false;
 		player.lastDeathPos = character.getCenterPos();
-
-		character.onDeath();
 	}
 
 	public override void onExit(CharState? newState) {

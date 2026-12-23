@@ -21,6 +21,8 @@ public class VileCutter : Weapon {
 		killFeedIndex = 30;
 		vileWeight = 0;
 	}
+
+	public override float getAmmoUsage(int chargeLevel) => vileAmmoUsage;
 }
 public class QuickHomesick : VileCutter {
 	public static QuickHomesick netWeapon = new();

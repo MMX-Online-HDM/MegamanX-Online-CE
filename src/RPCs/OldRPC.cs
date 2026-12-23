@@ -372,9 +372,8 @@ public class RPCHealDoppler : RPC {
 		float damage = BitConverter.ToSingle(new byte[] { arguments[2], arguments[3], arguments[4], arguments[5] }, 0);
 		int attackerPlayerId = arguments[6];
 
-		var player = Global.level.getPlayerById(attackerPlayerId);
-		var drDoppler = Global.level.getActorByNetId(netId) as DrDoppler;
-		if (drDoppler != null) {
+		Player? player = Global.level.getPlayerByIdSafe(attackerPlayerId);
+		if (Global.level.getActorByNetId(netId) is DrDoppler drDoppler) {
 			drDoppler.healDrDoppler(player, damage);
 		}
 	}
@@ -387,21 +386,6 @@ public class RPCHealDoppler : RPC {
 
 		Global.serverClient.rpc(RPC.healDoppler, netIdBytes[0], netIdBytes[1],
 			damageBytes[0], damageBytes[1], damageBytes[2], damageBytes[3], (byte)attacker.id);
-	}
-}
-
-public class RPCDecShieldAmmo : RPC {
-	public RPCDecShieldAmmo() {
-		netDeliveryMethod = NetDeliveryMethod.ReliableOrdered;
-	}
-
-	public override void invoke(params byte[] arguments) {
-		int playerId = arguments[0];
-		float decAmmoAmount = BitConverter.ToSingle(arguments.AsSpan()[1..5]);
-
-		Player? player = Global.level.getPlayerById(playerId);
-
-		(player?.character as MegamanX)?.chargedRollingShieldProj?.decAmmo(decAmmoAmount);
 	}
 }
 

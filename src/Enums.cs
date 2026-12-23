@@ -472,7 +472,7 @@ public enum ProjIds {
 	LongshotGizmo,
 	FatBoy,
 	MechChain,
-	MechMissile,
+	RAHawkMissile,
 	MechBuster,
 	MechBuster2,
 	VileBomb,
@@ -722,6 +722,8 @@ public enum ProjIds {
 	RideChaserHit,
 	RideChaserCrash,
 	DarkHold,
+	GoliathTrap2,
+	GoliathTrap1,
 
 	// PunchyZeroStuff
 	PZeroPunch,
@@ -745,6 +747,9 @@ public enum ProjIds {
 	DZShinHadangeki,
 	DZShinBuster,
 	DZShinGetsurin,
+
+	// Neutral stuff.
+	NeutralMetLemon,
 
 	// Special damage types.
 	SelfDmg = 30000,

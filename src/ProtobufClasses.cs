@@ -56,12 +56,27 @@ public class TurretResponseModel {
 
 [ProtoContract]
 public class JoinLateResponseModel {
-	[ProtoMember(1)] public List<PlayerPB> players;
-	[ProtoMember(2)] public ServerPlayer newPlayer;
-	[ProtoMember(3)] public List<ControlPointResponseModel> controlPoints;
-	[ProtoMember(4)] public List<MagnetMineResponseModel> magnetMines;
-	[ProtoMember(5)] public List<TurretResponseModel> turrets;
+	[ProtoMember(1)] public ServerPlayer newPlayer;
+	[ProtoMember(2)] public PlayerPB[] players;
+	[ProtoMember(3)] public ControlPointResponseModel[] controlPoints;
+	[ProtoMember(4)] public ActorRpcResponse[] lateActors;
 	public JoinLateResponseModel() { }
+}
+
+[ProtoContract]
+public struct ActorRpcResponse {
+	[ProtoMember(1)] public bool isProj;
+	[ProtoMember(2)] public int playerId;
+	[ProtoMember(3)] public int actorId;
+	[ProtoMember(4)] public ushort ownerId;
+	[ProtoMember(5)] public float posX;
+	[ProtoMember(6)] public float posY;
+	[ProtoMember(7)] public int xDir;
+	[ProtoMember(8)] public ushort netId;
+	[ProtoMember(9)] public float byteAngle;
+	[ProtoMember(10)] public byte[] extraData;
+
+	public ActorRpcResponse() { }
 }
 
 [ProtoContract]
@@ -93,14 +108,13 @@ public class PlayerPB {
 	[ProtoMember(9)] public Disguise disguise;
 	[ProtoMember(10)] public ushort charNetId;
 	[ProtoMember(11)] public bool isATrans;
-	[ProtoMember(12)] public ushort charRollingShieldNetId;
-	[ProtoMember(13)] public float charXPos;
-	[ProtoMember(14)] public float charYPos;
-	[ProtoMember(15)] public int charXDir;
-	[ProtoMember(16)] public LoadoutData atransLoadout;
-	[ProtoMember(17)] public int currentCharNum;
-	[ProtoMember(18)] public int preAtransCharId;
-
+	[ProtoMember(12)] public float charXPos;
+	[ProtoMember(13)] public float charYPos;
+	[ProtoMember(14)] public int charXDir;
+	[ProtoMember(15)] public LoadoutData atransLoadout;
+	[ProtoMember(16)] public int currentCharNum;
+	[ProtoMember(17)] public int preAtransCharId;
+	[ProtoMember(18)] public int alliance;
 	[ProtoMember(19)] public ServerPlayer serverPlayer;
 
 	public PlayerPB() { }
@@ -110,16 +124,14 @@ public class PlayerPB {
 		currentCharNum = -1;
 		preAtransCharId = -1;
 		charNetId = ushort.MaxValue;
-		charRollingShieldNetId = ushort.MaxValue;
 		charXDir = 1;
 		// Populate data.
 		serverPlayer = player.serverPlayer;
-
+		alliance = player.alliance;
 		newAlliance = player.newAlliance;
 		newCharNum = player.newCharNum;
-
 		curMaxNetId = player.curMaxNetId;
-		warpedIn = player.warpedIn;
+		warpedIn = player.warpedInOnce;
 		readyTime = player.readyTime;
 		readyTextOver = player.readyTextOver;
 		armorFlag = player.armorFlag;
@@ -130,9 +142,6 @@ public class PlayerPB {
 		if (player.character?.netId != null) {
 			currentCharNum = (int)player.character.charId;
 			charNetId = player.character.netId.Value;
-			charRollingShieldNetId = (
-				(player.character as MegamanX)?.chargedRollingShieldProj?.netId ?? ushort.MaxValue
-			);
 			charXPos = player.character.pos.x;
 			charYPos = player.character.pos.y;
 			charXDir = player.character.xDir;

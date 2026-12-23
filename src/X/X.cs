@@ -8,7 +8,9 @@ public class MegamanX : Character {
 	// Shoot variables.
 	public float shootCooldown;
 	public float lastShootPressed;
-	public bool bufferedShotPressed => lastShootPressed <= 3 || player.input.isPressed(Control.Shoot, player);
+	public bool bufferedShotPressed => (
+		lastShootPressed <= 6 || player.input.isPressed(Control.Shoot, player)
+	);
 	public float specialSaberCooldown;
 	public XBuster specialBuster;
 	public int specialButtonMode;
@@ -99,7 +101,6 @@ public class MegamanX : Character {
 	public int stockedMaxBusterLv;
 
 	// Weapon-specific.
-	public RollingShieldProjCharged? chargedRollingShieldProj;
 	public List<BubbleSplashProjCharged> chargedBubbles = new();
 	public Projectile? strikeChainProj;
 	public GravityWellProjCharged? chargedGravityWell;
@@ -112,6 +113,7 @@ public class MegamanX : Character {
 	public List<MagnetMineProj> magnetMines = new();
 	public List<RaySplasherTurret> rayTurrets = new();
 	public RaySplasher? shootingRaySplasher = new();
+	public bool rshieldActive;
 
 	// Chamaleon Sting.
 	public float stingActiveTime;
@@ -135,6 +137,8 @@ public class MegamanX : Character {
 	public float jumpTimeAI;
 	public float stockedTime;
 	public XLoadout loadout;
+
+	// Hypercharge.
 	public float fullHyperChargeAnimTime;
 	public float hCAnimT1, hCAnimT2, hCAnimT3;
 	public float hCAnimT4, hCAnimT5, hCAnimT6;
@@ -270,6 +274,13 @@ public class MegamanX : Character {
 				}
 			}
 		}
+
+		if (player.input.isPressed(Control.Shoot, player) ||
+			(specialButtonMode == 0 &&
+			player.input.isPressed(Control.Special1, player))
+		) {
+			lastShootPressed = 6;
+		}
 	}
 
 	// General update.
@@ -278,12 +289,6 @@ public class MegamanX : Character {
 
 		if (!ownedByLocalPlayer) {
 			return;
-		}
-		if (player.input.isPressed(Control.Shoot, player) ||
-			(specialButtonMode == 0 &&
-			player.input.isPressed(Control.Special1, player))
-		) {
-			lastShootPressed = 6;
 		}
 		chargedParasiticBomb?.update();
 		gigaWeapon?.update();
@@ -306,9 +311,9 @@ public class MegamanX : Character {
 		if (!ownedByLocalPlayer) {
 			return;
 		}
-		if (!charState.normalCtrl) {
+		/*if (!charState.normalCtrl) {
 			lastShootPressed = 100;
-		}
+		}*/
 		hyperChargeActive = currentWeapon is HyperCharge;
 	}
 
@@ -361,10 +366,10 @@ public class MegamanX : Character {
 
 	public override bool attackCtrl() {
 		if (player.input.isPressed(Control.Special1, player) && helmetArmor == ArmorId.Giga &&
-			itemTracer.shootCooldown == 0
+			itemTracer.isOffCooldown()
 		) {
 			itemTracer.shoot(this, [0, hyperHelmetArmor == ArmorId.Giga ? 1 : 0]);
-			itemTracer.shootCooldown = itemTracer.fireRate;
+			itemTracer.triggerCooldown();
 		}
 		if (stockedSaber && player.input.isPressed(Control.Special1, player)) {
 			changeState(new XMaxWaveSaberState(), true);
@@ -377,7 +382,7 @@ public class MegamanX : Character {
 				changeState(new X6SaberState(grounded), true);
 				specialSaberCooldown = 60;
 				return true;
-			} else if (specialButtonMode == 0 && specialBuster.shootCooldown <= 0 && !isCharging()) {
+			} else if (specialButtonMode == 0 && specialBuster.isOffCooldown() && !isCharging()) {
 				shoot(0, specialBuster, false);
 				return true;
 			}
@@ -397,12 +402,12 @@ public class MegamanX : Character {
 			return true;
 		}
 		if (currentWeapon != null && canShoot() && (
-				player.input.isPressed(Control.Shoot, player) && !isCharging() ||
+				bufferedShotPressed && !isCharging() ||
 				currentWeapon.isStream && getChargeLevel() < 2 &&
 				player.input.isHeld(Control.Shoot, player)
 			)
 		) {
-			if (currentWeapon.shootCooldown <= 0) {
+			if (currentWeapon.isOffCooldown()) {
 				shoot(0);
 				return true;
 			}
@@ -529,9 +534,9 @@ public class MegamanX : Character {
 		// Sets up global shoot cooldown to the weapon shootCooldown.
 		float baseCooldown = weapon.getFireRate(this, chargeLevel, [busterStock ? 1 : 0]);
 		if (stockedBusterLv == 0 || busterStock || weapon.fireRate <= 10) {
-			weapon.shootCooldown = baseCooldown;
+			weapon.triggerCooldown(baseCooldown);
 		} else {
-			weapon.shootCooldown = 10;
+			weapon.triggerCooldown(10);
 		}
 		if (weapon.switchCooldown < weapon.shootCooldown) {
 			shootCooldown = weapon.switchCooldown;
@@ -539,7 +544,7 @@ public class MegamanX : Character {
 			shootCooldown = weapon.shootCooldown;
 		}
 		// Add ammo.
-		weapon.addAmmo(-weapon.getAmmoUsageEX(chargeLevel, this), player);
+		weapon.addAmmo(-weapon.getAmmoUsage(this, 0), player);
 		// Play sound if any.
 		if (shootSound != "") {
 			playSound(shootSound, sendRpc: true);
@@ -648,20 +653,13 @@ public class MegamanX : Character {
 	}
 
 	public override void onFlagPickup(Flag flag) {
-		if (chargedRollingShieldProj != null) {
-			chargedRollingShieldProj.destroySelf();
-		}
 		if (chargedParasiticBomb != null) {
 			chargedParasiticBomb.destroy();
 		}
+		rshieldActive = false;
 		stingActiveTime = 0;
 		popAllBubbles();
 		base.onFlagPickup(flag);
-	}
-
-	public override bool isStunImmune() {
-		if (chargedRollingShieldProj != null) return true;
-		return base.isStunImmune();
 	}
 
 	public override bool canAirDash() {
@@ -731,7 +729,7 @@ public class MegamanX : Character {
 		if (isInvulnerableAttack() ||
 			hasLastingProj() && !hasStockCharge ||
 			hasLockingProj() ||
-			currentWeapon?.shootCooldown > 0 && !hasStockCharge ||
+			currentWeapon?.isOffCooldown() != true && !hasStockCharge ||
 			linkedTriadThunder != null
 		) {
 			return false;
@@ -740,10 +738,10 @@ public class MegamanX : Character {
 	}
 
 	public override bool canCharge() {
-		if (stingActiveTime > 0 || chargedRollingShieldProj != null) {
+		if (stingActiveTime > 0) {
 			return false;
 		}
-		return !isInvulnerableAttack() && !hasLockingProj();
+		return base.canCharge() && !isInvulnerableAttack() && !hasLockingProj();
 	}
 
 	public override void increaseCharge() {
@@ -847,6 +845,7 @@ public class MegamanX : Character {
 		}
 		return damaged;
 	}
+
 	public override bool isInvulnerable(bool ignoreRideArmorHide = false, bool factorHyperMode = false) {
 		bool invul = base.isInvulnerable(ignoreRideArmorHide, factorHyperMode);
 		if (stingActiveTime > 0) {
@@ -854,8 +853,26 @@ public class MegamanX : Character {
 		}
 		return invul;
 	}
+
 	public override bool isStealthy(int alliance) {
 		return player.alliance != alliance && stingActiveTime > 0;
+	}
+
+	public override float onDamage(float fDamage, Player? attacker, Actor? actor, int? projId) {
+		if (rshieldActive && actor is Projectile { isMelee: false } &&
+			!Damager.isArmorPiercing(projId) && !Damager.isDot(projId) 
+		) {
+			Weapon? rsWp = currentWeapon as RollingShield ?? weapons.FirstOrDefault(
+				w => w is RollingShield
+			);
+			if (rsWp != null && rsWp.ammo >= 0) {
+				rsWp.addAmmo(-MathF.Floor(fDamage * 1.5f), player);
+				if (rsWp.ammo <= 0) { rshieldActive = false; }
+				return 0;
+			}
+			rshieldActive = false;
+		}
+		return fDamage;
 	}
 
 	public bool hasHadoukenEquipped() {
@@ -877,7 +894,6 @@ public class MegamanX : Character {
 	public bool canUseFgMove() {
 		return (
 			!isInvulnerableAttack() &&
-			chargedRollingShieldProj == null &&
 			stingActiveTime == 0 && canAffordFgMove()
 		);
 	}
@@ -974,8 +990,26 @@ public class MegamanX : Character {
 				HyperNovaStrike.netWeapon, projPos, ProjIds.NovaStrike, player,
 				4, Global.defFlinch, 30, addToLevel: addToLevel
 			),
+			(int)MeleeIds.RollingShield => new RollingShieldProjCharged(
+				pos, xDir, this, addToLevel: addToLevel
+			),
 			_ => null
 		};
+	}
+
+	// Rolling shield.
+	public override Dictionary<int, Func<Projectile>> getGlobalProjs() {
+		if (rshieldActive && globalCollider != null) {
+			Dictionary<int, Func<Projectile>> retProjs = new() {
+				[(int)ProjIds.RollingShieldCharged] = () => {
+					return new RollingShieldProjCharged(pos, xDir, this) {
+						meleeId = (int)MeleeIds.RollingShield
+					};
+				}
+			};
+			return retProjs;
+		}
+		return base.getGlobalProjs();
 	}
 
 	public enum MeleeIds {
@@ -988,6 +1022,7 @@ public class MegamanX : Character {
 		ZSaber,
 		ZSaberAir,
 		NovaStrike,
+		RollingShield,
 	}
 
 	// Other overrides.
@@ -1017,7 +1052,7 @@ public class MegamanX : Character {
 		if (rideArmor != null) {
 			shieldDrawn = true;
 			healthPct = rideArmor.health / rideArmor.maxHealth;
-		} else if (chargedRollingShieldProj != null && currentWeapon != null) {
+		} else if (rshieldActive && currentWeapon != null) {
 			shieldDrawn = true;
 			healthPct = currentWeapon.ammo / currentWeapon.maxAmmo;
 		}
@@ -1029,7 +1064,6 @@ public class MegamanX : Character {
 		bool favorDefenderProjDestroy = false
 	) {
 		removeLastingProjs();
-		chargedRollingShieldProj?.destroySelfNoEffect();
 		chargedParasiticBomb?.destroy();
 
 		for (int i = magnetMines.Count - 1; i >= 0; i--) {
@@ -1502,6 +1536,7 @@ public class MegamanX : Character {
 			stockedMaxBusterLv >= 1,
 			stockedSaber,
 			hyperChargeActive,
+			rshieldActive,
 		]));
 
 		// Hyper Armor Flags.
@@ -1536,6 +1571,7 @@ public class MegamanX : Character {
 		stockedMaxBusterLv = boolData[2] ? 1 : 0;
 		stockedSaber = boolData[3];
 		hyperChargeActive = boolData[4];
+		rshieldActive = boolData[5];
 
 		// Hyper Armor Flags.
 		bool[] armorBoolData = Helpers.byteToBoolArray(data[5]);

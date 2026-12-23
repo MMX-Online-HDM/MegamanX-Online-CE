@@ -25,7 +25,7 @@ public class Projectile : Actor {
 	public bool reflectable = false;
 	public bool reflectableFBurner = false;
 	public int reflectCount;
-	public bool shouldShieldBlock = true;
+	public bool? shouldShieldBlock;
 	public bool neverReflect = false;
 	public int projId;
 	public float speed;
@@ -85,6 +85,7 @@ public class Projectile : Actor {
 	) : base(
 		sprite, pos, netId, ownedByLocalPlayer, !addToLevel
 	) {
+		cleanUpOnNoResponse = true;
 		this.weapon = weapon;
 		this.speed = speed;
 		vel = new Point(speed * xDir, 0);
@@ -107,7 +108,8 @@ public class Projectile : Actor {
 				addRenderEffect(allianceEffect.Value);
 			}
 		}
-		this.ownerPlayer = player;
+		ownerPlayer = player;
+		netOwner ??= ownerPlayer;
 		canBeLocal = true;
 	}
 
@@ -125,6 +127,7 @@ public class Projectile : Actor {
 		ownerPlayer = (
 			player ?? owner?.netOwner ?? Global.level.getPlayerByIdSafe(netId)
 		);
+		netOwner ??= ownerPlayer;
 		ownerActor = owner;
 		damager = new Damager(ownerPlayer, 0, 0, 0);
 		ownerActor = owner;
@@ -148,6 +151,13 @@ public class Projectile : Actor {
 		canBeLocal = true;
 	}
 
+	// Late join data.
+	public override byte getSerialPlayerID() => (byte)ownerPlayer.id;
+	public override int getSerialCID() => projId;
+	public override bool getSerialIsProj() => true;
+	public override ushort getSerialOnwerID() => (byte)(ownerActor?.netId ?? ushort.MaxValue);
+
+	// Make stuff indestrutable.
 	public void setIndestructableProperties() {
 		destroyOnHit = false;
 		shouldVortexSuck = false;
@@ -433,7 +443,22 @@ public class Projectile : Actor {
 	}
 
 	public void startClash() {
-		
+		if (ownerActor is not Character clangChar || clangChar.isFlinchImmune()) {
+			return;
+		}
+		clangChar.changeState(new ZeroClang(-clangChar.xDir), true);
+		clangChar.playSound("m10ding", sendRpc: true);
+	} 
+
+	public void startClash(Actor enemyActor) {
+		if (ownerActor is not Character clangChar || clangChar.isFlinchImmune()) {
+			return;
+		}
+		clangChar.changeState(new ZeroClang(-clangChar.xDir), true);
+		clangChar.playSound("m10ding", sendRpc: true);
+		if (Helpers.randomRange(0, 10) == 5) {
+			enemyActor.addDamageText("Clang!", 3);
+		}
 	} 
 
 	public override void onCollision(CollideData other) {
@@ -470,45 +495,46 @@ public class Projectile : Actor {
 					}
 					if (other.hitData.hitPoint != null) {
 						new Anim(
-							other.hitData.hitPoint.Value, "buster4_x3_muzzle", 1,
+							other.hitData.hitPoint.Value, "clang_fade", 1,
 							owner.getNextActorNetId(), true, sendRpc: true
 						);
 					}
+					destroySelf();
 				}
 			}
 			// Case 2: hitting a zero that's in swordblock state.
 			// Projectile should not run any damage code.
 			// This logic could have also lived in "canBeDamaged" but since
 			// it's related to the clang code above, it's put here
-			if (clangChar != null && otherProj != null && other.gameObject is Character chr) {
-				if (checkClang(otherProj) && clangedOnce && strongClanged) {
+			if (clangChar != null && otherProj != null && other.gameObject is Character) {
+				if (checkClang(otherProj) || clangedOnce || strongClanged) {
 					return;
 				}
 			}
 		}
 
-		if (otherProj != null && otherProj.ownedByLocalPlayer &&
-			(otherProj.isDeflectShield || otherProj.isReflectShield)
+		// Reflect code.
+		if (otherProj != null && (otherProj.isReflectShield || otherProj.isDeflectShield) &&
+			reflectable && damager.owner.alliance != otherProj.damager.owner.alliance
+			&& deltaPos.x != 0 && Math.Sign(deltaPos.x) != otherProj.xDir
 		) {
-			if (otherProj.isReflectShield &&
-				reflectable && damager.owner.alliance != otherProj.damager.owner.alliance
+			// Check if the enemy can collide with the projectile
+			if (otherProj.ownerActor is IDamagable oidmg &&
+				oidmg.canBeDamaged(damager.owner.alliance, damager.owner.id, projId)
+				&& shouldDealDamage(oidmg) && isNetcodeDamageOwner(oidmg.actor())
 			) {
-				if (deltaPos.x != 0 && Math.Sign(deltaPos.x) != otherProj.xDir) {
-					reflect(otherProj.owner, sendRpc: true);
-					playSound("sigmaSaberBlock", sendRpc: true);
-					return;
-				}
+				damager.applyDamage(
+					oidmg, false, weapon, this, projId,
+					overrideDamage: 0
+				);
 			}
-
-			if (otherProj.isDeflectShield && reflectable &&
-				damager.owner.alliance != otherProj.damager.owner.alliance
-			) {
-				if (deltaPos.x != 0 && Math.Sign(deltaPos.x) != otherProj.xDir) {
-					deflect(otherProj.owner, sendRpc: true);
-					playSound("sigmaSaberBlock", forcePlay: false, sendRpc: true);
-					return;
-				}
+			if (otherProj.isReflectShield) {
+				reflect(otherProj.owner, sendRpc: true);
+			} else {
+				deflect(otherProj.owner, sendRpc: true);
 			}
+			playSound("m10ding", sendRpc: true);
+			return;
 		}
 
 		if (ownedByLocalPlayer) {
@@ -540,57 +566,16 @@ public class Projectile : Actor {
 			}
 
 			var otherRs = other.gameObject as RollingShieldProj;
-			var otherRsc = other.gameObject as RollingShieldProjCharged;
-			if (otherProj != null && (otherRs != null || otherRsc != null) &&
+			if (otherProj != null && (otherRs != null) &&
 				damager.owner.alliance != otherProj.damager.owner.alliance
 			) {
-				if (this is ElectricSparkProj || this is ElectricSparkProjCharged || this is PlasmaGunProj || projId == (int)ProjIds.SparkMSpark) {
+				if (this is ElectricSparkProj || this is ElectricSparkProjCharged ||
+				this is PlasmaGunProj || projId == (int)ProjIds.SparkMSpark) {
 					otherRs?.destroySelf(doRpcEvenIfNotOwned: true);
-					otherRsc?.destroySelf(doRpcEvenIfNotOwned: true);
-				} else {
-					if (otherRsc != null) {
-						float decAmount = damager.damage * 2;
-						otherRsc.decAmmo(decAmount);
-						var bytes = BitConverter.GetBytes(decAmount);
-						Global.serverClient?.rpc(RPC.decShieldAmmo, (byte)otherProj.damager.owner.id, bytes[0], bytes[1], bytes[2], bytes[3]);
-					}
-
-					if (shouldShieldBlock) {
-						destroySelf(fadeSprite, fadeSound);
-						return;
-					}
-				}
-			}
-
-			if (otherProj != null && otherProj.isReflectShield &&
-				reflectable && damager.owner.alliance != otherProj.damager.owner.alliance
-			) {
-				if (deltaPos.x != 0 && Math.Sign(deltaPos.x) != otherProj.xDir) {
-					reflect(otherProj.owner, sendRpc: true);
-					playSound("sigmaSaberBlock", sendRpc: true);
-					return;
-				}
-			}
-
-			if (otherProj != null && otherProj.isDeflectShield && reflectable &&
-				damager.owner.alliance != otherProj.damager.owner.alliance
-			) {
-				if (deltaPos.x != 0 && Math.Sign(deltaPos.x) != otherProj.xDir) {
-					deflect(otherProj.owner, sendRpc: true);
-					playSound("sigmaSaberBlock", forcePlay: false, sendRpc: true);
-					return;
-				}
-			}
-
-			if (otherProj != null && otherProj.isShield && damager.owner.alliance != otherProj.damager.owner.alliance) {
-				if ((this is ParasiticBombProj || this is ParasiticBombProjCharged) &&
-					(otherProj.projId == (int)ProjIds.FrostShield || otherProj.projId == (int)ProjIds.FrostShieldAir || otherProj.projId == (int)ProjIds.FrostShieldGround)) {
-					// Parasitic bomb should go straight through frost shield projectiles
 				} else {
 					bool isDestroyable = otherProj is IDamagable;
-					if (shouldShieldBlock && !isDestroyable) {
+					if (destroyOnHit && !isDestroyable && shouldShieldBlock != false) {
 						destroySelf(fadeSprite, fadeSound);
-						playSound("m10ding", sendRpc: true);
 						return;
 					}
 				}
@@ -599,7 +584,10 @@ public class Projectile : Actor {
 			var otherBsc = other.gameObject as BubbleSplashProjCharged;
 			if (otherBsc != null && otherProj != null && damager.owner.alliance != otherProj.damager.owner.alliance) {
 				otherBsc.destroySelf(doRpcEvenIfNotOwned: true);
-				if (shouldShieldBlock && !(this is SpinWheelProj) && !(this is SpinWheelProjCharged) && !(this is SpinWheelProjCharged)) {
+				bool isDestroyable = otherProj is IDamagable;
+				if ((destroyOnHit && !isDestroyable || shouldShieldBlock == true) &&
+					this is not SpinWheelProj and not SpinWheelProjCharged
+				) {
 					destroySelf(fadeSprite, fadeSound);
 					return;
 				}
@@ -608,12 +596,10 @@ public class Projectile : Actor {
 			if (otherProj != null && otherProj is FrostShieldProj && projId == (int)ProjIds.TBreaker) {
 				otherProj.destroySelf(doRpcEvenIfNotOwned: true);
 			}
-
 			var otherPenguinSled = other.gameObject as ShotgunIceProjSled;
 			if ((this is FireWaveProj || this is FireWaveProjCharged) && otherPenguinSled != null && damager.owner.alliance != otherPenguinSled.damager.owner.alliance) {
 				otherPenguinSled.destroySelf(doRpcEvenIfNotOwned: true);
 			}
-
 			var otherFireWaveCharged = other.gameObject as FireWaveProjCharged;
 			if ((this is TornadoProj || this is TornadoProjCharged) && otherFireWaveCharged != null && damager.owner.alliance != otherFireWaveCharged.damager.owner.alliance) {
 				otherFireWaveCharged.putOutFire();
@@ -626,18 +612,60 @@ public class Projectile : Actor {
 			if ((this is TornadoProj || this is TornadoProjCharged) && otherFlameMBigFire != null && damager.owner.alliance != otherFlameMBigFire.damager.owner.alliance) {
 				otherFlameMBigFire.destroySelf(doRpcEvenIfNotOwned: true);
 			}
-
 			var otherSpeedBurner = other.gameObject as SpeedBurnerProj;
 			if ((this is BubbleSplashProj || this is BubbleSplashProjCharged) && otherSpeedBurner != null && damager.owner.alliance != otherSpeedBurner.damager.owner.alliance) {
 				otherSpeedBurner.destroySelf(doRpcEvenIfNotOwned: true);
 			}
 		}
 
-		var character = other.gameObject as Character;
-		var damagable = other.gameObject as IDamagable;
-		var damagableActor = damagable as Actor;
+		Character? character = other.gameObject as Character;
+		IDamagable? damagable = other.gameObject as IDamagable;
+		Actor? damagableActor = damagable?.actor();
 
-		if (damagable != null && !damagedOnce && other.otherCollider.isHurtBox()) {
+		// Blocking code.
+		bool wasBlocked = false;
+		if (shouldShieldBlock != false && otherProj != null && otherProj.isShield &&
+			damager.owner.alliance != otherProj.damager.owner.alliance && (
+				this is not ParasiticBombProj and not ParasiticBombProjCharged ||
+				otherProj.projId != (int)ProjIds.FrostShield &&
+				otherProj.projId != (int)ProjIds.FrostShieldAir &&
+				otherProj.projId != (int)ProjIds.FrostShieldGround
+			) && (
+				destroyOnHit && otherProj is not IDamagable || shouldShieldBlock == true
+			)
+		) {
+			// Check if the enemy can collide with the projectile
+			if (otherProj.ownerActor is IDamagable oidmg &&
+				oidmg.canBeDamaged(damager.owner.alliance, damager.owner.id, projId)
+			) {
+				damagable = oidmg;
+				damagableActor = damagable.actor();
+				character = damagableActor as Character;
+				damager.damage = 0;
+				wasBlocked = true;
+				// Screw you PBomb.
+				if (this is ParasiticBombProj pbomb &&
+					shouldDealDamage(damagable) &&
+					isNetcodeDamageOwner(damagable.actor())
+				) {
+					pbomb.fadeSprite = "explosion";
+					pbomb.fadeOnAutoDestroy = true;
+					playSound("explosion", sendRpc: true);
+					destroySelf(doRpcEvenIfNotOwned: true);
+					return;
+				}
+			}
+			// Clash if the owner does not exist.
+			else if (ownedByLocalPlayer) {
+				playSound("m10ding", sendRpc: true);
+				destroySelf(doRpcEvenIfNotOwned: true);
+				return;
+			}
+		}
+
+		if (damagable != null && !damagedOnce &&
+			(other.otherCollider.isHurtBox() || wasBlocked)
+		) {
 			bool canBeDamaged = damagable.canBeDamaged(damager.owner.alliance, damager.owner.id, projId);
 
 			if (canBeDamaged) {
@@ -659,9 +687,11 @@ public class Projectile : Actor {
 					owner.copyShotDamageEvents.Add(new CopyShotDamageEvent(character));
 				}
 
-				if (shouldDealDamage(damagable)) {
-					if (isNetcodeDamageOwner(damagable.actor())) {
-						damager.applyDamage(damagable, weakness, weapon, this, projId);
+				if (shouldDealDamage(damagable) && isNetcodeDamageOwner(damagable.actor())) {
+					damager.applyDamage(damagable, weakness, weapon, this, projId);
+					if (wasBlocked) {
+						playSound("m10ding", sendRpc: true);
+						destroySelf(doRpcEvenIfNotOwned: true);
 					}
 				}
 				onHitDamagable(damagable);
@@ -674,7 +704,7 @@ public class Projectile : Actor {
 				damagable.canBeHealed(damager.owner.alliance) && healAmount > 0
 			) {
 				if (Global.serverClient == null || damagableActor?.ownedByLocalPlayer == true) {
-					damagable.heal(owner, healAmount, allowStacking: true, drawHealText: true);
+					damagable.heal(owner, healAmount);
 				} else {
 					RPC.heal.sendRpc(owner, damagableActor?.netId ?? ushort.MaxValue, healAmount);
 				}
@@ -708,13 +738,10 @@ public class Projectile : Actor {
 		if (Global.serverClient == null) {
 			return true;
 		}
-		if (Global.level.server.favorHost && Global.level.server.isP2P) {
-			if (isDefenderFavored()) {
-				return Global.serverClient.isHost;
-			}
-			return ownedByLocalPlayer;
+		if (isFTS()) {
+			return Global.serverClient.isHost;
 		}
-		if (isDefenderFavored()) {
+		if (isFTD()) {
 			return enemyActor.ownedByLocalPlayer;
 		}
 		return ownedByLocalPlayer;

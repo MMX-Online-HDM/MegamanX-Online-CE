@@ -23,7 +23,7 @@ public partial class Player {
 	public static Player errorPlayer = new Player(
 		"Error", 255, -1,
 		new PlayerCharData() { charNum = -1 },
-		false, false, GameMode.neutralAlliance,
+		false, true, GameMode.neutralAlliance,
 		new Input(false),
 		new ServerPlayer(
 			"Error", 255, false,
@@ -34,11 +34,15 @@ public partial class Player {
 	public SpawnPoint? firstSpawn;
 	public Input input;
 	public Character? character;
-	public Character lastCharacter;
+	public Character? lastCharacter;
+	public IHudDrawable? lastHudChar;
 	public bool ownedByLocalPlayer;
 	public float hadoukenAmmo = 1920;
 	public float shoryukenAmmo = 1920;
 	public float fgMoveMaxAmmo = 1920;
+
+	public RideArmor? lastLinkedRide;
+	public Character? lastDamagedCharacter;
 	public bool isDefenderFavoredNonOwner;
 	public bool elimAlive => character?.alive == true;
 
@@ -73,7 +77,8 @@ public partial class Player {
 		if (pingOrStartPing == null) {
 			return "?";
 		}
-		return MathInt.Floor(pingOrStartPing.Value / 10f).ToString();
+		if (pingOrStartPing > 999) return "+999";
+		return MathInt.Floor(pingOrStartPing.Value).ToString();
 	}
 
 	public int? getPingOrStartPing() {
@@ -88,10 +93,10 @@ public partial class Player {
 	public int axlBulletType;
 	public List<bool> axlBulletTypeBought = new List<bool>() { true, false, false, false, false, false, false };
 	public List<float> axlBulletTypeAmmo = new List<float>() { 0, 0, 0, 0, 0, 0, 0 };
-	public List<float> axlBulletTypeLastAmmo = new List<float>() { 32, 32, 32, 32, 32, 32, 32 };
+	public List<float> axlBulletTypeLastAmmo = new List<float>() { 0, 0, 0, 0, 0, 0, 0 };
 	public int lastDNACoreIndex = 4;
 	public DNACore? lastDNACore;
-	
+
 	public float zoomRange {
 		get {
 			if (character is Axl axl && (axl.isWhiteAxl() || axl.hyperAxlStillZoomed)) return 100000;
@@ -213,6 +218,7 @@ public partial class Player {
 
 	public bool warpedInOnce;
 	public bool spawnedOnce;
+	public bool spawnedOnceAlt;
 
 	public bool isMuted;
 
@@ -302,6 +308,7 @@ public partial class Player {
 	// Note: these are not automatically applied,
 	// you need to add code in Global.level.joinedLateSyncPlayers
 	// and update PlayerSync class at top of this file
+	public int score;
 	public int kills;
 	public int assists;
 	public int deaths;
@@ -315,7 +322,6 @@ public partial class Player {
 	}
 	public ushort curMaxNetId;
 	public ushort curATransNetId;
-	public bool warpedIn = false;
 	public float readyTime;
 	public const float maxReadyTime = 1.75f;
 	public bool readyTextOver = false;
@@ -334,7 +340,7 @@ public partial class Player {
 	public bool speedDevil;
 
 	public Disguise? disguise;
-	
+
 	// Not sure what this is useful for,
 	// seems like a pointless clone of alliance that needs to be kept in sync.
 	public int newAlliance;
@@ -359,9 +365,12 @@ public partial class Player {
 		name = serverPlayer.name;
 		ping = serverPlayer.ping;
 
-		kills = serverPlayer.kills;
-		deaths = serverPlayer.deaths;
-
+		if (!Global.canControlKillscore) {
+			score = serverPlayer.score;
+			kills = serverPlayer.kills;
+			deaths = serverPlayer.deaths;
+			assists = serverPlayer.assists;
+		}
 		if (ownedByLocalPlayer && serverPlayer.autobalanceAlliance != null &&
 			newAlliance != serverPlayer.autobalanceAlliance.Value
 		) {
@@ -423,10 +432,9 @@ public partial class Player {
 	public static ShaderWrapper XBlueC = Helpers.cloneGenericPaletteShader("xBlueCharge");
 	public static ShaderWrapper XYellowC = Helpers.cloneGenericPaletteShader("xYellowCharge");
 	public static ShaderWrapper XOrangeC = Helpers.cloneGenericPaletteShader("xOrangeCharge");
-
 	public ShaderWrapper speedBurnerOrange = Helpers.cloneGenericPaletteShader("speedBurnerOrange");
 	public ShaderWrapper speedBurnerGrey = Helpers.cloneGenericPaletteShader("speedBurnerGrey");
-
+	public ShaderWrapper busterGoliath = Helpers.cloneGenericPaletteShader("busterGoliath");
 
 	// Character specific data populated on RPC request
 	//public ushort? charNetId;
@@ -434,8 +442,7 @@ public partial class Player {
 	//public float charXPos;
 	//public float charYPos;
 	//public int charXDir;
-	public Dictionary<int, int> charNumToKills = new Dictionary<int, int>() {
-	};
+	public Dictionary<int, int> charNumToKills = new Dictionary<int, int>() { };
 
 	public int hyperChargeSlot;
 	public int xArmor1v1;
@@ -461,6 +468,10 @@ public partial class Player {
 
 	public float lastMashAmount;
 	public int lastMashAmountSetFrame;
+
+	// Netcode stuff.
+	public long lastNetSendFrame;
+	public long lastHostNetSendFrame;
 
 	public bool is1v1MaverickX1() {
 		return maverick1v1 <= 8;
@@ -511,19 +522,20 @@ public partial class Player {
 		if (Global.level?.server?.customMatchSettings != null) {
 			return Global.level.server.customMatchSettings.startSubTanks;
 		}
-
 		return 0;
 	}
 
 	public int getStartSubTanksForChar() {
-		if (!Global.level.server.disableHtSt && Global.level?.server?.customMatchSettings == null && !Global.level.gameMode.isTeamMode) {
+		if (!Global.level.server.disableHtSt &&
+			Global.level.server?.customMatchSettings == null &&
+			!Global.level.gameMode.isTeamMode
+		) {
 			int leaderKills = Global.level.getLeaderKills();
 			if (leaderKills >= 32) return 4;
 			if (leaderKills >= 24) return 3;
 			if (leaderKills >= 16) return 2;
 			if (leaderKills >= 8) return 1;
 		}
-
 		return 0;
 	}
 
@@ -544,7 +556,8 @@ public partial class Player {
 		this.isAI = isAI;
 
 		// Iterate over each charID and populate.
-		foreach (int i in Enum.GetValues(typeof(CharIds)).Cast<int>()) {
+		foreach (CharIds cid in Enum.GetValues(typeof(CharIds))) {
+			int i = (int)cid;
 			heartTanksMap[i] = 0;
 			charCurrency[i] = 0;
 			subTanksMap[i] = [];
@@ -562,9 +575,9 @@ public partial class Player {
 				playerData.charNum = (int)CharIds.Sigma;
 			}
 		}
+
 		this.charNum = charNum;
 		newCharNum = charNum;
-
 		this.input = input;
 		this.ownedByLocalPlayer = ownedByLocalPlayer;
 
@@ -600,7 +613,7 @@ public partial class Player {
 
 		this.serverPlayer = serverPlayer;
 
-		if (ownedByLocalPlayer && !isAI) {
+		if (ownedByLocalPlayer && (!isAI || Global.level.isTraining())) {
 			loadout = LoadoutData.createFromOptions(id);
 			loadoutSet = true;
 		} else {
@@ -623,36 +636,37 @@ public partial class Player {
 				(getModifiedHealth(20) + heartTanks * getHeartTankModifier()) * getHpMod()
 			);
 		}
+		if (controlMode == MaverickModeId.Striker) {
+			return MathF.Ceiling(getModifiedHealth(16) * getHpMod());
+		}
 		return MathF.Ceiling(getModifiedHealth(24) * getHpMod());
 	}
 
 	public bool hasAllItems() {
-		return subtanks.Count >= UpgradeMenu.getMaxSubTanks() && heartTanks >= UpgradeMenu.getMaxHeartTanks();
+		return (
+			(subtanks.Count >= UpgradeMenu.getMaxSubTanks() || subtanks.Count >= 1) &&
+			(heartTanks >= UpgradeMenu.getMaxHeartTanks() || heartTanks >= 8)
+		);
 	}
 
 	public static float getHpMod() {
-		if (Global.level.server.customMatchSettings != null) {
-			return Global.level.server.customMatchSettings.healthModifier;
-		}
-		return 1;
+		return Global.customSettings?.healthModifier ?? 1;
 	}
 
 	public static decimal getHpDMod() {
-		if (Global.level.server.customMatchSettings != null) {
-			return (decimal)Global.level.server.customMatchSettings.healthModifier;
-		}
-		return 1;
+		return (decimal)getHpMod();
 	}
 
 	public static float getBaseHp() {
-		if (Global.level.server.customMatchSettings != null) {
-			return Global.level.server.customMatchSettings.baseHp;
-		}
-		return 16;
+		return Global.customSettings?.baseHp ?? 16;
+	}
+
+	public static float getHealthModifier() {
+		return Global.customSettings?.healthModifier ?? 1;
 	}
 
 	public static int getModifiedHealth(float health) {
-		if (Global.level.server.customMatchSettings != null) {
+		if (Global.customSettings != null) {
 			float retHp = getBaseHp();
 			float extraHP = health - 16;
 
@@ -678,7 +692,7 @@ public partial class Player {
 		}
 		int bonus = 0;
 		if (isSigma) {
-			bonus = 6;
+			bonus = 4;
 		}
 		return MathF.Ceiling(
 			(getModifiedHealth(16 + bonus) + heartTanks * getHeartTankModifier()) * getHpMod()
@@ -730,7 +744,9 @@ public partial class Player {
 		int netIdInt = charNetId;
 		int maxIdInt = Level.firstNormalNetId;
 		int diff = (netIdInt - maxIdInt);
-		if (diff < 0) return null;
+		if (diff < 0) {
+			return null;
+		}
 		if (diff % netIdsPerPlayer != 0) {
 			return null;
 		}
@@ -746,13 +762,17 @@ public partial class Player {
 	}
 
 	public ushort getNextATransNetId() {
+		// If a non-local call this we messed up bad.
+		if (!ownedByLocalPlayer) {
+			throw new Exception("Non-local player attemtped to move a character NetID");
+		}
 		if (curATransNetId < getStartNetId()) {
-			curATransNetId = (ushort)(getStartNetId());
+			curATransNetId = getStartNetId();
 		}
 		ushort retId = curATransNetId;
 		curATransNetId++;
 		if (curATransNetId >= getStartNetId() + 10) {
-			curATransNetId = (ushort)(getStartNetId());
+			curATransNetId = getStartNetId();
 		}
 		return retId;
 	}
@@ -760,6 +780,10 @@ public partial class Player {
 	// Usually, only the main player is allowed to get the next actor net id. 
 	// The exception is if you call setNextActorNetId() first. The assert checks for that in debug.
 	public ushort getNextActorNetId(bool allowNonMainPlayer = false) {
+		// If a non-local call this we messed up bad.
+		if (!ownedByLocalPlayer) {
+			throw new Exception("Non-local player attemtped to move a proj NetID");
+		}
 		// Increase by 1 normall.
 		int retId = curMaxNetId;
 		curMaxNetId++;
@@ -789,6 +813,9 @@ public partial class Player {
 	public bool isCrouchHeld() {
 		if (character == null) {
 			return false;
+		}
+		if (character.rideArmorPlatform != null) {
+			return true;
 		}
 		if (character is not Axl || Options.main.axlAimMode == 2) {
 			return input.isHeld(Control.Down, this);
@@ -821,6 +848,13 @@ public partial class Player {
 		if (readyTime >= maxReadyTime) {
 			readyTextOver = true;
 		}
+		if (Global.canControlKillscore &&
+			Global.floorFrameCount % 240 == 0 &&
+			lastHostNetSendFrame != Global.floorFrameCount
+		) {
+			lastHostNetSendFrame = Global.floorFrameCount;
+			RPC.updatePlayer.sendRpc(this);
+		}
 		if (!ownedByLocalPlayer) {
 			return;
 		}
@@ -829,13 +863,8 @@ public partial class Player {
 			isAI = false;
 			if (character != null) character.ai = null;
 		}
-
 		if (!Global.level.gameMode.isOver) {
 			respawnTime -= Global.spf;
-		}
-
-		if (Global.canControlKillscore && Global.isOnFrame(30)) {
-			RPC.updatePlayer.sendRpc(id, kills, deaths);
 		}
 
 		if (character == null && respawnTime <= 0 && eliminated()) {
@@ -846,13 +875,12 @@ public partial class Player {
 			}
 			return;
 		}
-
 		vileFormToRespawnAs = 0;
 		hyperSigmaRespawn = false;
 
 		if (character is Vile vile) {
 			if (isSelectingRA()) {
-				int maxRAIndex = vile.isVileMK1 ? 3 : 4;
+				int maxRAIndex = 4;
 				if (input.isPressedMenu(Control.MenuLeft)) {
 					selectedRAIndex--;
 					if (selectedRAIndex < 0) selectedRAIndex = maxRAIndex;
@@ -861,7 +889,6 @@ public partial class Player {
 					if (selectedRAIndex > maxRAIndex) selectedRAIndex = 0;
 				}
 			}
-
 			if (canReviveVile()) {
 				if (input.isPressed(Control.Special1, this) || Global.shouldAiAutoRevive) {
 					reviveVile(false);
@@ -869,47 +896,14 @@ public partial class Player {
 					reviveVile(true);
 				}
 			}
-		}
-		else if (character is BaseSigma) {
-			/*if (isSelectingCommand()) {
-				if (maverickWeapon.selCommandIndexX == 1) {
-					if (input.isPressedMenu(Control.MenuDown)) {
-						maverickWeapon.selCommandIndex--;
-						if (maverickWeapon.selCommandIndex < 1) {
-							maverickWeapon.selCommandIndex = MaverickWeapon.maxCommandIndex;
-						}
-					} else if (input.isPressedMenu(Control.MenuUp)) {
-						maverickWeapon.selCommandIndex++;
-						if (maverickWeapon.selCommandIndex > MaverickWeapon.maxCommandIndex) {
-							maverickWeapon.selCommandIndex = 1;
-						}
-					}
-
-					if (maverickWeapon.selCommandIndex == 2) {
-						if (input.isPressedMenu(Control.Left)) {
-							maverickWeapon.selCommandIndexX--;
-						}
-						else if (input.isPressedMenu(Control.Right)) {
-							maverickWeapon.selCommandIndexX++;
-						}
-					}
-				} else {
-					if (input.isPressedMenu(Control.Left) && maverickWeapon.selCommandIndexX == 2) {
-						maverickWeapon.selCommandIndexX = 1;
-					} else if (input.isPressedMenu(Control.Right) && maverickWeapon.selCommandIndexX == 0) {
-						maverickWeapon.selCommandIndexX = 1;
-					}
-				}
-			}
-			*/
-			
+		} else if (character is BaseSigma) {
 			if (canReviveSigma(out var spawnPoint, 2) &&
 				(input.isPressed(Control.Special2, this) ||
 				Global.level.isHyper1v1() ||
 				Global.shouldAiAutoRevive
 			)
 			) {
-				reviveSigma(loadout.sigmaLoadout.sigmaForm , spawnPoint);
+				reviveSigma(loadout.sigmaLoadout.sigmaForm, spawnPoint);
 			}
 		} else if (character is MegamanX) {
 			if (canReviveX() && (input.isPressed(Control.Special2, this) || Global.shouldAiAutoRevive)) {
@@ -921,24 +915,15 @@ public partial class Player {
 		if (character == null && ownedByLocalPlayer) {
 			if (!warpedInOnce && firstSpawn == null) {
 				firstSpawn = Global.level.getSpawnPoint(this, true);
-				Global.level.camX = MathF.Round(firstSpawn.pos.x) - Global.halfScreenW * Global.viewSize;
-				Global.level.camY = MathF.Round(firstSpawn.getGroundY()) - Global.halfScreenH * Global.viewSize - 30;
-
-				Global.level.camX = Helpers.clamp(Global.level.camX, 0, Global.level.width - Global.viewScreenW);
-				Global.level.camY = Helpers.clamp(Global.level.camY, 0, Global.level.height - Global.viewScreenH);
-
-				Global.level.computeCamPos(
-					new Point(
-						Global.level.camX + Global.halfScreenW * Global.viewSize,
-						Global.level.camY + Global.halfScreenH * Global.viewSize
-					),
-					null
+				Global.level.camera.changeCenter(
+					MathInt.Round(firstSpawn.pos.x),
+					MathInt.Round(firstSpawn.getGroundY())
 				);
 			}
 			if (shouldRespawn()) {
 				ushort charNetId = getNextATransNetId();
 
-				if (Global.level.gameMode is TeamDeathMatch && Global.level.teamNum > 2 && warpedInOnce) {
+				if (Global.level.gameMode.spawnOnAlly && warpedInOnce) {
 					List<Player> spawnPoints = Global.level.players.FindAll(
 						p => p.teamAlliance == teamAlliance && p.character?.alive == true
 					);
@@ -954,14 +939,13 @@ public partial class Player {
 							warpInPos, randomChar.xDir, charNetId, true
 						);
 					} else {
-						SpawnPoint spawnPoint = firstSpawn ?? Global.level.getSpawnPoint(this, !warpedInOnce);
+						SpawnPoint spawnPoint = firstSpawn ?? Global.level.getSpawnPoint(this, false);
 						firstSpawn = null;
 						int spawnPointIndex = Global.level.spawnPoints.IndexOf(spawnPoint);
 						spawnCharAtSpawnIndex(spawnPointIndex, charNetId, true);
 					}
-				}
-				else {
-					SpawnPoint spawnPoint = firstSpawn ?? Global.level.getSpawnPoint(this, !warpedInOnce);
+				} else {
+					SpawnPoint spawnPoint = firstSpawn ?? Global.level.getSpawnPoint(this, false);
 					firstSpawn = null;
 					int spawnPointIndex = Global.level.spawnPoints.IndexOf(spawnPoint);
 					spawnCharAtSpawnIndex(spawnPointIndex, charNetId, true);
@@ -999,7 +983,7 @@ public partial class Player {
 		}
 		if (isAI) { return true; }
 		if (Global.level.is1v1()) { return true; }
-		
+
 
 		if (!Menu.inMenu && input.isPressedMenu(Control.MenuConfirm)) {
 			return true;
@@ -1023,7 +1007,6 @@ public partial class Player {
 		);
 	}
 
-	
 	public byte[] getCharSpawnData(int charNum, bool sendData = true, LoadoutData? loadout = null) {
 		if (ownedByLocalPlayer && sendData) {
 			applyLoadoutChange();
@@ -1067,7 +1050,6 @@ public partial class Player {
 		if (sendRpc) {
 			RPC.spawnCharacter.sendRpc(spawnCharNum, extraData, pos, xDir, id, charNetId);
 		}
-
 		if (Global.level.gameMode.isTeamMode) {
 			alliance = newAlliance;
 		}
@@ -1077,7 +1059,6 @@ public partial class Player {
 		if (!forceSpawn && isMainChar && character != null || charNetId == character?.netId) {
 			return null;
 		}
-
 		// ONRESPAWN, SPAWN, RESPAWN, ON RESPAWN, ON SPAWN LOGIC, SPAWNLOGIC
 		if (isMainChar) {
 			charNum = (CharIds)spawnCharNum switch {
@@ -1102,9 +1083,16 @@ public partial class Player {
 					Options.main.maverickStartFollow ? MaverickAIBehavior.Follow : MaverickAIBehavior.Defend
 				);
 			}
+			newCharNum = spawnCharNum;
+			charNum = spawnCharNum;
+			spawnedOnce = true;
+			spawnedOnceAlt = true;
 		}
 		assassinHitPos = null;
 
+		if (ownedByLocalPlayer) {
+			lastDamagedCharacter = null;
+		}
 		Character newChar;
 		bool isNonMain = !isMainChar;
 		int htCount = getHeartTanks(spawnCharNum);
@@ -1254,6 +1242,11 @@ public partial class Player {
 			configureWeapons(newChar);
 			character = newChar;
 			lastCharacter = newChar;
+			lastHudChar = newChar;
+			if (!ownedByLocalPlayer) {
+				warpedInOnce = true;
+			}
+			character.linkedRideArmor = lastLinkedRide;
 		}
 		// Hyper mode overrides (POST)
 		if (Global.level.isHyperMatch() && ownedByLocalPlayer) {
@@ -1273,15 +1266,15 @@ public partial class Player {
 				}
 			}
 			if (newChar is Axl axl) {
-				if (loadout.axlLoadout.hyperMode == 0) {
+				if (loadout.axlLoadout?.hyperMode != 0) {
+					axl.stingChargeTime = 8;
+					axl.hyperAxlUsed = true;
+					currency = 9999; // GSU: wat | Gacel: Really WTF.
+				} else {
 					axl.whiteAxlTime = 100000;
 					axl.hyperAxlUsed = true;
 					var db = new DoubleBullet();
 					weapons[0] = db;
-				} else {
-					axl.stingChargeTime = 8;
-					axl.hyperAxlUsed = true;
-					currency = 9999; //wat
 				}
 			}
 			if (newChar is PunchyZero pzero) {
@@ -1303,12 +1296,12 @@ public partial class Player {
 		if (newChar.rideArmor != null) {
 			newChar.rideArmor.xDir = xDir;
 		}
-		if (isMainChar) {
+		if (isMainChar && ownedByLocalPlayer) {
 			if (isMainPlayer && isCamPlayer) {
-				Global.level.snapCamPos(newChar.getCamCenterPos(), null);
+				Global.level.camera.changeCenter(newChar.getCamCenterPos());
 				//console.log(Global.level.camX + "," + Global.level.camY);
 			}
-			warpedIn = true;
+			warpedInOnce = true;
 		}
 		return newChar;
 	}
@@ -1323,7 +1316,9 @@ public partial class Player {
 
 	public void possesseeUpdate() {
 		if (Global.isOnFrameCycle(60) && character != null) {
-			character.damageHistory.Add(new DamageEvent(possesser, 136, (int)ProjIds.Sigma2ViralPossess, true, Global.time));
+			character.damageHistory.Add(
+				new DamageEvent(possesser, 136, (int)ProjIds.Sigma2ViralPossess, true, Global.time)
+			);
 		}
 
 		float myMashValue = mashValue();
@@ -1347,7 +1342,7 @@ public partial class Player {
 		input.possessedControlHeld[Control.Shoot] = Global.input.isHeld(Control.Shoot, Global.level.mainPlayer);
 		input.possessedControlHeld[Control.Special1] = Global.input.isHeld(Control.Special1, Global.level.mainPlayer);
 		input.possessedControlHeld[Control.Taunt] = Global.input.isHeld(Control.Taunt, Global.level.mainPlayer);
-		
+
 		byte inputHeldByte = Helpers.boolArrayToByte(new bool[] {
 				input.possessedControlHeld[Control.Left],
 				input.possessedControlHeld[Control.Right],
@@ -1482,7 +1477,7 @@ public partial class Player {
 				sigmaForm = data.extraData[0],
 				maverick1 = data.extraData[1],
 				maverick2 = data.extraData[2],
-				commandMode =  data.extraData[3]
+				commandMode = data.extraData[3]
 			};
 			if (data.extraData[0] == 2) {
 				retChar = new Doppma(
@@ -1540,6 +1535,7 @@ public partial class Player {
 				heartTanks: oldChar.heartTanks, isATrans: true
 			);
 		}
+		// Raging Charge X
 		else if (data.charNum == (int)CharIds.RagingChargeX) {
 			retChar = new RagingChargeX(
 				this, oldChar.pos.x, oldChar.pos.y, oldChar.xDir,
@@ -1598,8 +1594,7 @@ public partial class Player {
 		if (oldATrans) {
 			if (dnaCore.charNum == (int)CharIds.RagingChargeX) {
 				dnaCore.charNum = (int)CharIds.X;
-			}
-			else if (dnaCore.charNum == (int)CharIds.KaiserSigma) {
+			} else if (dnaCore.charNum == (int)CharIds.KaiserSigma) {
 				dnaCore.charNum = (int)CharIds.Sigma;
 			} else if (dnaCore.charNum == (int)CharIds.WolfSigma) {
 				dnaCore.charNum = (int)CharIds.Sigma;
@@ -1718,14 +1713,14 @@ public partial class Player {
 				loadout: atLoadout.pzeroLoadout.clone(),
 				heartTanks: oldChar.heartTanks, isATrans: true
 			);
-		} else if  (spawnCharNum == (int)CharIds.KaiserSigma) {
+		} else if (spawnCharNum == (int)CharIds.KaiserSigma) {
 			retChar = new KaiserSigma(
 				this, oldChar.pos.x, oldChar.pos.y, oldChar.xDir,
 				true, dnaNetId, ownedByLocalPlayer,
 				isRevive: false, isWarpIn: false,
 				heartTanks: oldChar.heartTanks, isATrans: true
 			);
-		} else if  (spawnCharNum == (int)CharIds.WolfSigma) {
+		} else if (spawnCharNum == (int)CharIds.WolfSigma) {
 			retChar = new WolfSigma(
 				this, oldChar.pos.x, oldChar.pos.y, oldChar.xDir,
 				true, dnaNetId, ownedByLocalPlayer,
@@ -1742,8 +1737,13 @@ public partial class Player {
 			throw new Exception("Error: Non-valid char ID: " + spawnCharNum);
 		}
 		if (retChar is Vile vile) {
-			if (isVileMK5) vile.vileForm = 2;
-			else if (isVileMK2) vile.vileForm = 1;
+			if (isVileMK5) {
+				vile.vileForm = 2;
+				vile.isPuppeteer = true;
+			}
+			else if (isVileMK2) {
+				vile.vileForm = 1;
+			}
 		}
 		retChar.addTransformAnim();
 		retChar.linkedDna = dnaCore;
@@ -1828,7 +1828,7 @@ public partial class Player {
 		retChar.flinchCooldown = oldChar.flinchCooldown;
 
 		if (weapon != null && oldATrans) {
-			weapon.shootCooldown = 0.25f;
+			weapon.triggerCooldown(2);
 		}
 		if (retChar is MegamanX mmx) {
 			if (dnaCore.hyperMode == DNACoreHyperMode.UltimateArmor) {
@@ -1959,11 +1959,9 @@ public partial class Player {
 			if (newChar == null) {
 				throw new Exception("Error: Null spawnChar on ATrans tranform.");
 			}
-		}
-		else if (newChar == null) {
+		} else if (newChar == null) {
 			throw new Exception("Error: Null newChar on ATrans tranform.");
-		}
-		else {
+		} else {
 			Global.level.addGameObject(newChar);
 		}
 		newChar.pos = oldChar.pos;
@@ -2089,37 +2087,23 @@ public partial class Player {
 	}
 
 	public void removeOwnedActors() {
-		foreach (var go in Global.level.gameObjects) {
-			if (go is Actor actor && actor.netOwner == this && actor.cleanUpOnPlayerLeave()) {
+		foreach (GameObject go in Global.level.gameObjects) {
+			if (go is Actor actor && actor.netOwner == this && (
+				actor.cleanUpOnPlayerLeave ||
+				!actor.canBeLocal && actor.cleanUpOnNoResponse
+			)) {
 				actor.destroySelf();
 			}
 		}
 	}
 
-	public void removeOwnedGrenades() {
-		for (int i = grenades.Count - 1; i >= 0; i--) {
-			grenades[i].destroySelf();
-		}
-		grenades.Clear();
-	}
-
-	public void removeOwnedIceStatues() {
-		for (int i = iceStatues.Count - 1; i >= 0; i--) {
-			iceStatues[i].destroySelf();
-		}
-		iceStatues.Clear();
-	}
-
-	public void removeOwnedSeeds() {
-		for (int i = seeds.Count - 1; i >= 0; i--) {
-			seeds[i].destroySelf();
-		}
-		seeds.Clear();
-	}
-
-	public void removeOwnedMechaniloids() {
-		for (int i = mechaniloids.Count - 1; i >= 0; i--) {
-			mechaniloids[i].destroySelf();
+	// Cleanup any buffered destroyed actors on player leave to prevent bugs.
+	public void cleanupDeletedActors() {
+		ushort[] actorKeys = Global.level.destroyedActorsById.Keys.ToArray();
+		foreach (ushort key in actorKeys) {
+			if (Global.level.getPlayerById(key) == this) {
+				Global.level.destroyedActorsById.Remove(key);
+			}
 		}
 	}
 
@@ -2163,9 +2147,6 @@ public partial class Player {
 				if (character.charState is SniperAimAxl) {
 					return false;
 				}
-				if (character.rideArmor?.rideArmorState is RADropIn) {
-					return false;
-				}
 			}
 			if (character is BaseSigma sigma && sigma.tagTeamSwapProgress > 0) {
 				return false;
@@ -2191,9 +2172,8 @@ public partial class Player {
 		if (Global.level?.server?.customMatchSettings != null) {
 			fillSubtank(Global.level.server.customMatchSettings.subtankGain);
 		} else {
-			if (character is Zero or PunchyZero or BusterZero) fillSubtank(2);
-			if (character is Vile) fillSubtank(2);
-            if (character is Axl) fillSubtank(3);
+			if (character is Zero or PunchyZero or Vile) fillSubtank(2);
+            if (character is Axl or BusterZero) fillSubtank(3);
             if (character is MegamanX or BaseSigma) fillSubtank(4);
 		}
 		if (character is Zero zero && zero.isViral) {
@@ -2209,9 +2189,6 @@ public partial class Player {
 			return;
 		}
 		if (character is RagingChargeX or KaiserSigma or ViralSigma or WolfSigma) {
-			return;
-		}
-		if (character?.rideArmor?.isGoliath == true && character?.charState is InRideArmor) {
 			return;
 		}
 		if (character is MegamanX mmx && mmx.hasUltimateArmor) {
@@ -2230,26 +2207,35 @@ public partial class Player {
 		}
 		if (Global.level?.server?.customMatchSettings != null) {
 			return Global.level.server.customMatchSettings.startCurrency;
+
 		}
 		return 3;
+	}
+
+	public virtual void onKillEffects(
+		bool isAssist, Player? enemy,
+		Actor? damager, Character? enemyChar
+	) {
 	}
 
 	public int getRespawnTime() {
 		if (Global.level.isTraining() || Global.level.isRace()) {
 			return 2;
 		}
-		if (Global.level.gameMode is TeamElimAlt) {
+		if (Global.level.gameMode is TeamElimAlt or ElimAlt) {
 			return 4;
 		}
 		if (Global.level?.server?.customMatchSettings != null) {
 			return Global.level.server.customMatchSettings.respawnTime;
-		} else {
-			if (Global.level?.gameMode is ControlPoints && alliance == GameMode.redAlliance) {
-				return 7;
-			}
-			if (Global.level?.gameMode is KingOfTheHill) {
-				return 7;
-			}
+		}
+		if (Global.level?.gameMode is ControlPoints && alliance == GameMode.redAlliance) {
+			return 7;
+		}
+		if (Global.level?.gameMode is KingOfTheHill) {
+			return 7;
+		}
+		if (Global.level.gameMode is FFADeathMatch) {
+			return 5;
 		}
 		return 5;
 	}
@@ -2258,18 +2244,16 @@ public partial class Player {
 		if (Global.level.isElimination() ||
 			!lastDeathCanRevive ||
 			newCharNum != (int)CharIds.Vile ||
-			currency < reviveVileCost
+			currency < reviveVileCost ||
+			character?.isATrans == true ||
+			character?.charState is not Die ||
+			character is not Vile vile ||
+			vile.isExForm ||
+			vile.deadCooldown > 0
 		) {
 			return false;
 		}
-		if (character?.isATrans == true) return false;	
-		if (character?.charState is not Die) return false;
-		if (character is not Vile) return false;
-		if (character is Vile vava) {
-			if (vava.isVileMK5) return false;
-			if (vava.summonedGoliath) return false;
-			if (vava.deadCooldown > 0) return false;
-        }
+
 		return true;
 	}
 
@@ -2355,13 +2339,14 @@ public partial class Player {
 		if (character is not Vile vile) {
 			return;
 		}
-
-		if (toMK5) {
+		if (toMK5 && vile.vileForm != 2) {
 			vileFormToRespawnAs = 2;
 		} else if (vile.vileForm == 0) {
 			vileFormToRespawnAs = 1;
 		} else if (vile.vileForm == 1) {
 			vileFormToRespawnAs = 2;
+		} else if (vile.vileForm == 2) {
+			vileFormToRespawnAs = 1;
 		}
 
 		respawnTime = 0;
@@ -2382,6 +2367,7 @@ public partial class Player {
 		}
 		if (toMK5) {
 			vile.vileForm = 2;
+			vile.isPuppeteer = true;
 		} else {
 			vile.vileForm = 1;
 		}
@@ -2400,13 +2386,13 @@ public partial class Player {
 		}
 		ushort newNetId = getNextATransNetId();
 
-		if (form == 0) {
+		/*if (form == 0) {
 			WolfSigma wolfSigma = new WolfSigma(
 				this, spawnPoint.x, spawnPoint.y, sigma.xDir, true,
 				newNetId, true
 			);
 			character = wolfSigma;
-		} else if (form == 1) {
+		} else*/ if (form == 1) {
 			ViralSigma viralSigma = new ViralSigma(
 				this, spawnPoint.x, spawnPoint.y - 16, sigma.xDir, true,
 				newNetId, true
@@ -2419,11 +2405,13 @@ public partial class Player {
 			);
 			character = kaiserSigma;
 		}
+		lastCharacter = character;
+		lastHudChar = character;
 		RPC.reviveSigma.sendRpc(form, spawnPoint, id, newNetId);
 	}
 
 	public void reviveSigmaNonOwner(int form, Point spawnPoint, ushort sigmaNetId) {
-		if (form == 0) {
+		/*if (form == 0) {
 			WolfSigma WolfSigma = new WolfSigma(
 				this, spawnPoint.x, spawnPoint.y, character?.xDir ?? 1, true,
 				sigmaNetId, false
@@ -2431,16 +2419,14 @@ public partial class Player {
 			character = WolfSigma;
 			character.changeSprite("sigma_wolf_head", true);
 		}
-		if (form == 1) {
+		else*/ if (form == 1) {
 			ViralSigma ViralSigma = new ViralSigma(
 				this, spawnPoint.x, spawnPoint.y - 16, character?.xDir ?? 1, true,
 				sigmaNetId, false
 			);
 			character = ViralSigma;
 			character.changeSprite("viralsigma_enter", true);
-		}
-		
-		if (form >= 2) {
+		} else {
 			KaiserSigma kaiserSigma = new KaiserSigma(
 				this, spawnPoint.x, spawnPoint.y, character?.xDir ?? 1, true,
 				sigmaNetId, false
@@ -2475,7 +2461,9 @@ public partial class Player {
 		if (character == null) {
 			return;
 		}
-		explodeDieEffect = ExplodeDieEffect.createFromActor(this, character, 20, 1.5f, false, doExplosion: false);
+		explodeDieEffect = ExplodeDieEffect.createFromActor(
+			this, character, 20, 1.5f, false, doExplosion: false
+		);
 		Global.level.addEffect(explodeDieEffect);
 	}
 
@@ -2573,7 +2561,7 @@ public partial class Player {
 			character?.changePos(newPos);
 		}
 		character?.applyDamage(Damager.forceKillDamage, this, character, null, null);
-		
+
 		foreach (Maverick maverick in mavericks) {
 			if (maverick.state is not MExit && !maverick.destroyed) {
 				maverick.changeState(new MExit(maverick.pos, false));
@@ -2583,6 +2571,9 @@ public partial class Player {
 
 	public bool isGridModeEnabled() {
 		if (isAxl || isDisguisedAxl) {
+			if (character is not Axl and not MegamanX) {
+				return false;
+			}
 			if (Options.main.useMouseAim) return false;
 			if (Global.level.is1v1()) return Options.main.gridModeAxl > 0;
 			return Options.main.gridModeAxl > 1;
@@ -2590,7 +2581,6 @@ public partial class Player {
 			if (Global.level.is1v1()) return Options.main.gridModeX > 0;
 			return Options.main.gridModeX > 1;
 		}
-
 		return false;
 	}
 
@@ -2712,6 +2702,19 @@ public partial class Player {
 		Key key = (Key)control;
 		input.keyPressed[key] = !input.keyHeld.GetValueOrDefault(key);
 		input.keyHeld[key] = true;
+		if (input.keyHeldAI[key] == null) {
+			input.keyHeldAI[key] = 0;
+		}
+	}
+
+	public void hold(string inputMapping, int frames) {
+		string keyboard = "keyboard";
+		int? control = Control.controllerNameToMapping[keyboard].GetValueOrDefault(inputMapping);
+		if (control == null) return;
+		Key key = (Key)control;
+		input.keyPressed[key] = !input.keyHeld.GetValueOrDefault(key);
+		input.keyHeld[key] = true;
+		input.keyHeldAI[key] = frames;
 	}
 
 	public void release(string inputMapping) {
@@ -2721,19 +2724,19 @@ public partial class Player {
 		Key key = (Key)control;
 		input.keyHeld[key] = false;
 		input.keyPressed[key] = false;
+		input.keyHeldAI[key] = 0;
 	}
 
 	public void clearAiInput() {
-		input.keyHeld.Clear();
-		input.keyPressed.Clear();
-		if (character != null && character.ai.framesChargeHeld > 0) {
-			press("shoot");
-		}
-		if (character != null) {
-			if (character.ai.jumpTime > 0) {
-				press("jump");
+		Key[] keyList = input.keyHeldAI.Keys.ToArray();
+		foreach (Key key in keyList) {
+			if (input.keyHeldAI[key] is null or <= 0) {
+				input.keyHeld[key] = false;
+				input.keyPressed[key] = false;
+				input.keyHeldAI[key] = null;
 			} else {
-				release("jump");
+				input.keyHeldAI[key] -= Global.gameSpeed;
+				input.keyPressed[key] = false;
 			}
 		}
 	}
@@ -2788,33 +2791,24 @@ public partial class Player {
 	}
 
 	public void addKill() {
-		if (Global.serverClient == null) {
-			kills++;
-		} else if (Global.canControlKillscore) {
-			kills++;
-			if (!charNumToKills.ContainsKey(realCharNum)) {
-				charNumToKills[realCharNum] = 0;
-			}
-			charNumToKills[realCharNum]++;
-			RPC.updatePlayer.sendRpc(id, kills, deaths);
+		if (Global.serverClient != null && !Global.canControlKillscore) {
+			return;
 		}
+		kills++;
 	}
 
 	public void addAssist() {
+		if (Global.serverClient != null && !Global.canControlKillscore) {
+			return;
+		}
 		assists++;
 	}
 
 	public void addDeath() {
-		if (isSigma && maverick1v1 == null && Global.level.isHyper1v1() && !lastDeathWasSigmaHyper) {
+		if (Global.serverClient != null && !Global.canControlKillscore) {
 			return;
 		}
-
-		if (Global.serverClient == null) {
-			deaths++;
-		} else if (Global.canControlKillscore) {
-			deaths++;
-			RPC.updatePlayer.sendRpc(id, kills, deaths);
-		}
+		deaths++;
 	}
 
 	public float mashValue() {
@@ -2867,7 +2861,7 @@ public partial class Player {
 		if (isDead) return false;
 		if (character == null) return false;
 		if (character.healAmount > 0) return false;
-		if (health <= 0 || health >= maxHealth) return false;
+		if (!character.alive || character.health >= character.maxHealth) return false;
 		if (subtank.health <= 0) return false;
 		if (character.charState is WarpOut) return false;
 		if (character.charState.invincible) return false;
@@ -2903,6 +2897,12 @@ public partial class Player {
 		return character?.usedSubtank != null;
 	}
 
+	public void delaySubtank() {
+		if (isMainPlayer) {
+			UpgradeMenu.subtankDelay = UpgradeMenu.maxSubtankDelay;
+		}
+	}
+
 	public int getSpawnIndex(int spawnPointCount) {
 		var nonSpecPlayers = Global.level.nonSpecPlayers();
 		nonSpecPlayers = nonSpecPlayers.OrderBy(p => p.id).ToList();
@@ -2913,10 +2913,17 @@ public partial class Player {
 		return index;
 	}
 
-	public void delaySubtank() {
-		if (isMainPlayer) {
-			UpgradeMenu.subtankDelay = UpgradeMenu.maxSubtankDelay;
+	public IHudDrawable? getHudTarget() {
+		if (lastHudChar == null) {
+			return null;
 		}
+		if (lastHudChar is Character chara &&
+			chara.currentMaverick != null &&
+			chara.currentMaverick.controlMode == MaverickModeId.TagTeam
+		) {
+			return chara.currentMaverick;
+		}
+		return lastHudChar;
 	}
 }
 

@@ -11,7 +11,6 @@ using DeviceId.Formatters;
 using Newtonsoft.Json;
 using SFML.Graphics;
 using WindowsAPI;
-using static SFML.Window.Keyboard;
 
 namespace MMXOnline;
 
@@ -24,14 +23,14 @@ public partial class Global {
 	// THIS VALUE MUST ALWAYS MANUALLY BE SET AFTER UPDATING ASSETS BEFORE BUILDING A RELEASE BUILD.
 	// Obtain it by pressing F1 in main menu.
 	// This step could be automated as future improvement in build scripts.
-	private const string assetChecksum = "FE0DC72D3A05F57170F14FFCC3EC010E";
+	private const string assetChecksum = "F65430D7B48220A4AAC9D840F405531E";
 
 	// For forks/mods of the game, add a prefix here so that different forks
 	// don't conflict with each other or the base game
 	public const string checksumPrefix = "[Community Edition]";
 	// Use this to make sure the checksum varies.
 	// Better to use together with "checksumPrefix" and be diferent from it.
-	public const string checksumPrefix2 = "CE-B1-V1";
+	public const string checksumPrefix2 = "CE-Beta1-RC1-3";
 	// Final checksum key.
 	public const string checksumKey = checksumPrefix + " " + checksumPrefix2;
 	// For displaying the name of the mod in the version string.
@@ -137,10 +136,7 @@ public partial class Global {
 }";
 
 	// Feature switches
-	public static bool maverickWallClimb = false;
-
 	public static bool debug = false;
-
 	public static bool consoleDebugLogging = false;
 
 	public static bool showHitboxes = false;
@@ -368,6 +364,9 @@ public partial class Global {
 
 	public static string fileChecksumBlob = checksumKey;
 	private static string _checksum;
+	public static void destroyChecksum() {
+		_checksum = "ERROR: Reload used. " + Helpers.randomRange(10000000, 99999999).ToString();
+	}
 	public static string checksum {
 		get {
 			return checksumPrefix + " " + _checksum;
@@ -488,9 +487,6 @@ public partial class Global {
 	private static string _deviceId;
 	public static string deviceId {
 		get {
-#if RELAYSERVER
-			return "";
-#endif
 			if (_deviceId == null) {
 				try {
 					_deviceId = new DeviceIdBuilder()

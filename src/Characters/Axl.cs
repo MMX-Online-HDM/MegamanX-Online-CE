@@ -45,6 +45,7 @@ public class Axl : Character {
 	public float zoomCharge;
 	public float savedCamX;
 	public float savedCamY;
+	public float hyperAxlAmmoRelTime;
 	public bool aimingBackwards;
 	public bool isNonOwnerRev;
 	public AxlLoadout loadout;
@@ -52,7 +53,7 @@ public class Axl : Character {
 	// Cursor stuff.
 	public Point axlCursorPos;
 	public Point? assassinCursorPos;
-	public Point axlCursorWorldPos => axlCursorPos.addxy(Global.level.camX, Global.level.camY);
+	public Point axlCursorWorldPos => axlCursorPos.addxy(Global.level.camera.posX, Global.level.camera.posY);
 	public Point axlScopeCursorWorldPos;
 	public Point axlScopeCursorWorldLerpPos;
 	public Point axlZoomOutCursorDestPos;
@@ -153,9 +154,9 @@ public class Axl : Character {
 		if (isWhiteAxl()) hyperAxlStillZoomed = true;
 		axlCursorPos.x = Helpers.clamp(axlCursorPos.x, 0, Global.viewScreenW);
 		axlCursorPos.y = Helpers.clamp(axlCursorPos.y, 0, Global.viewScreenH);
-		savedCamX = Global.level.camX;
-		savedCamY = Global.level.camY;
-		axlScopeCursorWorldPos = getCamCenterPos(ignoreZoom: true);
+		savedCamX = Global.level.camera.posX;
+		savedCamY = Global.level.camera.posY;
+		axlScopeCursorWorldPos = getCamCenterPos();
 		axlScopeCursorWorldLerpPos = axlCursorWorldPos;
 		isZoomingIn = true;
 		isZoomingOut = false;
@@ -166,7 +167,7 @@ public class Axl : Character {
 		if (!_zoom) return;
 
 		zoomCharge = 0;
-		axlZoomOutCursorDestPos = getCamCenterPos(ignoreZoom: true);
+		axlZoomOutCursorDestPos = getCamCenterPos();
 		axlCursorPos = getAxlBulletPos().add(getAxlBulletDir().times(50)).addxy(-savedCamX, -savedCamY);
 
 		isZoomingOut = true;
@@ -439,9 +440,9 @@ public class Axl : Character {
 		if (linkedRideArmor != null &&
 			player.input.isHeld(Control.Down, player) &&
 			player.input.isHeld(Control.Special2, player) &&
-			linkedRideArmor.rideArmorState is not RACalldown
+			linkedRideArmor.state is not RACalldown
 		) {
-			linkedRideArmor.changeState(new RACalldown(pos, false), true);
+			linkedRideArmor.changeState(new RACalldown(pos, false));
 			linkedRideArmor.xDir = xDir;
 		}
 
@@ -454,8 +455,16 @@ public class Axl : Character {
 			xDir = newXDir;
 		}
 
-		if (currentWeapon is DoubleBullet && Global.level.isHyperMatch() && player.axlBulletTypeAmmo[4] < 99) {
-			player.axlBulletTypeAmmo[4] += 1;
+		if (Global.level.isHyperMatch()) {
+			Helpers.decrementFrames(ref hyperAxlAmmoRelTime);
+			if (hyperAxlAmmoRelTime == 0) {
+				for (int i = 0; i < player.axlBulletTypeAmmo.Count - 1; i++) {
+					if (player.axlBulletTypeAmmo[i] < 64) {
+						player.axlBulletTypeAmmo[i]++;
+					}
+				}
+				hyperAxlAmmoRelTime = 20;
+			}
 		}
 
 		if (weapons.Count > 0 && weapons[0].type > 0) {
@@ -472,7 +481,7 @@ public class Axl : Character {
 			if (revTime > 0) RPC.playerToggle.sendRpc(player.id, RPCToggleType.StopRev);
 		}
 
-		if (!altRayGunHeld) {
+		if (!altShootHeld && currentWeapon is RayGun) {
 			rayGunAltProj?.destroySelf();
 			rayGunAltProj = null;
 		}
@@ -613,9 +622,9 @@ public class Axl : Character {
 	}
 
 	public void updateAxlDirectionalAim() {
-		if (player.input.isCursorLocked(player)) {
+		if (player.input.isCursorLocked(this)) {
 			Point worldCursorPos = pos.add(lastDirToCursor);
-			axlCursorPos = worldCursorPos.addxy(-Global.level.camX, -Global.level.camY);
+			axlCursorPos = worldCursorPos.addxy(-Global.level.camera.posX, -Global.level.camera.posY);
 			lockOn(out _);
 			return;
 		}
@@ -651,7 +660,7 @@ public class Axl : Character {
 			}
 		}
 
-		aimingBackwards = player.input.isAimingBackwards(player);
+		aimingBackwards = player.input.isAimingBackwards(this);
 
 		int aimBackwardsMod = 1;
 		if (aimingBackwards && charState is not LadderClimb) {
@@ -688,7 +697,7 @@ public class Axl : Character {
 		if (charState is Crouch) yOff = -16;
 
 		//axlCursorPos = pos.addxy(xOff * xDir, yOff).addxy(aimDir.x, aimDir.y).addxy(-Global.level.camX, -Global.level.camY);
-		Point destCursorPos = pos.addxy(xOff * xDir, yOff).addxy(aimDir.x, aimDir.y).addxy(-Global.level.camX, -Global.level.camY);
+		Point destCursorPos = pos.addxy(xOff * xDir, yOff).addxy(aimDir.x, aimDir.y).addxy(-Global.level.camera.posX, -Global.level.camera.posY);
 
 		if (charState is Dash || charState is AirDash) {
 			destCursorPos = destCursorPos.addxy(15 * xDir, 0);
@@ -754,7 +763,7 @@ public class Axl : Character {
 		//This sht was bugging assassin time, i was like +2 hours trying to see whats wrong with it
 		//if (player.isDisguisedAxl && !player.isAxl && currentWeapon is not AssassinBulletChar) return;
 		if (player.isDisguisedAxl && axlWeapon is UndisguiseWeapon) return;
-		if (player.input.isCursorLocked(player)) return;
+		if (player.input.isCursorLocked(this)) return;
 
 		axlCursorTarget = getLockOnTarget();
 
@@ -765,7 +774,7 @@ public class Axl : Character {
 
 		if (axlCursorTarget is Character chara) {
 			axlLockOnCursorPos = chara.getAimCenterPos();
-			lockOnPoint = axlLockOnCursorPos.addxy(-Global.level.camX, -Global.level.camY);
+			lockOnPoint = axlLockOnCursorPos.addxy(-Global.level.camera.posX, -Global.level.camera.posY);
 			// axlCursorPos = (axlCursorTarget as Character).getAimCenterPos().addxy(-Global.level.camX, -Global.level.camY);
 
 			
@@ -949,7 +958,7 @@ public class Axl : Character {
 		}
 
 		if (isWarpIn()) {
-			axlCursorPos = getCenterPos().addxy(-Global.level.camX + 50 * xDir, -Global.level.camY);
+			axlCursorPos = getCenterPos().addxy(-Global.level.camera.posX + 50 * xDir, -Global.level.camera.posY);
 		}
 
 		// aimbot
@@ -957,8 +966,8 @@ public class Axl : Character {
 			var target = Global.level.getClosestTarget(pos, player.alliance, true);
 			if (target != null) {
 				axlCursorPos = target.pos.addxy(
-					-Global.level.camX,
-					-Global.level.camY - ((target as Character)?.charState is InRideArmor ? 0 : 16)
+					-Global.level.camera.posX,
+					-Global.level.camera.posY - ((target as Character)?.charState is InRideArmor ? 0 : 16)
 				);
 			};
 		}
@@ -1052,12 +1061,12 @@ public class Axl : Character {
 
 		if (player.isMainPlayer && !player.isDead) {
 			if (Options.main.aimKeyToggle) {
-				if (player.input.isAimingBackwards(player)) {
+				if (player.input.isAimingBackwards(this)) {
 					Global.sprites["hud_axl_aim"].draw(
 						0, pos.x, pos.y + currentLabelY, xDir, 1, null, 1, 1, 1, ZIndex.HUD
 					);
 					deductLabelY(labelAxlAimModeIconOffY);
-				} else if (player.input.isPositionLocked(player)) {
+				} else if (player.input.isPositionLocked(this)) {
 					Global.sprites["hud_axl_aim"].draw(
 						1, pos.x, pos.y + currentLabelY, 1, 1, null, 1, 1, 1, ZIndex.HUD
 					);
@@ -1087,6 +1096,8 @@ public class Axl : Character {
 		*/
 	}
 
+	public override (string, int) getBaseHpSprite() => ("hud_health_base", 2);
+
 	float axlCursorAngle;
 	public void drawAxlCursor() {
 		if (!ownedByLocalPlayer) return;
@@ -1102,7 +1113,7 @@ public class Axl : Character {
 			}
 		}
 		if (!Options.main.useMouseAim) {
-			if (axlWeapon != null && (currentWeapon is AssassinBulletChar || player.input.isCursorLocked(player))) {
+			if (axlWeapon != null && (currentWeapon is AssassinBulletChar || player.input.isCursorLocked(this))) {
 				Point bulletPos = getAxlBulletPos();
 				float radius = 120;
 				float ang = getShootAngle();
@@ -1575,6 +1586,7 @@ public class Axl : Character {
 		if (bothHeld) return false;
 		return charState is not Die;
 	}
+
 	public override void onWeaponChange(Weapon oldWeapon, Weapon newWeapon) {
 		if (switchTime > 0 || altSwitchTime > 0) return;
 		if (oldWeapon.shootCooldown > 0 || oldWeapon.altShotCooldown > 0) {
@@ -1599,10 +1611,10 @@ public class Axl : Character {
 		return isWhiteAxl();
 	}
 
-	public override Point getCamCenterPos(bool ignoreZoom = false) {
+	public override Point getCamCenterPos() {
 		if (sniperMissileProj != null) return sniperMissileProj.getCenterPos();
-		if (isZooming() && !ignoreZoom) return axlScopeCursorWorldPos;
-		return base.getCamCenterPos(ignoreZoom);
+		if (isZooming()) return axlScopeCursorWorldPos;
+		return base.getCamCenterPos();
 	}
 
 	public override bool changeState(CharState newState, bool forceChange = true) {
@@ -1763,7 +1775,7 @@ public class Axl : Character {
 
 	
 	public bool isAimLocked() {
-		if (player.input.isPositionLocked(player) && Options.main.axlAimMode == 0) {
+		if (player.input.isPositionLocked(this) && Options.main.axlAimMode == 0) {
 			return true;
 		}
 		if (Options.main.axlAimMode == 0 && !Options.main.moveInDiagAim && !isDashing &&

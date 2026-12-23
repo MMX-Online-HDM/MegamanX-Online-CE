@@ -34,8 +34,8 @@ public class VictoryPoint : Actor {
 			onWin(chr.player);
 		} else if (other.gameObject is RideArmor) {
 			var rideArmor = other.gameObject as RideArmor;
-			if (rideArmor.character != null && (rideArmor.character as Vile)?.isVileMK5 != true) {
-				onWin(rideArmor.character.player);
+			if (rideArmor.pilot != null && (rideArmor.pilot as Vile)?.isVileMK5 != true) {
+				onWin(rideArmor.pilot.player);
 			}
 		} else if (other.gameObject is RideChaser) {
 			var rideChaser = other.gameObject as RideChaser;

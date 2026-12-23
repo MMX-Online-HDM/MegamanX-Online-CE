@@ -233,6 +233,9 @@ public partial class Actor {
 	}
 
 	public virtual Projectile? getProjFromHitboxBase(Collider hitbox) {
+		if (this is Character chara && chara.charState.disableMelee) {
+			return null;
+		}
 		Point centerPoint = hitbox.shape.getRect().center();
 		Projectile? proj = getProjFromHitbox(hitbox, centerPoint);
 		if (proj != null) {
