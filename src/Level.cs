@@ -2587,7 +2587,6 @@ public partial class Level {
 			setWeatherControlCenter(2);
 			weatherSprites = 2;
 		}
-		
 
 		if (Global.level.mainPlayer != null && Global.level.mainPlayer.character != null) {
 			Fonts.drawText(
