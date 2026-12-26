@@ -10,10 +10,10 @@ public class RArmorGoliath : RideArmor {
 	public MechGoliathPunchWeapon meleeWeapon = new();
 	public MechGoliathStompWeapon stompWeapon = new();
     public MechBusterWeapon busterWeapon = new();
-    public Point? shootPosb => getFirstPOIOrDefault("b", 0);
-    public Point? shootPosAnim => getFirstPOIOrDefault("c", 0);
-	public Point? shootPosTrap => getFirstPOIOrDefault("trap", 0);
-	public Point? shootPosAnimTrap => getFirstPOIOrDefault("t", 0);
+    public Point? shootPosb => getFirstPOI("b");
+    public Point? shootPosAnim => getFirstPOI("c");
+	public Point? shootPosTrap => getFirstPOI("trap");
+	public Point? shootPosAnimTrap => getFirstPOI("t");
     public Anim? goliathBusterAnim;
 	public Anim? goliathTrapAnim;
     public bool busterOnce;
@@ -21,10 +21,8 @@ public class RArmorGoliath : RideArmor {
 	public bool canBuster;
 	public bool canTrap;
 	public float shootTrapTime;
-	public float busterAmmo;
-	public float trapAmmo;
-	public float busterAmmoMax = 32;
-	public float trapAmmoMax = 40;
+	public Weapon trapWp;
+	public Weapon busterWp;
 	public bool healedOnEnter;
 	public int shootIndex;
 	public float xMultiplier;
@@ -38,8 +36,22 @@ public class RArmorGoliath : RideArmor {
 	) {
 		raNum = RaNumIds.Goliath;
 		cActorId = CActorIds.RideArmorGoliath;
-		busterAmmo = busterAmmoMax;
-		trapAmmo = trapAmmoMax;
+		busterWp = new Weapon() {
+			maxAmmo = 28,
+			ammo = 28,
+			drawGrayOnLowAmmo = true,
+			customGrayAmmo = 14,
+			weaponBarIndex = 3,
+			weaponBarBaseIndex = 56
+		};
+		trapWp =  new Weapon() {
+			maxAmmo = 28,
+			ammo = 28,
+			drawGrayOnLowAmmo = true,
+			customGrayAmmo = 8,
+			weaponBarIndex = 18,
+			weaponBarBaseIndex = 14
+		};
 		useDefaultHover = true;
 		if (neutralId != null) {
 			shieldMaxHealth = 32;
@@ -77,8 +89,44 @@ public class RArmorGoliath : RideArmor {
 
 	public override string getSprite(string spriteName) => $"ra_goliath_{spriteName}";
 
+	
+
+	public override void preUpdate() {
+		base.preUpdate();
+		if (!ownedByLocalPlayer) {
+			return;
+		}
+		destroyAnims();
+		if (pilot == null) {
+			destroyAnimsNOW();
+		}
+		if (!sprite.name.Contains("attack") && !sprite.name.Contains("taunt")) {
+			canBuster = true;
+			canTrap = true;
+		} else {
+			canBuster = false;
+			canTrap = false;
+		}
+		if (goliathBusterAnim != null && !canBuster) {
+			destroyAnimsNOW();
+		}
+		if (goliathTrapAnim != null && !canTrap) {
+			destroyAnimsNOW();
+		}
+
+		if (busterWp.ammo < busterWp.maxAmmo) {
+			busterWp.addAmmo(speedMul / 15);
+		}
+		if (trapWp.ammo < trapWp.maxAmmo) {
+			trapWp.addAmmo(speedMul / 20);
+		}
+	}
+
 	public override void update() {
 		base.update();
+		if (!ownedByLocalPlayer) {
+			return;
+		}
 
 		if (pilot != null && neutralId == null) {
 			if (health < maxHealth && !onceFilled) {
@@ -98,7 +146,7 @@ public class RArmorGoliath : RideArmor {
 
         if (goliathBusterAnim != null && !busterOnce && goliathBusterAnim.frameIndex == 5)  {
             playSound("buster2X3", forcePlay: false, sendRpc: true);
-			busterAmmo -= 16;
+			busterWp.addAmmo(-14);
             busterOnce = true;
 			new MechBusterProj2(busterWeapon, goliathBusterAnim.getFirstPOIOrDefault("b", 0), xDir, 0, player, player.getNextActorNetId(), rpc: true);
             new MechBusterProj(busterWeapon, goliathBusterAnim.getFirstPOIOrDefault("b", 0), xDir, player, player.getNextActorNetId(), rpc: true);
@@ -111,14 +159,16 @@ public class RArmorGoliath : RideArmor {
 			goliathTrapAnim.xDir = xDir;
 			if (goliathTrapAnim.frameIndex == 5) {
 				shootTrapTime += speedMul;
-				if (shootTrapTime > 0 && shootTrapTime <= 40 && shootTrapTime % 8 == 0 && trapAmmo >= 8) {
+				if (shootTrapTime > 0 && shootTrapTime <= 40 &&
+					shootTrapTime % 8 == 0 && trapWp.ammo >= 7
+				) {
 					xMultiplier = 1.00f + (0.45f * shootIndex);
 					shootIndex = (int)(shootTrapTime / 8);
 					new GoliathTrapProj(
 						xMultiplier, goliathTrapAnim.getFirstPOIOrDefault("t", 0),
 						xDir, this, player, player.getNextActorNetId(), true
 					);
-					trapAmmo -= 8;
+					trapWp.addAmmo(-7);
 					playSound("fireNappalmMK2", forcePlay: true, sendRpc: true);
 				}
 			}
@@ -128,59 +178,45 @@ public class RArmorGoliath : RideArmor {
 			canTrap = false;
         }
     }
-	public override void preUpdate() {
-		base.preUpdate();
-		destroyAnims();
-		if (pilot == null) {
-			destroyAnimsNOW();
-		}
-		if (!sprite.name.Contains("attack") && !sprite.name.Contains("taunt")) {
-			canBuster = true;
-			canTrap = true;
-		} else {
-			canBuster = false;
-			canTrap = false;
-		}
-		if (goliathBusterAnim != null && !canBuster) {
-			destroyAnimsNOW();
-		}
-		if (goliathTrapAnim != null && !canTrap) {
-			destroyAnimsNOW();
-		}
 
-		if (busterAmmo >= busterAmmoMax) {
-			busterAmmo = busterAmmoMax;
-		} else if (busterAmmo <= 0) {
-			busterAmmo = 0;
-		} else {
-			busterAmmo += Global.spf;
-		}
-		if (trapAmmo >= trapAmmoMax) {
-			trapAmmo = trapAmmoMax;
-		} else if (trapAmmo <= 0) {
-			trapAmmo = 0;
-		} else {
-			trapAmmo += Global.speedMul / 20;
-		}
-	}
 	public override void postUpdate() {
 		base.postUpdate();
+		if (!ownedByLocalPlayer) {
+			return;
+		}
 		if (hoverExhaust != null) {
             hoverExhaust.setzIndex(ZIndex.Character - 1000);
         }
-        if (goliathBusterAnim != null && shootPosAnim != null) {
-			goliathBusterAnim.xDir = xDir;
-            goliathBusterAnim.changePos(shootPosAnim.Value);
-        }
-		if (goliathTrapAnim != null && shootPosTrap != null) {
-			goliathTrapAnim.xDir = xDir;
-            goliathTrapAnim.changePos(shootPosTrap.Value);
-        }
+        if (goliathBusterAnim != null) {
+			if (shootPosAnim != null) {
+				goliathBusterAnim.visible = true;
+				goliathBusterAnim.xDir = xDir;
+				goliathBusterAnim.changePos(shootPosAnim.Value);
+			} else {
+				goliathBusterAnim.visible = false;
+			}
+		}
+		if (goliathTrapAnim != null) {
+			if (shootPosTrap != null) {
+				goliathTrapAnim.visible = true;
+				goliathTrapAnim.xDir = xDir;
+				goliathTrapAnim.changePos(shootPosTrap.Value);
+			} else {
+				goliathTrapAnim.visible = false;
+			}
+		}
 	}
+
 	public override bool attackCtrl() {
 		if (input.isPressed(Control.Shoot, player)) {
-			if (input.isHeld(Control.Up, player) && shootPosTrap != null && goliathTrapAnim == null && canTrap && trapAmmo >= 8) {
-				goliathTrapAnim = new Anim(shootPosTrap.Value, "ra_goliath_trap_anim", xDir, player.getNextActorNetId(), true, true);
+			if (input.isHeld(Control.Up, player) && shootPosTrap != null &&
+				goliathTrapAnim == null && canTrap && trapWp.ammo >= 7
+			) {
+				goliathTrapAnim = new Anim(
+					shootPosTrap.Value, "ra_goliath_trap_anim",
+					xDir, player.getNextActorNetId(), true, true,
+					host: this
+				);
 				return true;
 			}
 			if (state is not GoliathDash) {
@@ -190,8 +226,14 @@ public class RArmorGoliath : RideArmor {
 		}
 
 		if (input.isPressed(Control.Special1, player)) {
-			if (shootPosAnim != null && goliathBusterAnim == null  && canBuster && busterAmmo >= 16) {
-				goliathBusterAnim = new Anim(shootPosAnim.Value, "ra_goliath_buster_anim", xDir, player.getNextActorNetId(), true, true);
+			if (shootPosAnim != null && goliathBusterAnim == null &&
+				canBuster && busterWp.ammo >= 14
+			) {
+				goliathBusterAnim = new Anim(
+					shootPosAnim.Value, "ra_goliath_buster_anim",
+					xDir, player.getNextActorNetId(), true, true,
+					host: this
+				);
 				return true;
 			}
 		}
@@ -211,19 +253,8 @@ public class RArmorGoliath : RideArmor {
 		);
 	}
 	public override int renderAmmo(Point offset, HUDHealthPosition position) {
-		Point ammoPosition = GameMode.getHUDHealthPosition(position, false) + offset;
-		GameMode.renderAmmo(
-			ammoPosition.x, ammoPosition.y,
-			58, 60, trapAmmo, 7, trapAmmoMax, false,
-			"hud_weapon_full", "hud_weapon_base",
-			ammoDisplayScale: 1.85f
-		);
-		GameMode.renderAmmo(
-			ammoPosition.x + 6, ammoPosition.y,
-			59, 35, busterAmmo, 15, busterAmmoMax, false,
-			"hud_weapon_full", "hud_weapon_base",
-			ammoDisplayScale: 1.5f
-		);
+		HudDraw.renderAmmo(offset, position, trapWp);
+		HudDraw.renderAmmo(offset.addxy(6, 0), position, busterWp);
 		return 2;
 	}
 	public override void fillHealthToMax() {
@@ -451,7 +482,7 @@ public class GoliathTrapProj2 : Projectile, IDamagable {
 		collider?.isClimbable = true;
         collider?.wallOnly = false;
         isStatic = true;
-		var rect = collider?.shape.getRect().getPoints();
+		List<Point>? rect = collider?.shape.getRect().getPoints();
         wall = new Wall("Collision Shape", new List<Point>()
         	{
                 rect[0].add(new Point(0, 0)),

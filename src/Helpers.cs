@@ -201,7 +201,7 @@ public class Helpers {
 	}
 
 	// Very slow, only do once on startup
-	private static Shader createShaderHelper(string shaderCode, string header) {
+	private static Shader? createShaderHelper(string shaderCode, string header) {
 		if (!string.IsNullOrEmpty(header)) header += Environment.NewLine;
 		byte[] byteArray = Encoding.ASCII.GetBytes(header + shaderCode);
 		MemoryStream stream = new MemoryStream(byteArray);
@@ -215,14 +215,14 @@ public class Helpers {
 
 	// Fast way to get a new shader wrapper that remembers SetUniform state
 	// while reusing the same base underlying shader
-	public static ShaderWrapper cloneShaderSafe(string shaderName) {
+	public static ShaderWrapper? cloneShaderSafe(string shaderName) {
 		if (!Global.shaders.ContainsKey(shaderName)) {
 			return null;
 		}
 		return new ShaderWrapper(shaderName);
 	}
 
-	public static ShaderWrapper cloneGenericPaletteShader(string textureName) {
+	public static ShaderWrapper? cloneGenericPaletteShader(string textureName) {
 		if (!Global.textures.ContainsKey(textureName)) {
 			return null;
 		}
@@ -235,7 +235,7 @@ public class Helpers {
 		return genericPaletteShader;
 	}
 
-	public static ShaderWrapper cloneNightmareZeroPaletteShader(string textureName) {
+	public static ShaderWrapper? cloneNightmareZeroPaletteShader(string textureName) {
 		var texture = Global.textures[textureName];
 		var genericPaletteShader = cloneShaderSafe("nightmareZero");
 		genericPaletteShader?.SetUniform("paletteTexture", texture);
@@ -629,25 +629,6 @@ public class Helpers {
 		}).Select(f => normalizePath(f)).ToList();
 		files.Sort();
 		return files;
-	}
-
-	public static string getBaseDocumentsPath() {
-		try {
-			return normalizePath(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-		} catch {
-			return null;
-		}
-	}
-
-	public static string getMMXODDocumentsPath() {
-		string myDocumentsPath = getBaseDocumentsPath();
-		if (!string.IsNullOrEmpty(myDocumentsPath)) {
-			string fullPath = myDocumentsPath + "/MMXOD/";
-			if (Directory.Exists(fullPath)) {
-				return fullPath;
-			}
-		}
-		return "";
 	}
 
 	public static string normalizePath(string path) {

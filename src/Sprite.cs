@@ -24,7 +24,23 @@ public class Sprite {
 
 	public float time;
 	public int frameIndex;
+	public int frameIndexUnsafe {
+		get => frameIndex;
+		set => frameIndex = value;
+	}
 	public int frameIndexSafe {
+		get => frameIndex;
+		set {
+			if (value >= totalFrameNum) {
+				frameIndex = totalFrameNum - 1;
+			} else {
+				frameIndex = value;
+			}
+		}
+	}
+	/*
+	private int frameIndex;
+	public int frameIndex {
 		get => frameIndex;
 		set {
 			if (value >= totalFrameNum) {
@@ -33,6 +49,7 @@ public class Sprite {
 			frameIndex = value;
 		}
 	}
+	*/
 	public float frameSpeed = 1;
 	public int loopStartFrame;
 	public bool doesLoop;
@@ -58,7 +75,7 @@ public class Sprite {
 	public float tempOffX = 0;
 
 	public int totalFrameNum => (animData.frames.Length);
-	
+
 	public List<Trail> lastFiveTrailDraws = new List<Trail>();
 	public List<Trail> lastTwoBkTrailDraws = new List<Trail>();
 
@@ -108,7 +125,7 @@ public class Sprite {
 			if (!onceEnd) {
 				frameIndex--;
 				if (frameIndex < animData.loopStartFrame) {
-					frameIndex = frameIndex = animData.frames.Length - 1;;
+					frameIndex = animData.frames.Length - 1;
 					animTime = getAnimLength();
 					loopCount++;
 				}
@@ -657,7 +674,8 @@ public class Sprite {
 
 	public bool isAnimOver() {
 		return (
-			frameIndex == animData.frames.Length - 1 && frameTime >= getCurrentFrame().duration ||
+			frameIndex == animData.frames.Length - 1 &&
+			frameTime >= getCurrentFrame().duration ||
 			loopCount > 0
 		);
 	}

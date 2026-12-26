@@ -145,7 +145,7 @@ public class CannonAttack : VileState {
 	public int shootFrame = 0;
 	public VileCannon weapon;
 	public int loopNum;
-	public bool lockAir => Options.main.lockInAirCannon;
+	public bool lockAir => Options.main.lockInAirCannon || wasVileHovering;
 	public float shootTime;
 	
 	public CannonAttack(VileCannon weapon) : base("idle_shoot") {
@@ -198,7 +198,7 @@ public class CannonAttack : VileState {
 		if (!character.grounded) {
 			sprite = "cannon_air";
 			character.changeSpriteFromName(sprite, true);
-			if (lockAir) {
+			if (lockAir || weapon is LongShotGizmo) {
 				character.useGravity = false;
 				character.stopMoving();
 				airMove = false;
@@ -208,7 +208,6 @@ public class CannonAttack : VileState {
 			}
 		}
 		if (weapon is LongShotGizmo) {
-			airMove = false;	
 			if (character.grounded) sprite = "idle_gizmo";
 			else sprite = "cannon_gizmo_air";
 			character.changeSpriteFromName(sprite, true);

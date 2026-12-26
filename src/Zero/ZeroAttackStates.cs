@@ -396,7 +396,7 @@ public class AwakenedZeroHadangekiWall : WallSlideAttack {
 		}
 		if (character.isAnimOver()) {
 			character.changeState(new WallSlide(wallDir, wallCollider) { enterSound = "" });
-			character.sprite.frameIndex = character.sprite.totalFrameNum - 1;
+			character.frameIndex = character.sprite.totalFrameNum - 1;
 		}
 	}
 

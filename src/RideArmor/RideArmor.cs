@@ -178,9 +178,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	public override void update() {
 		base.update();
 		if (!ownedByLocalPlayer) { return; }
-		if (!shutdown) {
-			updateCtrl();
-		}
+		updateCtrl();
 		healLogic();
 		platformLogic();
 
@@ -200,6 +198,13 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 
 	public virtual bool updateCtrl() {
 		if (!ownedByLocalPlayer) {
+			return false;
+		}
+		if (shutdown) {
+			if (state.normalCtrl && state is not RADeactive) {
+				changeState(new RADeactive());
+				return true;
+			}
 			return false;
 		}
 		bool isHiding = false;
@@ -350,9 +355,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 				chr.rideArmorPlatform == null && chr.canLandOnRideArmor()
 			) {
 				setPlatform(chr);
-				if (shutdown) {
-					changeState(new RAActivating());
-				}
 				break;
 			}
 		}
@@ -474,7 +476,7 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		remoteLinked = true;
 		afterLink(chara);
 	}
-	public virtual void disableRemote() {
+	public virtual void disableRemote(bool cstate = true) {
 		remoteLinked = false;
 		unlinkPilot(pilot);
 	}
@@ -482,9 +484,6 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 	// Generic stuff to do after linkage.
 	public void afterLink(Character chara) {
 		// Activation variables.
-		if (shutdown || manualShutdown) {
-			changeState(new RAActivating());
-		}
 		shutdown = false;
 		manualShutdown = false;
 		neutralClaimed = false;
@@ -495,11 +494,9 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 		if (!remoteLinked && (chara == pilot || pilot == null)) {
 			pilot = null;
 			shutdown = true;
-			changeState(new RADeactive());
 		}
 		if (pilot == null) {
 			shutdown = true;
-			changeState(new RADeactive());
 		}
 	}
 	public void unlinkPilot(Character? chara) {
@@ -508,10 +505,11 @@ public abstract class RideArmor : Actor, IDamagable, IHudDrawable {
 			pilot = null;
 			shutdown = true;
 			remoteLinked = false;
-			changeState(new RADeactive());
 		}
 		if (pilot == null) {
 			shutdown = true;
+		}
+		if (shutdown && state.normalCtrl) {
 			changeState(new RADeactive());
 		}
 	}

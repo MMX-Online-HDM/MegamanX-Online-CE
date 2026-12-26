@@ -397,12 +397,12 @@ public class LevelData {
 		supportedGameModes.Sort(gameModeSortFunc);
 	}
 
-	public static string getChecksumFromName(string level) {
+	public static string? getChecksumFromName(string level) {
 		if (!Global.levelDatas.ContainsKey(level)) return null;
 		return Global.levelDatas[level].checksum;
 	}
 
-	public static string getCustomMapUrlFromName(string level) {
+	public static string? getCustomMapUrlFromName(string level) {
 		if (!Global.levelDatas.ContainsKey(level)) return null;
 		return Global.levelDatas[level].customMapUrl;
 	}

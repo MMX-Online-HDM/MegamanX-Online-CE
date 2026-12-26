@@ -255,8 +255,8 @@ public class Damager {
 				owner.character?.enterCombat();
 			}
 		}
-		if (owner?.character?.rideArmor is RArmorGoliath goliath) {
-			goliath.busterAmmo += (int)damage;
+		if (owner.character?.rideArmor is RArmorGoliath goliath) {
+			goliath.busterWp.addAmmo(damage, goliath.player);
 		}
 
 		if (damagable is CrackedWall cw) {

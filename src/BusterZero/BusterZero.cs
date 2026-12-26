@@ -21,10 +21,7 @@ public class BusterZero : Character {
 	public int lastShootPressed;
 	public float aiAttackCooldown;
 	public float jumpTimeAI;
-
 	public AwakenedAura awakenedAuraWeapon = new();
-
-
 	public int hyperMode;
 
 	// Hypermode effects stuff.
@@ -63,6 +60,7 @@ public class BusterZero : Character {
 		}
 	}
 
+	public override Weapon? getHudWeapon() => gigaAttack;
 	public override CharState getTauntState() => new BZeroTaunt();
 
 	public override void addAmmo(float amount) {

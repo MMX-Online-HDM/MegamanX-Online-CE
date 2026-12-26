@@ -46,11 +46,14 @@ public partial class RPCCreateProj : RPC {
 		}
 		Point bulletDir = Point.createFromByteAngle(byteAngle);
 
-		var player = Global.level.getPlayerById(playerId);
-		if (player == null) return;
-
+		// Skip if player does not exist or is local.
+		Player? player = Global.level.getPlayerById(playerId);
+		if (player == null || player.ownedByLocalPlayer) { return; }
+		// Check if actor exists. If so means we got a duplicate and skip.
+		if (Global.level.getActorByNetId(netProjByte) != null) { return; }
+		// Create post.
 		Point pos = new Point(xPos, yPos);
-
+		// Call built-in funcion list.
 		if (functs.ContainsKey(projId)) {
 			ProjParameters args = new() {
 				projId = projId,

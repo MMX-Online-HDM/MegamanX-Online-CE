@@ -360,8 +360,8 @@ public class PZeroParryCounter : CharState {
 			if (acumulatedPos >= 1.1) {
 				canCounterDash = false;
 				character.pos = counterAttackPos;
-				character.sprite.frameIndex = 8;
-				character.sprite.frameTime = 0;
+				character.frameIndex = 8;
+				character.frameTime = 0;
 			}
 		}
 	}
@@ -438,7 +438,7 @@ public class PZeroShoryuken : PZeroState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		if (!character.grounded) {
-			character.sprite.frameIndex = 3;
+			character.frameIndex = 3;
 		}
 	}
 }
@@ -679,7 +679,7 @@ public class PunchyZeroHadangekiWall : PZeroState {
 		}
 		if (character.isAnimOver()) {
 			character.changeState(new WallSlide(wallDir, wallCollider) { enterSound = "" });
-			character.sprite.frameIndex = character.sprite.totalFrameNum - 1;
+			character.frameIndex = character.sprite.totalFrameNum - 1;
 		}
 	}
 

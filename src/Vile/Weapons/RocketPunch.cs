@@ -190,8 +190,10 @@ public class RocketPunchAttack : VileState {
 		if (character.sprite.frameIndex >= shootFrame && !shot && weapon.shootCooldown <= 0) {
 			shot = true;
 			weapon.shoot(vile, []);
-			character.sprite.frameIndex = 1;
-			character.sprite.frameTime = 0;
+			if (character.sprite.totalFrameNum >= 2) {
+				character.frameIndex = 1;
+				character.frameTime = 0;
+			}
 		}
 
 		if (weapon.proj != null) {
@@ -201,8 +203,10 @@ public class RocketPunchAttack : VileState {
 					shot = false;
 				}
 				if (specialPressTime > 0 && (LeftHeld || RightHeld)) {
-					character.sprite.frameIndex = 1;
-					character.sprite.frameTime = 0;
+					if (character.sprite.totalFrameNum >= 2) {
+						character.frameIndex = 1;
+						character.frameTime = 0;
+					}
 				} else if (character.isAnimOver()) {
 					character.changeToIdleOrFall();
 					return;
@@ -345,6 +349,7 @@ public class InfinityGigProj : Projectile {
 		);
 	}
 	public bool ownerExists => (owner.character?.destroyed == false);
+
 	public override void update() {
 		base.update();
 		if (ownedByLocalPlayer && !ownerExists) {
@@ -354,7 +359,7 @@ public class InfinityGigProj : Projectile {
 		smokeTime += Global.spf;
 		if (smokeTime > 0.08f) {
 			smokeTime = 0;
-			var smoke = new Anim(pos, "torpedo_smoke", xDir, owner.getNextActorNetId(), true);
+			var smoke = new Anim(pos, "torpedo_smoke", xDir, null, true);
 			smoke.setzIndex(zIndex - 100);
 		}
 
@@ -383,7 +388,7 @@ public class InfinityGigProj : Projectile {
 			reversed = true;
 			vel.x = 500 * -xDir;
 		}
-		if (!reversed && !owner.input.isHeld(Control.Special1, owner)) {
+		if (time >= 0.25f && !reversed && !owner.input.isHeld(Control.Special1, owner)) {
 			reversed = true;
 			vel.x = 500 * -xDir;
 		}

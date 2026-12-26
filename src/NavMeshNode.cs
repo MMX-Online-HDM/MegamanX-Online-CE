@@ -35,10 +35,10 @@ public class NavMeshNode {
 		}
 	}
 
-	public NavMeshNeighbor getNeighbor(NavMeshNode neighborNode) {
-		var node = neighbors.Where((neighbor) => {
+	public NavMeshNeighbor? getNeighbor(NavMeshNode neighborNode) {
+		NavMeshNeighbor? node = neighbors.FirstOrDefault((neighbor) => {
 			return neighbor.neighborNode == neighborNode;
-		}).FirstOrDefault();
+		});
 		return node;
 	}
 

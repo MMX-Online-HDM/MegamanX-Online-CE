@@ -27,9 +27,10 @@ public class Region {
 		this.ip = ip;
 	}
 
-	public static async Task<Region> tryCreateWithPingClient(string name, string ip) {
-		if (string.IsNullOrEmpty(ip)) return null;
-
+	public static async Task<Region?> tryCreateWithPingClient(string name, string ip) {
+		if (string.IsNullOrEmpty(ip)) {
+			return null;
+		}
 		var pingClient = ServerClient.GetPingClient(ip);
 		await Task.Delay(1000);
 		if (pingClient.ServerConnection == null) {

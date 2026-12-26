@@ -366,7 +366,7 @@ public class MovingWheelProj : Projectile {
 		}
 		maxTime = startMaxTime;
 		useGravity = true;
-		collider.isTrigger = false;
+		collider?.isTrigger = false;
 		collider?.wallOnly = true;
 		damager.damage = 2;
 		damager.flinch = 0;

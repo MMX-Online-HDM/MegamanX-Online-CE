@@ -453,7 +453,7 @@ public class MatchOptionsMenu : IMainMenu {
 		);
 	}
 
-	public Player playerToMute {
+	public Player? playerToMute {
 		get {
 			while (playerMuteIndex >= players.Count && playerMuteIndex > 0) {
 				playerMuteIndex--;
@@ -465,7 +465,7 @@ public class MatchOptionsMenu : IMainMenu {
 		}
 	}
 
-	public Player playerToKick {
+	public Player? playerToKick {
 		get {
 			while (playerKickIndex >= players.Count && playerKickIndex > 0) {
 				playerKickIndex--;
@@ -477,7 +477,7 @@ public class MatchOptionsMenu : IMainMenu {
 		}
 	}
 
-	public Player playerToReport {
+	public Player? playerToReport {
 		get {
 			while (playerReportIndex >= playersIncludingSelf.Count && playerReportIndex > 0) {
 				playerReportIndex--;
@@ -489,7 +489,7 @@ public class MatchOptionsMenu : IMainMenu {
 		}
 	}
 
-	public Player botToRemove {
+	public Player? botToRemove {
 		get {
 			while (removeBotIndex >= bots.Count && removeBotIndex > 0) {
 				removeBotIndex--;

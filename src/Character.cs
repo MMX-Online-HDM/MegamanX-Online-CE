@@ -510,7 +510,9 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 			if (charState is Crouch) modifier = 0.25f;
 			var pushVel = splashDeltaPos.normalize().times(3.5f * modifier);
 			xPushVel = pushVel.x;
-			vel.y = pushVel.y;
+			if (!charState.pushResist) {
+				vel.y = pushVel.y;
+			}
 		}
 	}
 
@@ -2922,21 +2924,23 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 		if (!isArmorPiercing && damageSavings < maxHealth) {
 			// Limit calculation damage to our max HP.
 			decimal calcDamage = Math.Min(originalDamage, maxHealth);
-			// Apply savings.
+			// Zero block.
 			if (charState is SwordBlock) {
+				damageSavings += (calcDamage * 0.5m);
+			}
+			// Puppeter auto guard. Same as vanilla.
+			else if (charState is SigmaAutoBlock) {
+				damageSavings += (calcDamage * 0.25m);
+			}
+			// Sigma manual block. Affects all modes.
+			else if (charState is SigmaBlock) {
 				if (this is NeoSigma) {
 					damageSavings += (calcDamage * 0.75m);
 				} else {
 					damageSavings += (calcDamage * 0.5m);
 				}
 			}
-			else if (charState is SigmaAutoBlock) {
-				damageSavings += (calcDamage * 0.25m);
-			}
-			else if (charState is SigmaBlock) {
-				damageSavings += (calcDamage * 0.5m);
-			}
-			// Universal block.
+			// Jack's universal block custom setting.
 			else if (charState.specialId == SpecialStateIds.CsJkUBlock) {
 				damageSavings += (calcDamage * 0.5m);
 			}
@@ -3331,7 +3335,9 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 	/// if pushed aganist a jump does disable the jump. </summary>
 	public void pushEffect(Point speed) {
 		if (MathF.Sign(vel.y) != MathF.Sign(speed.y) || MathF.Abs(speed.y * 60) > MathF.Abs(vel.y)) {
-			vel.y = speed.y * 60f;
+			if (!charState.pushResist) {
+				vel.y = speed.y * 60f;
+			}
 		}
 		if (MathF.Abs(speed.x) > MathF.Abs(xFlinchPushVel)) {
 			xFlinchPushVel = speed.x;
@@ -3400,7 +3406,10 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 
 	// If true cancels the death state.
 	public virtual bool onDeath(Player? killer, Actor? damager, Character? enemyChar) {
-		player.lastLinkedRide = linkedRideArmor;
+		if (linkedRideArmor?.destroyed == false) {
+			player.lastLinkedRide = linkedRideArmor;
+			linkedRideArmor.changeState(new RAExitLevel());
+		}
 		return false;
 	}
 
@@ -3921,7 +3930,7 @@ public partial class Character : Actor, IDamagable, IHudDrawable {
 				);
 			}
 		}
-		Weapon targetWeapon = getHudWeapon() ?? currentWeapon;
+		Weapon? targetWeapon = getHudWeapon() ?? currentWeapon;
 		if (targetWeapon != null) {
 			if (targetWeapon.drawAmmo) {
 				max = Math.Max(

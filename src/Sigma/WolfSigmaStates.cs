@@ -163,8 +163,8 @@ public class WolfSigmaHead : Actor, IDamagable {
 		startPos = pos;
 	}
 
-	public override List<ShaderWrapper> getShaders() {
-		if (fadeinShader.shader == null) return null;
+	public override List<ShaderWrapper>? getShaders() {
+		if (fadeinShader.shader == null) return base.getShaders();
 		return new List<ShaderWrapper>()
 		{
 				fadeinShader.shader
@@ -611,7 +611,7 @@ public class WolfSigmaHand : Actor, IDamagable {
 		}
 	}
 
-	public override Projectile getProjFromHitbox(Collider hitbox, Point centerPoint) {
+	public override Projectile? getProjFromHitbox(Collider hitbox, Point centerPoint) {
 		if (hitbox.flag == (int)HitboxFlag.Hitbox) {
 			Weapon handWeapon = weapon ?? new WolfSigmaHandWeapon(owner, this);
 			return new GenericMeleeProj(handWeapon, centerPoint, ProjIds.SigmaHand, owner, 4,20,10, isShield: true);
@@ -634,8 +634,8 @@ public class WolfSigmaHand : Actor, IDamagable {
 		if (wall != null) Global.level.removeGameObject(wall);
 	}
 
-	public override List<ShaderWrapper> getShaders() {
-		if (fadeinShader.shader == null) return null;
+	public override List<ShaderWrapper>? getShaders() {
+		if (fadeinShader.shader == null) return base.getShaders();
 		return new List<ShaderWrapper>()
 		{
 				fadeinShader.shader

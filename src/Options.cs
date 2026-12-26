@@ -76,7 +76,6 @@ public class Options {
 
 	// Zero
 	public bool swapAirAttacks;
-	public bool showGigaAttackCooldown;
 	public bool slashGroundSprite = true;
 	public ZeroLoadout zeroLoadout = new ZeroLoadout();
 	public bool altZeroSpinCtrl; //this is never used
@@ -100,7 +99,6 @@ public class Options {
 	public bool moveInDiagAim = true;
 	public int aimKeyFunction = 1;  //0 = aim backwards, 1 = lock position, 2 = lock aim
 	public bool aimKeyToggle = false;
-	public bool showRollCooldown;
 	public AxlLoadout axlLoadout = new AxlLoadout();
 
 	// Sigma
@@ -177,7 +175,7 @@ public class Options {
 		Helpers.WriteToFile("options.json", text);
 	}
 
-	public Region getRegion() {
+	public Region? getRegion() {
 		if (Global.regions == null || Global.regions.Count == 0) return null;
 		if (regionIndex == null || regionIndex.Value >= Global.regions.Count) {
 			regionIndex = 0;
@@ -185,7 +183,7 @@ public class Options {
 		return Global.regions[regionIndex.Value];
 	}
 
-	public Region getRegionOrDefault() {
+	public Region? getRegionOrDefault() {
 		if (Global.regions == null || Global.regions.Count == 0) return null;
 		if (regionIndex == null) {
 			return Global.regions.ElementAtOrDefault(0);

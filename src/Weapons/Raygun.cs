@@ -188,12 +188,14 @@ public class RayGunAltProj : Projectile {
 	public RayGunAltProj(
 		Weapon weapon, Point pos, Point cursorPos, int xDir, Player player, ushort netProjId
 	) : base(
-		weapon, pos, xDir, 0, 1, player, "axl_raygun_laser", 0, 0.33f, netProjId, player.ownedByLocalPlayer
+		weapon, pos, xDir, 0, 1, player, "axl_raygun_laser",
+		0, 0.33f, netProjId, player.ownedByLocalPlayer
 	) {
 		projId = (int)ProjIds.RayGunChargeBeam;
 		destroyOnHit = false;
 		shouldShieldBlock = false;
 		shouldVortexSuck = false;
+		reflectable = true;
 		this.player = player;
 		netcodeOverride = NetcodeModel.FavorAttacker;
 		angle = 0;
@@ -231,11 +233,15 @@ public class RayGunAltProj : Projectile {
 		return level;
 	}
 
-	public override void postUpdate() {
-		base.postUpdate();
+	public override void update() {
+		base.update();
 		if (!ownedByLocalPlayer) {
 			return;
 		}
+		if (axl?.currentWeapon is not RayGun) {
+			destroySelf();
+			return;
+		} 
 		if (axl == null || axl.destroyed == true) {
 			destroySelf();
 			return;
@@ -267,6 +273,9 @@ public class RayGunAltProj : Projectile {
 		CollideData? closestHit = null;
 		float bestDist = float.MaxValue;
 		foreach (CollideData hit in hits) {
+			if (hit.hitData.hitPoint == null) {
+				continue;
+			}
 			if (hit.gameObject is IDamagable damagable) {
 				if (damagable.canBeDamaged(owner.alliance, player?.id, null)) {
 					float dist = bulletPos.distanceTo(hit.hitData.hitPoint.Value);
@@ -288,7 +297,17 @@ public class RayGunAltProj : Projectile {
 		Helpers.decrementFrames(ref chargeDecreaseCooldown);
 		bool chargeIncrease = false;
 		if (closestHit != null) {
-			destPos = closestHit.hitData.hitPoint.Value;
+			destPos = closestHit.hitData?.hitPoint ?? destPos;
+			if (closestHit.gameObject is Actor actor && actor.globalCollider != null) {
+				int dir = MathF.Sign(bulletPos.x - destPos.x);
+				if (dir == 0) { dir = xDir; }
+				Rect rect = actor.globalCollider.shape.getRect();
+				if (dir == 1) {
+					destPos.x = rect.x2;
+				} else {
+					destPos.x = rect.x1;
+				}
+			}
 			if (closestHit.gameObject is IDamagable) {
 				chargeIncrease = true;
 				chargeTime += Global.spf;
@@ -316,6 +335,10 @@ public class RayGunAltProj : Projectile {
 			angle = 180;
 		}
 
+		int newDir = Math.Sign(destPos.x - bulletPos.x);
+		if (newDir != 0) {
+			reflectDir = newDir;
+		}
 		changePos(destPos);
 
 		if (Global.level.isSendMessageFrame() && player != null) {
@@ -354,6 +377,62 @@ public class RayGunAltProj : Projectile {
 		} else {
 			DrawWrappers.DrawLine(origin.x, origin.y, pos.x, pos.y, col3, 2 + sin + chargeFactor, 0, true);
 		}
+
+		renderHitboxes();
+		if (Global.showAIDebug) {
+			renderDebugData();
+		}
+	}
+
+	public override void reflect(Player player, bool sendRpc = false) {
+		if (reflectCount > 0) {
+			return;
+		}
+		// Send RPC.
+		if (netId != null && sendRpc) {
+			RPC.reflect.sendRpc(player.id, netId.Value);
+		}
+		reflectDamage(player, true);
+	}
+
+	public override void deflect(Player player, bool sendRpc = false) {
+		if (reflectCount > 0) {
+			return;
+		}
+		onDeflect();
+		if (netId != null && sendRpc) {
+			RPC.deflect.sendRpc(player.id, netId.Value);
+		}
+		reflectDamage(player, false);
+	}
+
+	// Nuke axl.
+	public void reflectDamage(Player player, bool isReflect) {
+		destroySelf();
+		if (!ownedByLocalPlayer || axl == null ||
+			!axl.canBeDamaged(player.alliance, player.id, projId)
+		) {
+			return;
+		}
+		float damage = damager.damage;
+		if (isReflect) {
+			damage *= 2;
+		}
+		damage -= Helpers.clampMin(damage - 1, 0);
+		if (damage > 0) {
+			axl.applyDamage(damage, player, this, weapon.index, projId);
+		}
+		int flinch = getChargeLevel() switch {
+			0 => Global.halfFlinch,
+			1 => Global.defFlinch,
+			_ => Global.superFlinch,
+		};
+		axl.setHurt(-axl.xDir, flinch, false);
+		axl.playSound("plasmaGun", sendRpc: true);
+		new Anim(
+			axl.getAxlBulletPos(), "splashlaser_fade", -axl.xDir,
+			player.getNextActorNetId(), true, sendRpc: true
+		);
 	}
 }
 

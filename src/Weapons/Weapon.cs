@@ -72,6 +72,7 @@ public class Weapon {
 	public bool drawAmmo = true;
 	public bool drawRoundedDown = false;
 	public bool drawGrayOnLowAmmo = false;
+	public float? customGrayAmmo;
 	public string damage = "";
 	public string hitcooldown = "";
 	public double ammousage;
@@ -333,6 +334,11 @@ public class Weapon {
 	public bool isCooldownPercentDone(float percent) {
 		if (fireRate == 0) { return true; }
 		return (shootCooldown / fireRate) <= (1 - percent);
+	}
+
+	public void addAmmo(float amount) {
+		ammo += amount;
+		ammo = Helpers.clamp(ammo, 0, maxAmmo);
 	}
 
 	public void addAmmo(float amount, Player player) {

@@ -393,7 +393,7 @@ public class Mechaniloid : Actor, IDamagable {
 		return retProjs;
 	}
 
-	public override Projectile getProjFromHitbox(Collider hitbox, Point centerPoint) {
+	public override Projectile? getProjFromHitbox(Collider hitbox, Point centerPoint) {
 		Projectile proj = null;
 		if (sprite.name == "sigma2_hopper_attack") {
 			proj = new GenericMeleeProj(

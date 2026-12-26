@@ -579,13 +579,15 @@ class Program {
 		}
 		if (e.Code == Key.F11 && Global.level?.isTraining() == true) {
 			if (AI.trainingBehavior == AITrainingBehavior.Default) {
-			AI.trainingBehavior = AITrainingBehavior.Idle;
+				AI.trainingBehavior = AITrainingBehavior.Idle;
 			} else if (AI.trainingBehavior == AITrainingBehavior.Idle) {
 				AI.trainingBehavior = AITrainingBehavior.Attack;
 			} else if (AI.trainingBehavior == AITrainingBehavior.Attack) {
 				AI.trainingBehavior = AITrainingBehavior.Jump;
 			} else if (AI.trainingBehavior == AITrainingBehavior.Jump) {
 				AI.trainingBehavior = AITrainingBehavior.Default;
+			} else {
+				AI.trainingBehavior = AITrainingBehavior.Idle;
 			}
 		}
 		if (e.Code == Key.F12 || e.Code == Key.F11) {

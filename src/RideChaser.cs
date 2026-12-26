@@ -15,7 +15,9 @@ public class RideChaser : Actor, IDamagable {
 	public Anim hawkElec;
 	public float enterCooldown;
 	public bool claimed;
-	public Player player { get { return character?.player; } } //WARNING: this gets the player of the character riding the armor. For the owner, use netOwner
+	//WARNING: this gets the player of the character riding the armor. For the owner, use netOwner
+	public Player player => character?.player ?? owner;
+	public Player owner;
 	public bool isExploding;
 	public int neutralId;
 	public Weapon gunWeapon;
@@ -598,21 +600,21 @@ public class RideChaser : Actor, IDamagable {
 		return speed >= 300;
 	}
 
-	public override Projectile getProjFromHitbox(Collider hitbox, Point centerPoint) {
-		if (player != null && canRunEnemyOver()) {
+	public override Projectile? getProjFromHitbox(Collider hitbox, Point centerPoint) {
+		if (character != null && canRunEnemyOver()) {
 			return new GenericMeleeProj(hitWeapon, centerPoint, ProjIds.RideChaserHit, player, 4, Global.defFlinch);
-		} else if (player != null && canHurtEnemy()) {
+		} else if (character != null && canHurtEnemy()) {
 			return new GenericMeleeProj(hitWeapon, centerPoint, ProjIds.RideChaserHit, player, 2, 0);
 		}
 		return null;
 	}
 
 	public override void updateProjFromHitbox(Projectile proj) {
-		if (player != null && canRunEnemyOver()) {
+		if (character != null && canRunEnemyOver()) {
 			proj.damager.damage = 4;
 			proj.damager.flinch = Global.defFlinch;
 			proj.damager.owner = player;
-		} else if (player != null && canHurtEnemy()) {
+		} else if (character != null && canHurtEnemy()) {
 			proj.damager.damage = 2;
 			proj.damager.flinch = 0;
 			proj.damager.owner = player;

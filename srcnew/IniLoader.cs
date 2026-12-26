@@ -206,7 +206,7 @@ public class IniParser {
 
 // Dictionary whose values are always lowercase and can be null-ed out.
 public class IniMap : Dictionary<string, object> {
-	public new object this[string key] {
+	public new object? this[string key] {
 		get {
 			key = key.ToLowerInvariant();
 			if (!ContainsKey(key)) {

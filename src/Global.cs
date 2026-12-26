@@ -23,14 +23,14 @@ public partial class Global {
 	// THIS VALUE MUST ALWAYS MANUALLY BE SET AFTER UPDATING ASSETS BEFORE BUILDING A RELEASE BUILD.
 	// Obtain it by pressing F1 in main menu.
 	// This step could be automated as future improvement in build scripts.
-	private const string assetChecksum = "40CB29FFFD321A3655C26A475C961D24";
+	private const string assetChecksum = "1B86F98E55B8C13812F867EA83586800";
 
 	// For forks/mods of the game, add a prefix here so that different forks
 	// don't conflict with each other or the base game
 	public const string checksumPrefix = "[Community Edition]";
 	// Use this to make sure the checksum varies.
 	// Better to use together with "checksumPrefix" and be diferent from it.
-	public const string checksumPrefix2 = "CE-Beta1-RC1-5";
+	public const string checksumPrefix2 = "CE-Beta1-RC1-6";
 	// Final checksum key.
 	public const string checksumKey = checksumPrefix + " " + checksumPrefix2;
 	// For displaying the name of the mod in the version string.
@@ -363,7 +363,7 @@ public partial class Global {
 	}
 
 	public static string fileChecksumBlob = checksumKey;
-	private static string _checksum;
+	private static string _checksum = "NULL";
 	public static void destroyChecksum() {
 		_checksum = "ERROR: Reload used. " + Helpers.randomRange(10000000, 99999999).ToString();
 	}

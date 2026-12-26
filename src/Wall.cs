@@ -518,11 +518,12 @@ public class CrackedWall : Actor, IDamagable {
 			wall.destroySelf();
 
 			foreach (string instanceName in destroyInstanceNames) {
+				string linkTarget = instanceName.ToLowerInvariant();
 				if (instanceName.StartsWith("No Scroll")) {
-					Global.level.noScrolls.RemoveAll(ns => ns.name == instanceName);
+					Global.level.noScrolls.RemoveAll(ns => ns.name.ToLowerInvariant() == linkTarget);
 				} else {
 					var toRemove = Global.level.gameObjects.FirstOrDefault(
-						go => go.name == instanceName
+						go => go.name.ToLowerInvariant() == linkTarget
 					);
 					if (toRemove != null) {
 						Global.level.removeGameObject(toRemove);
@@ -558,9 +559,9 @@ public class CrackedWall : Actor, IDamagable {
 	public void disableLinkedActors() {
 		foreach (string instanceName in destroyInstanceNames) {
 			string linkTarget = instanceName.ToLowerInvariant();
-			if (instanceName.StartsWith("No Scroll")) {
+			if (linkTarget.StartsWith("no scroll")) {
 				NoScroll? noScroll = Global.level.noScrolls.FirstOrDefault(
-					ns => ns.name == instanceName
+					ns => ns.name.ToLowerInvariant() == linkTarget
 				);
 				noScroll?.disabled = true;
 			}

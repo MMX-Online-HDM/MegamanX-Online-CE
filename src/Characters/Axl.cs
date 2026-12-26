@@ -767,8 +767,10 @@ public class Axl : Character {
 
 		axlCursorTarget = getLockOnTarget();
 
-		if (axlCursorTarget != null && prevTarget == null && player.isMainPlayer && targetSoundCooldown == 0) {
-			Global.playSound("axlTarget", false);
+		if (axlCursorTarget != null && prevTarget == null &&
+			player.isMainPlayer && targetSoundCooldown == 0
+		) {
+			//Global.playSound("axlTarget", false);
 			targetSoundCooldown = Global.spf;
 		}
 
@@ -776,8 +778,6 @@ public class Axl : Character {
 			axlLockOnCursorPos = chara.getAimCenterPos();
 			lockOnPoint = axlLockOnCursorPos.addxy(-Global.level.camera.posX, -Global.level.camera.posY);
 			// axlCursorPos = (axlCursorTarget as Character).getAimCenterPos().addxy(-Global.level.camX, -Global.level.camY);
-
-			
 		}
 	}
 
@@ -1096,7 +1096,7 @@ public class Axl : Character {
 		*/
 	}
 
-	public override (string, int) getBaseHpSprite() => ("hud_health_base", 2);
+	public override (string, int) getBaseHpSprite() => ("hud_health_base", 3);
 
 	float axlCursorAngle;
 	public void drawAxlCursor() {
@@ -1392,7 +1392,7 @@ public class Axl : Character {
 	}
 
 	public int getAxlXDir() {
-		if (axlWeapon != null && (axlWeapon.isTwoHanded(false))) {
+		if (axlWeapon != null && (axlWeapon.isTwoHanded(false)) || charState is LadderClimb) {
 			return pos.x < axlGenericCursorWorldPos.x ? 1 : -1;
 		}
 		return xDir;

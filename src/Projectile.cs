@@ -24,9 +24,11 @@ public class Projectile : Actor {
 	public bool destroyOnHitWall = false;
 	public bool reflectable = false;
 	public bool reflectableFBurner = false;
+	public bool angledReflect = false;
 	public int reflectCount;
 	public bool? shouldShieldBlock;
 	public bool neverReflect = false;
+	public int? reflectDir;
 	public int projId;
 	public float speed;
 	public float healAmount;
@@ -236,7 +238,7 @@ public class Projectile : Actor {
 		}
 	}
 
-	public void reflect(Player player, bool sendRpc = false) {
+	public virtual void reflect(Player player, bool sendRpc = false) {
 		if (neverReflect) {
 			return;
 		}
@@ -260,7 +262,7 @@ public class Projectile : Actor {
 		}
 	}
 
-	public void deflect(Player player, bool sendRpc = false) {
+	public virtual void deflect(Player player, bool sendRpc = false) {
 		if (neverReflect) {
 			return;
 		}
@@ -287,9 +289,14 @@ public class Projectile : Actor {
 	public virtual void onReflect() {
 		xDir *= -1;
 		vel.x *= -1;
+		vel.y *= -1;
 		time = 0;
 	}
 	public virtual void onDeflect() {
+		if (angledReflect) {
+			onReflect();
+			return;
+		}
 		float velAngle = vel.angle;
 		if ((velAngle > 45 && velAngle < 135) || (velAngle > 225 && velAngle < 315)) {
 			angle = Helpers.to360(velAngle + Helpers.SignOr1(vel.x) * 135);
@@ -517,7 +524,11 @@ public class Projectile : Actor {
 		// Reflect code.
 		if (otherProj != null && (otherProj.isReflectShield || otherProj.isDeflectShield) &&
 			reflectable && damager.owner.alliance != otherProj.damager.owner.alliance
-			&& deltaPos.x != 0 && Math.Sign(deltaPos.x) != otherProj.xDir
+			&& (
+				deltaPos.x != 0 && Math.Sign(deltaPos.x) != otherProj.xDir ||
+				ownedByLocalPlayer && Math.Sign(vel.x) != otherProj.xDir ||
+				ownedByLocalPlayer && reflectDir != null && reflectDir != otherProj.xDir
+			)
 		) {
 			// Check if the enemy can collide with the projectile
 			if (otherProj.ownerActor is IDamagable oidmg &&

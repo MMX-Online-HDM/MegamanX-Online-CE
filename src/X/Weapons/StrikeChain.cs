@@ -367,8 +367,9 @@ public class StrikeChainProj : Projectile {
 				}
 				return;
 			}
-			//Character specific code.
+			// Character specific code.
 			if (chr != null && !chr.isGrabImmune() && !chr.isPushImmune()) {
+				if (chr.charState.pushResist == true) { return; }
 				if (!chr.canBeDamaged(player.alliance, player.id, projId)) return;
 				hookActor(actor);
 

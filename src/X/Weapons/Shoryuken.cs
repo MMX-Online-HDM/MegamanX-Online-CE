@@ -32,9 +32,6 @@ public class Shoryuken : CharState {
 		if (character.isUnderwater() && anim != null) {
 			anim.visible = false;
 		}
-		if (character.sprite.frameIndex == 1) {
-			character.sprite.frameIndex = 2;
-		}
 		if (character.sprite.frameIndex >= 2 && !jumpedYet) {
 			jumpedYet = true;
 			character.dashedInAir++;

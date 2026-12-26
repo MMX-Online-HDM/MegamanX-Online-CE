@@ -24,7 +24,7 @@ public class IceGattling : AxlWeapon {
 		if (chargeLevel == 3) {
 			return 8;
 		}
-		return 0.5f;
+		return 0.375f;
 	}
 	public void useAmmo(Axl axl, int chargelevel) {
 		if (axl.axlWeapon != null) {
@@ -63,8 +63,8 @@ public class IceGattling : AxlWeapon {
 				this, bulletPos, axl.axlXDir, axl.player, aimAngle, axl.axlCursorTarget,
 				axl.axlHeadshotTarget, cursorPos, 0, axl.player.getNextActorNetId()
 			);
-			axl?.axlWeapon?.shootCooldown = fireRate;
-			axl?.axlWeapon?.rechargeAmmoCustomSettingAxl = axl.axlWeapon.rechargeAmmoCooldown;
+			axl.axlWeapon.shootCooldown = fireRate;
+			axl.axlWeapon.rechargeAmmoCustomSettingAxl = axl.axlWeapon.rechargeAmmoCooldown;
 			useAmmo(axl, 0);
 			stealthReveal(axl);
 		}

@@ -158,9 +158,8 @@ public class RALimbo : RideArmorState {
 }
 
 public class RACalldown : RideArmorState {
-	public float warpMaxHeight = 96;
 	public float warpHeight = 96;
-	public float warpXPos = 0;
+	public float warpYPos = 0;
 	public float warpSpeed = 8;
 	public float origYPos;
 	public Point startPos;
@@ -180,28 +179,28 @@ public class RACalldown : RideArmorState {
 	public override void update() {
 		base.update();
 		if (phase == 0) {
-			if (warpXPos >= warpHeight) {
-				warpXPos = warpHeight;
+			if (warpYPos >= warpHeight) {
+				warpYPos = warpHeight;
 				ride.changePos(startPos.addxy(0, -warpHeight));
 				phase = 1;
 			} else {
 				int dir = Global.flFrameCount % 2 == 0 ? 1 : -1;
-				ride.changePos(startPos.addxy(0, warpXPos * dir));
-				warpXPos += warpSpeed * ride.speedMul;
+				ride.changePos(startPos.addxy(0, warpYPos * dir));
+				warpYPos += warpSpeed * ride.speedMul;
 			}
 		} else if (phase == 1) {
-			if (warpXPos <= 0) {
-				warpXPos = 0;
+			if (warpYPos <= 0) {
+				warpYPos = 0;
 				ride.changePos(summonPos);
-				if (!ride.isPenta) {
-					ride.changeState(new RADeactive());
+				if (ride.shutdown) {
+					ride.changeState(new RADeactive(""));
 				} else {
 					ride.changeToIdleOrFall();
 				}
 			} else {
 				int dir = Global.flFrameCount % 2 == 0 ? 1 : -1;
-				ride.changePos(summonPos.addxy(0, warpXPos * dir));
-				warpXPos -= warpSpeed * ride.speedMul;
+				ride.changePos(summonPos.addxy(0, warpYPos * dir));
+				warpYPos -= warpSpeed * ride.speedMul;
 			}
 		}
 	}
@@ -209,9 +208,11 @@ public class RACalldown : RideArmorState {
 	public override void onEnter(RideArmorState oldState) {
 		base.onEnter(oldState);
 		ride.stopMovingS();
+		ride.disabled = false;
+		ride.visible = true;
 		startPos = ride.pos;
 		origYPos = ride.pos.y;
-		if (ride.pilot != null && !ride.isPenta && (ride.pilot as Vile)?.isVileMK5 != true) {
+		if (ride.pilot != null && !ride.isPenta && (ride.pilot as Vile)?.isPuppeteer != true) {
 			ride.pilot.changeState(ride.pilot.getFallState(), false);
 			ride.pilot.changePos(ride.pos.addxy(0, -10));
 			ride.ejectPilot();
@@ -219,11 +220,72 @@ public class RACalldown : RideArmorState {
 				pilot.changeToIdleOrFall();
 			}
 		}
-		if (isNew) {
+		if (isNew || oldState is RARecalledLimbo) {
 			ride.changePos(summonPos.addxy(0, -warpHeight));
 			phase = 1;
-			warpXPos = warpHeight;
+			warpYPos = warpHeight;
 		}
+	}
+}
+
+public class RAExitLevel : RideArmorState {
+	public float warpHeight = 96;
+	public float warpSpeed = 8;
+	public float warpYPos;
+	public float origYPos;
+	public Point startPos;
+
+	public RAExitLevel() : base("idle") {
+		enterSound = "warpOut";
+		useGravity = false;
+		immortal = true;
+	}
+
+	public override void update() {
+		base.update();
+		if (warpYPos >= warpHeight) {
+			warpYPos = warpHeight;
+			ride.changeState(new RARecalledLimbo());
+		} else {
+			int dir = Global.flFrameCount % 2 == 0 ? 1 : -1;
+			ride.changePos(startPos.addxy(0, warpYPos * dir));
+			warpYPos += warpSpeed * ride.speedMul;
+		}
+	}
+
+	public override void onEnter(RideArmorState oldState) {
+		base.onEnter(oldState);
+		ride.stopMovingS();
+		origYPos = ride.pos.y;
+		startPos = ride.pos;
+		// Nuke every single conection the ride could have.
+		ride.ejectPilot(null);
+		ride.leavePlatform(null);
+		ride.disableRemote(false);
+	}
+}
+
+// Semi limbo state when ride is out of game.
+public class RARecalledLimbo : RideArmorState {
+	public RARecalledLimbo() : base("idle") {
+		useGravity = false;
+		immortal = true;
+	}
+
+	public override void onEnter(RideArmorState? newState) {
+		base.onExit(newState);
+		// Nuke every single conection the ride could have.
+		ride.shutdown = true;
+		ride.ejectPilot(null);
+		ride.leavePlatform(null);
+		ride.disableRemote(false);
+		// Disable visiblity.
+		ride.visible = false;
+	}
+
+	public override void onExit(RideArmorState? newState) {
+		base.onExit(newState);
+		ride.visible = true;
 	}
 }
 
@@ -235,6 +297,13 @@ public class RADeactive : RideArmorState {
 	) {
 		immortal = true;
     }
+
+	public override void update() {
+		base.update();
+		if (!ride.shutdown && !ride.manualShutdown) {
+			ride.changeState(new RAActivating());
+		}
+	}
 }
 
 public class RAActivating : RideArmorState {

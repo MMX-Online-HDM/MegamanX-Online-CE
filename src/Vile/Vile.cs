@@ -41,10 +41,12 @@ public class Vile : Character {
 	public MechMenuWeapon rideMenuWeapon;
 	public VileWeaponSystem weaponSystem;
 	public float pupTetherOffset;
+	public bool puppeteerLocked;
 
 	// When firing missile, you can't shoot cannon until it reaches 0
 	public float aiAttackCooldown;
 	public bool canAirDashReset;
+	public int airDashReset = 1;
 
 	public Vile(
 		Player player, float x, float y, int xDir,
@@ -195,8 +197,23 @@ public class Vile : Character {
 			chargeLogic(shoot);
 		}
 
-		if (charState is WallKick or WallSlide || grounded) {
+		if (Global.customSettings?.vileAirDashReset == true &&
+			(charState is WallKick or WallSlide || grounded)
+		) {
 			canAirDashReset = true;
+		}
+
+		// Esentially puppeter lock.
+		if (isPuppeteer && linkedRideArmor?.shutdown == false) {
+			if (!Options.main.mk5PuppeteerHoldOrToggle) {
+				if (player.input.isPressed(Control.WeaponLeft, player)) {
+					puppeteerLocked = !puppeteerLocked;
+				}
+			} else {
+				puppeteerLocked = player.input.isHeld(Control.WeaponLeft, player);
+			}
+		} else {
+			puppeteerLocked = false;
 		}
 	}
 
@@ -250,16 +267,7 @@ public class Vile : Character {
 		return false;
 	}
 
-	public int airDashReset = 1;
 	public override bool normalCtrl() {
-
-		if (player.dashPressed(out string dashControl) && flag == null &&
-		!grounded && airDashReset == 0) {
-			changeState(new AirDash(dashControl));
-			airDashReset = 1;
-			return true;
-		}
-
 		if (sprite.name.EndsWith("cannon_air") && isAnimOver()) {
 			changeSpriteFromName("fall", true);
 		}
@@ -271,8 +279,42 @@ public class Vile : Character {
 			changeState(new VileHover(), true);
 			return true;
 		}
+		// Disable most controls under puppeter lock.S
+		if (puppeteerLocked) {
+			// Reimplementation of some basic states.
+			if (grounded) {
+				if (player.isCrouchHeld() && canCrouch() && charState is not Crouch) {
+					changeState(getCrouchState());
+					return true;
+				}
+				if (player.input.isPressed(Control.Taunt, player)) {
+					changeState(getTauntState());
+					return true;
+				}
+			}
+			return false;
+		}
+		if (Global.customSettings?.vileAirDashReset == true &&
+			player.dashPressed(out string dashControl) && flag == null &&
+			!grounded && airDashReset == 0
+		) {
+			changeState(new AirDash(dashControl));
+			airDashReset++;
+			return true;
+		}
 		return base.normalCtrl();
 	}
+
+	public override bool canMove() {
+		if (puppeteerLocked) { return false; }
+		return base.canMove();
+	}
+
+	public override bool canJump() {
+		if (puppeteerLocked) { return false; }
+		return base.canJump();
+	}
+
 	public void shoot(int chargeLevel) {
 		if (chargeLevel >= 4 && (isVileMK5 || isExForm)) {
 			changeState(new HexaInvoluteState(), true);
@@ -323,9 +365,13 @@ public class Vile : Character {
 			player.input.isHeld(Control.Down, player)
 		) {
 			if (linkedRideArmor.state is RADeactive) {
+				linkedRideArmor.shutdown = false;
 				linkedRideArmor.manualShutdown = false;
+				linkedRideArmor.changeState(new RAActivating());
 			} else {
+				linkedRideArmor.shutdown = true;
 				linkedRideArmor.manualShutdown = true;
+				linkedRideArmor.changeState(new RADeactive());
 				Global.level.gameMode.setHUDErrorMessage(
 					player, "Deactivated Ride Armor.",
 					playSound: false, resetCooldown: true
@@ -333,8 +379,8 @@ public class Vile : Character {
 			}
 		}
 		// Vile V Ride control.
-		if (!isPuppeteer || linkedRideArmor == null) {
-			if (player.input.isPressed(Control.Special2, player) &&
+		else if (linkedRideArmor == null) {
+			if (!oldATrans && player.input.isPressed(Control.Special2, player) &&
 				rideMenuWeapon != null && calldownMechCooldown == 0 &&
 				(!alreadySummonedNewMech || linkedRideArmor != null)
 			) {
@@ -342,9 +388,9 @@ public class Vile : Character {
 				return;
 			}
 			// Ride Menu
-		} else if (!oldATrans && charState.normalCtrl &&
-			player.input.isPressed(Control.Special2, player) &&
-			!player.input.isHeld(Control.Down, player)
+		} else if (
+			!oldATrans && charState.normalCtrl &&
+			player.input.isPressed(Control.Special2, player)
 		) {
 			onMechSlotSelect(rideMenuWeapon);
 			return;
@@ -362,24 +408,32 @@ public class Vile : Character {
 		// Link code.
 		if (isPuppeteer && linkedRideArmor != null) {
 			if (canLinkMK5()) {
-				if (linkedRideArmor.pilot == null) {
+				if (!linkedRideArmor.remoteLinked) {
 					linkedRideArmor.setRemote(this);
 				}
 			} else {
-				if (linkedRideArmor.pilot != null) {
+				if (linkedRideArmor.pilot != null || linkedRideArmor.remoteLinked) {
 					linkedRideArmor.disableRemote();
 				}
 			}
 		}
 	}
+
 	public bool canLinkMK5() {
 		if (linkedRideArmor == null) return false;
 		if (linkedRideArmor.state is RADeactive && linkedRideArmor.manualShutdown) return false;
+		if (linkedRideArmor.state is
+			RARecalledLimbo or RAExitLevel
+		) {
+			return false;
+		}
+		if (linkedRideArmor.state is RACalldown && linkedRideArmor.manualShutdown) {
+			return false;
+		}
 		if (linkedRideArmor.pos.distanceTo(pos) > 256) {
 			return false;
 		}
-		return charState is not Die && charState is not VileRevive &&
-			charState is not CallDownMech && charState is not HexaInvoluteState;
+		return charState is not Die and not VileRevive and not HexaInvoluteState;
 	}
 
 	public bool isVileMK5Linked() {
@@ -701,9 +755,6 @@ public class Vile : Character {
 		if (isShootingGizmo) {
 			return true;
 		}
-		if (isPuppeteer && linkedRideArmor != null && player.input.isHeld(Control.WeaponLeft, player)) {
-			return true;
-		}
 		if (sprite.name.EndsWith("_idle_shoot") && sprite.frameTime < 6) {
 			return true;
 		}
@@ -743,6 +794,14 @@ public class Vile : Character {
 		base.changeToIdleOrFall(transitionSprite, transShootSprite);
 	}
 
+	public override void changeToCrouchOrFall() {
+		if (!grounded && charState.wasVileHovering && canVileHover()) {
+			changeState(new VileHover(), true);
+			return;
+		}
+		base.changeToCrouchOrFall();
+	}
+
 	public override float getLabelOffY() {
 		if (sprite.name.Contains("_ra_")) {
 			return 25;
@@ -779,7 +838,8 @@ public class Vile : Character {
 
 
 	public void drawPuppeteerTether() {
-		if (!ownedByLocalPlayer || !isPuppeteer || linkedRideArmor == null ||
+		if (!ownedByLocalPlayer || !isPuppeteer ||
+			linkedRideArmor == null || linkedRideArmor.shutdown ||
 			rideArmor == linkedRideArmor || rideArmorPlatform == linkedRideArmor
 		) {
 			return;

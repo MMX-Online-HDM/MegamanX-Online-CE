@@ -228,14 +228,15 @@ public class VileHover : VileState {
 	}
 
 	public Point getHoverMove() {
-		bool isSoftLocked = character.isSoftLocked();
+		bool isSoftLocked = character.isSoftLocked() || vile.puppeteerLocked;
 		bool isJumpHeld = !isSoftLocked && player.input.isHeld(Control.Jump, player) && character.pos.y > -5;
 
-		var inputDir = isSoftLocked ? Point.zero : player.input.getInputDir(player);
+		Point inputDir =  player.input.getInputDir(player);
 		inputDir.y = isJumpHeld ? -1 : 0;
-
-		if (inputDir.x > 0) character.xDir = 1;
-		if (inputDir.x < 0) character.xDir = -1;
+		if (inputDir.x != 0) { character.xDir = (int)inputDir.x; }
+		if (isSoftLocked) {
+			inputDir = Point.zero;
+		}
 
 		if (!isSoftLocked && (inputDir.y == 0 || character.gravityWellModifier > 1)) {		
 			if (character.frameIndex >= character.sprite.loopStartFrame) {

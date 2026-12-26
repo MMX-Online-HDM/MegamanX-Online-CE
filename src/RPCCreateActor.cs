@@ -120,7 +120,7 @@ public partial class RPCCreateActor : RPC {
 		}
 
 		Player? player = Global.level.getPlayerById(playerId);
-		if (player == null) { return; }
+		if (player == null || player.ownedByLocalPlayer) { return; }
 		if (Global.level.getActorByNetId(netIdByte) != null) { return; }
 		if (Global.level.recentlyDestroyedNetActors.ContainsKey(netIdByte)) { return; }
 		Point pos = new Point(xPos, yPos);
@@ -231,7 +231,7 @@ public partial class RPCCreateActor : RPC {
 	}
 
 	public void sendRpc(byte[] args) {
-		Global.serverClient?.rpc(createActor, args);
+		Global.serverClient?.rpc(this, args);
 	}
 }
 

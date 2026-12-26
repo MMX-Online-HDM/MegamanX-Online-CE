@@ -259,8 +259,8 @@ public class XUPParryProjState : RcxState {
 	public override void update() {
 		base.update();
 		if (!shootProj && character.sprite.frameIndex >= 1) {
-			character.sprite.frameIndex = 1;
-			character.sprite.frameSpeed = 0;
+			character.frameIndex = 1;
+			character.frameSpeed = 0;
 		}
 		if (absorbAnim != null) {
 			absorbAnim.moveToPos(character.getFirstPOIOrDefault(), 350);

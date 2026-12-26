@@ -185,13 +185,6 @@ public class HostMenu : IMainMenu {
 	List<LevelData> largeCustomMaps = new List<LevelData>();
 	List<LevelData> collosalCustomMaps = new List<LevelData>();
 
-	public LevelData selectedLevelMirrored {
-		get {
-			string mirroredKey = selectedLevel.name + "_mirrored";
-			return Global.levelDatas.GetValueOrDefault(mirroredKey);
-		}
-	}
-
 	public List<LevelData> currentMapSizePool {
 		get {
 			if (isCustomMapPool) {
@@ -885,7 +878,9 @@ public class HostMenu : IMainMenu {
 		"robotjunkyard", "desertbase", "desertbase2", "crystalmine", "centralcomputer",
 		"xhunter1", "xhunter2", "hunterbase", "highway2", "hunterbase2", "giantdam", "giantdam2",
 		"weaponsfactory", "frozentown", "aircraftcarrier", "powercenter", "shipyard",
-		"quarry", "safaripark", "dopplerlab", "protoDopplerB", "protoDopplerC", "protoDopplerD", "nodetest",
+		"quarry", "safaripark", "dopplerlab", "doppler4",
+		"protoDopplerB", "protoDopplerC", "protoDopplerD",
+		"nodetest",
 	};
 	public int mapSortFunc(LevelData a, LevelData b) {
 		int aIndex = -1;
@@ -982,7 +977,7 @@ public class HostMenu : IMainMenu {
 		}
 	}
 
-	public CustomMatchSettings getCustomMatchSettings() {
+	public CustomMatchSettings? getCustomMatchSettings() {
 		if (useCustomMatchSettings) {
 			return savedMatchSettings.customMatchSettings;
 		}

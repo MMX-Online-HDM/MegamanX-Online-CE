@@ -18,7 +18,7 @@ public class MatchmakingQuerier {
 		return client;
 	}
 
-	private string sendHelper(string ip, string query, int? timeoutMs = null) {
+	private string? sendHelper(string ip, string query, int? timeoutMs = null) {
 		try {
 			timeoutMs ??= Options.main.getNetworkTimeoutMs();
 			using TcpClient client = getTcpClient(ip, timeoutMs.Value);
@@ -34,7 +34,7 @@ public class MatchmakingQuerier {
 		}
 	}
 
-	private byte[] sendHelperGetBytes(string ip, string query, int? timeoutMs = null) {
+	private byte[]? sendHelperGetBytes(string ip, string query, int? timeoutMs = null) {
 		try {
 			timeoutMs ??= Options.main.getNetworkTimeoutMs();
 			using TcpClient client = getTcpClient(ip, timeoutMs.Value);
@@ -50,7 +50,7 @@ public class MatchmakingQuerier {
 		}
 	}
 
-	public string send(string ip, string query, string responseHeader, int? timeoutMs = null) {
+	public string? send(string ip, string query, string responseHeader, int? timeoutMs = null) {
 		string result = sendHelper(ip, query, timeoutMs);
 		if (result == null) return null;
 
@@ -61,7 +61,7 @@ public class MatchmakingQuerier {
 		return result;
 	}
 
-	public byte[] send(string ip, string query, int? timeoutMs = null) {
+	public byte[]? send(string ip, string query, int? timeoutMs = null) {
 		return sendHelperGetBytes(ip, query, timeoutMs);
 	}
 

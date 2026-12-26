@@ -25,11 +25,11 @@ public class FlameBurner : AxlWeapon {
 	public override float getAmmoUsage(int chargeLevel) {
 		if (chargeLevel >= 3) {
 			if (altFire == 0) {
-				return 8;
+				return 4;
 			}
 			return 4;
 		}
-		return 0.5f;
+		return 0.125f;
 	}
 	public override void axlShoot(Character character, int[] args) {
 		base.axlShoot(character, args);
@@ -73,7 +73,7 @@ public class FlameBurnerProj : Projectile {
 	public FlameBurnerProj(Weapon weapon, Point pos, int xDir, Player player, Point bulletDir, ushort netProjId, bool sendRpc = false) :
 		base(weapon, pos, xDir, 150, 1, player, "flameburner_proj", 0, 0.2f, netProjId, player.ownedByLocalPlayer) {
 		projId = (int)ProjIds.FlameBurner;
-		maxTime = 0.5f;
+		maxTime = 35 / 60f;
 		if (player.character is Axl axl && axl.isWhiteAxl() == true) {
 			projId = (int)ProjIds.FlameBurnerHyper;
 		}
@@ -101,9 +101,12 @@ public class FlameBurnerProj : Projectile {
 		base.update();
 		float progress = (time / maxTime);
 		if (!Options.main.lowQualityParticles()) {
-			alpha = 1f - (progress / 1.5f);
 			xScale = 1f + progress * 1.5f;
-			yScale = 1f + progress * 1.5f;
+				yScale = 1f + progress * 1.5f;
+			float talpha = (maxTime - time) * 6; 
+			if (talpha < 1) {
+				alpha = 1f - (progress / 1.5f);
+			}
 		}
 	}
 

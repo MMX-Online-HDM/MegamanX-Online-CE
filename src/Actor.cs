@@ -491,7 +491,7 @@ public partial class Actor : GameObject {
 			frameTime = 0;
 			animTime = 0;
 		} else {
-			frameIndex = oldFrameIndex;
+			sprite.frameIndexUnsafe = oldFrameIndex;
 			frameSeconds = oldFrameTime;
 			animSeconds = oldAnimTime;
 		}

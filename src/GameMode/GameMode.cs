@@ -2715,7 +2715,7 @@ public class GameMode {
 			else if (Options.main.sigmaLoadout.commandMode == 1) charName = "SigmaPuppeteer";
 			else if (Options.main.sigmaLoadout.commandMode == 2) charName = "SigmaStriker";
 			else charName = "SigmaTagTeam";
-		} else charName = null;
+		} else charName = "null";
 
 		return charName;
 	}

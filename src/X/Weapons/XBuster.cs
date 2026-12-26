@@ -18,7 +18,7 @@ public class XBuster : Weapon {
 		shootSounds = ["", "", "", ""];
 		fireRate = 9;
 		maxStreams = 3;
-		streamFireRate = 30;
+		streamFireRate = 20;
 		canHealAmmo = false;
 		drawAmmo = false;
 		drawCooldown = false;

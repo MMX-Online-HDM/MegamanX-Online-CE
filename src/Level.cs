@@ -440,6 +440,9 @@ public partial class Level {
 			parallaxSprites.Add(new List<ParallaxSprite>());
 		}
 
+		// For instances disabled at startup.
+		List<string> disabledInstances = [];
+
 		setupGrid(gridSize);
 		foreach (var instance in levelData.levelJson.instances) {
 			var mirrorType = new {
@@ -867,6 +870,14 @@ public partial class Level {
 				}
 				// Add as solid wall.
 				else if (destructableFlag > 0) {
+					// Parse default-disabled instaces.
+					if (enableInstanceName != "") {
+						disabledInstances.AddRange(enableInstanceName
+							.Split(",")
+							.Select(n => n.Trim().ToLowerInvariant())
+							.Where(n => n != "")
+						);
+					}
 					for (int i = 0; i < repeatY; i++) {
 						for (int j = 0; j < repeatX; j++) {
 							Point mapSpritePos = new Point
@@ -994,6 +1005,27 @@ public partial class Level {
 			}
 		}
 
+		// Disable the selected instances at boot.
+		/*
+		foreach (string instance in disabledInstances) {
+			GameObject? gobj = gameObjects.FirstOrDefault(
+				go => go.name.ToLower() == instance
+			);
+			if (gobj != null) {
+				if (gobj is Actor actor) {
+					actor.disabled = true;
+				} else if (gobj is Geometry geometry) {
+					geometry.disabled = true;
+				}
+			}
+			NoScroll? ns = noScrolls.FirstOrDefault(
+				ns => ns.name.ToLower() == instance
+			);
+			if (ns != null) {
+				ns.disabled = true;
+			}
+		}
+		*/
 		if (Global.isHost) {
 			var neutralSpawns = spawnPoints.Where((spawnPoint) => {
 				return spawnPoint.alliance == -1;
@@ -1154,7 +1186,7 @@ public partial class Level {
 		return topScreenY;
 	}
 
-	public CrackedWall getCrackedWallById(byte crackedWallId) {
+	public CrackedWall? getCrackedWallById(byte crackedWallId) {
 		foreach (GameObject go in gameObjects) {
 			if (go is CrackedWall cw && cw.id == crackedWallId) {
 				return cw;
@@ -2635,7 +2667,7 @@ public partial class Level {
 		}
 	}
 
-	public NavMeshNode getClosestNodeInSight(Point pos) {
+	public NavMeshNode? getClosestNodeInSight(Point pos) {
 		NavMeshNode minNode = null;
 		float minDist = float.MaxValue;
 		foreach (var node in navMeshNodes) {
@@ -2665,7 +2697,9 @@ public partial class Level {
 	}
 
 	public SpawnPoint getClosestSpawnPoint(Point pos) {
-		return spawnPoints.OrderBy(s => s.pos.distanceTo(pos)).FirstOrDefault();
+		return spawnPoints.OrderBy(
+			s => s.pos.distanceTo(pos)
+		).FirstOrDefault() ?? throw new Exception("No spawn points found");
 	}
 
 	public SpawnPoint getSpawnPoint(Player player, bool isFirstTime) {
@@ -2679,7 +2713,10 @@ public partial class Level {
 				var pos = player.lastDeathPos.Value;
 				var orderedSpawnPoints = spawnPoints.OrderBy(s => s.pos.distanceTo(pos)).ToList();
 				var retval = orderedSpawnPoints.FirstOrDefault(s => s.pos.x <= pos.x);
-				if (retval == null) retval = orderedSpawnPoints.FirstOrDefault();
+				if (retval == null) {
+					retval = orderedSpawnPoints.FirstOrDefault() ??
+						throw new Exception("No spawn points found");
+				}
 				return retval;
 			} else {
 				return raceStartSpawnPoints[player.getSpawnIndex(raceStartSpawnPoints.Count)];

@@ -38,6 +38,7 @@ public class CharState {
 	public bool invincible;
 	public bool stunImmune;
 	public bool superArmor;
+	public bool pushResist;
 	public bool pushImmune;
 	public bool slowImmune;
 	public bool statusEffectImmune;
@@ -274,27 +275,27 @@ public class CharState {
 	public virtual void airTrasition() {
 		if (airSprite != "" && !character.grounded && wasGrounded != false && sprite == landSprite) {
 			sprite = airSprite;
-			int oldFrameIndex = character.sprite.frameIndex;
+			int oldFrameIndex = character.frameIndex;
 			float oldFrameTime = character.sprite.frameTime;
 			character.changeSpriteFromName(sprite, false);
 			if (oldFrameIndex < character.sprite.totalFrameNum) {
-				character.sprite.frameIndex = oldFrameIndex;
+				character.frameIndex = oldFrameIndex;
 				character.sprite.frameTime = oldFrameTime;
 			} else {
-				character.sprite.frameIndex = character.sprite.totalFrameNum - 1;
+				character.frameIndex = character.sprite.totalFrameNum - 1;
 				character.sprite.frameTime = character.sprite.getCurrentFrame().duration;
 			}
 		} else if (landSprite != "" && character.grounded && wasGrounded != true && sprite == airSprite) {
 			character.playAltSound("land", sendRpc: true, altParams: "larmor");
 			sprite = landSprite;
-			int oldFrameIndex = character.sprite.frameIndex;
+			int oldFrameIndex = character.frameIndex;
 			float oldFrameTime = character.sprite.frameTime;
 			character.changeSpriteFromName(sprite, false);
 			if (oldFrameIndex < character.sprite.totalFrameNum) {
-				character.sprite.frameIndex = oldFrameIndex;
+				character.frameIndex = oldFrameIndex;
 				character.sprite.frameTime = oldFrameTime;
 			} else {
-				character.sprite.frameIndex = character.sprite.totalFrameNum - 1;
+				character.frameIndex = character.sprite.totalFrameNum - 1;
 				character.sprite.frameTime = character.sprite.getCurrentFrame().duration;
 			}
 		}
@@ -406,7 +407,7 @@ public class WarpIn : CharState {
 		if (warpAnim == null) {
 			character.visible = true;
 			character.frameSpeed = 1;
-			if (character is CmdSigma && character.sprite.frameIndex >= 2 && !decloaked) {
+			if (character is CmdSigma && character.frameIndex >= 2 && !decloaked) {
 				decloaked = true;
 				var cloakAnim = new Anim(
 					character.getFirstPOI() ?? character.getCenterPos(),
@@ -416,7 +417,7 @@ public class WarpIn : CharState {
 				cloakAnim.blink = true;
 				cloakAnim.setzIndex(character.zIndex - 1);
 			}
-			if (character is NeoSigma && character.sprite.frameIndex >= 5 && !decloaked) {
+			if (character is NeoSigma && character.frameIndex >= 5 && !decloaked) {
 				decloaked = true;
 				var cloakAnim2 = new Anim(
 					character.getFirstPOI() ?? character.getCenterPos(),
@@ -427,7 +428,7 @@ public class WarpIn : CharState {
 				cloakAnim2.setzIndex(character.zIndex - 1);
 			}
 
-			if (character is NeoSigma && character.sprite.frameIndex >= 11 && !sigma2Once) {
+			if (character is NeoSigma && character.frameIndex >= 11 && !sigma2Once) {
 				sigma2Once = true;
 				character.playSound("sigma2start", sendRpc: true);
 			}
@@ -690,8 +691,7 @@ public class Idle : CharState {
 	}
 }
 
-
-
+// Universal block custom setting.
 public class CsJkUBlock : CharState {
 	public CsJkUBlock() : base("block") {
 		exitOnAirborne = true;
@@ -809,7 +809,7 @@ public class SwordBlock : CharState {
 		attackCtrl = true;
 		normalCtrl = true;
 		stunImmune = true;
-		pushImmune = true;
+		pushResist = true;
 	}
 
 	public override void update() {
@@ -1283,7 +1283,7 @@ public class WallSlideAttack : CharState {
 		if (exitOnAnimEnd && character.isAnimOver()) {
 			WallSlide wallSlideState = new WallSlide(wallDir, wallCollider) { enterSound = "", stateFrames = 14 };
 			character.changeState(wallSlideState);
-			character.sprite.frameIndex = character.sprite.totalFrameNum - 1;
+			character.frameIndex = character.sprite.totalFrameNum - 1;
 			return;
 		}
 	}
@@ -1411,7 +1411,9 @@ public class LadderClimb : CharState {
 		if (character is Axl axl) {
 			if (axl.isAxlLadderShooting()) {
 				axl.changeSprite("axl_ladder_shoot", true);
-			} else if (character.sprite.name != "axl_ladder_end" && character.sprite.name != "axl_fall_start") {
+			} else if (character.sprite.name != character.getSprite("ladder_end") &&
+				character.sprite.name != character.getSprite("ladder_climb")
+			) {
 				axl.changeSprite("axl_ladder_climb", true);
 			}
 		}

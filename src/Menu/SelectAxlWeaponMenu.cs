@@ -76,7 +76,7 @@ public class SelectAxlWeaponMenu : IMainMenu {
 		};
 	public Player mainPlayer {
 		get {
-			return Global.level?.mainPlayer;
+			return Global.level.mainPlayer;
 		}
 	}
 

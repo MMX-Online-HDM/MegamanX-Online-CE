@@ -195,11 +195,11 @@ public class BallAttacks : VileState {
 	}
 	public override void onExit(CharState? newState) {
 		base.onExit(newState);
-		if (Global.level.server.customMatchSettings != null || Global.level.server?.customMatchSettings?.vileAirDashReset == true) {
+		if (Global.customSettings?.vileAirDashReset == true) {
 			if (vile.canAirDashReset){
-			vile.dashedInAir = 0;
-			vile.airDashReset = 0;
-			vile.canAirDashReset = false;
+				vile.dashedInAir = 0;
+				vile.airDashReset = 0;
+				vile.canAirDashReset = false;
 			}
 		}
 	}

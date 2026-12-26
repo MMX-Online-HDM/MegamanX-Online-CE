@@ -337,9 +337,11 @@ public class GravityWellProjCharged : Projectile, IDamagable {
 				if (chr != null && chr.player.alliance == damager.owner.alliance) continue;
 				if (chr != null && chr.isPushImmune()) continue;
 				if (ra != null && ra.pilot == null) continue;
-				if (ra != null && ra.player != null && ra.player.alliance == damager.owner.alliance) continue;
+				if (ra != null && ra.pilot != null &&
+					ra.player.alliance == damager.owner.alliance) continue;
 				if (rc != null && rc.character == null) continue;
-				if (rc != null && rc.player != null && rc.player.alliance == damager.owner.alliance) continue;
+				if (rc != null && rc.character != null &&
+					rc.player.alliance == damager.owner.alliance) continue;
 				if (maverick != null && maverick.player.alliance == damager.owner.alliance) continue;
 				if (chr != null) chr.lastGravityWellDamager = owner;
 

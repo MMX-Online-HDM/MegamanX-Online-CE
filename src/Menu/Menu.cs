@@ -10,7 +10,7 @@ public class Menu {
 
 	public static ChatMenu chatMenu {
 		get {
-			ChatMenu chatMenu = Global.level?.gameMode?.chatMenu;
+			ChatMenu chatMenu = Global.level.gameMode.chatMenu;
 			return chatMenu;
 		}
 	}

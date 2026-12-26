@@ -112,7 +112,7 @@ public class RArmorBlackbearMK2 : RideArmor {
 		pos, owner, isPlatform, netId, neutralId, sendRpc, addToLevel
 	) {
 		raNum = RaNumIds.BlackBearMK2;
-		cActorId = CActorIds.RideArmorBlackBear;
+		cActorId = CActorIds.RideArmorBlackBearMK2;
 		shieldHealth = maxHealth;
 		useDefaultHover = true;
 

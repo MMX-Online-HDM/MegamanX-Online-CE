@@ -933,24 +933,6 @@ public class OptionsMenu : IMainMenu {
 					"Swaps the inputs for air slash attack,\n" +
 					"and Kuuenzan (or any other air special)."
 				),
-				// Zero Giga cooldown.
-				new MenuOption(
-					30, startY,
-					() => {
-						Helpers.menuLeftRightBool(ref Options.main.showGigaAttackCooldown);
-					},
-					(Point pos, int index) => {
-						Fonts.drawText(
-							optionFontText, "Show giga cooldown:",
- 							pos.x, pos.y, selected: selectedArrowPosY == index
-						);
-						Fonts.drawText(
-							optionFontValue, Helpers.boolYesNo(Options.main.showGigaAttackCooldown),
-							pos.x + 166, pos.y, selected: selectedArrowPosY == index
-						);
-					},
-					"Shows a cooldown circle for giga attacks."
-				),
 				new MenuOption(
 					30, startY,
 					() => {
@@ -1260,25 +1242,6 @@ public class OptionsMenu : IMainMenu {
 						);
 					},
 					"Enables Grid Mode for Axl,\nwhich works the same way as X's."
-				),
-				// Roll Cooldown HUD.
-				new MenuOption(
-					30, startY,
-					() => {
-						Helpers.menuLeftRightBool(ref Options.main.showRollCooldown);
-					},
-					(Point pos, int index) => {
-						Fonts.drawText(
-							optionFontText, "Show roll cooldown:",
- 							pos.x, pos.y, selected: selectedArrowPosY == index
-						);
-						Fonts.drawText(
-							optionFontValue, Helpers.boolYesNo(Options.main.showRollCooldown),
-							pos.x + 166, pos.y, selected: selectedArrowPosY == index
-						);
-					},
-					"If enabled, shows a cooldown circle above Axl's head\n" +
-					"indicating Dodge Roll cooldown."
 				),
 			};
 		} else if (charNum == 4) {

@@ -504,6 +504,7 @@ public class KaiserSigmaMissileProj : Projectile {
 		fadeSprite = "explosion";
 		fadeSound = "explosion";
 		angle = 270;
+		canBeLocal = false;
 
 		if (rpc) {
 			rpcCreate(pos, owner, ownerPlayer, netId, xDir);

@@ -136,7 +136,7 @@ public class XTeleportState : CharState {
 		clone = createClone();
 		clone.useGravity = true;
 		cloneG = createClone();
-		character.sprite.frameIndex = 1;
+		character.frameIndex = 1;
 	}
 	public override void onExit(CharState? newState) {
 		base.onExit(newState);
@@ -174,7 +174,7 @@ public class XTeleportState : CharState {
 		tempClone.xDir = character.xDir;
 		tempClone.visible = false;
 		tempClone.useGravity = false;
-		tempClone.sprite.frameIndex = 1;
+		tempClone.frameIndex = 1;
 
 		return tempClone;
 	}

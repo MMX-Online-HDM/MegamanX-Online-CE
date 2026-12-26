@@ -270,10 +270,13 @@ public class HudDraw {
 
 		float ammo = weapon.ammo;
 		float maxAmmo = weapon.maxAmmo;
-
+		float greyAmmo = 0;
+		if (weapon.drawGrayOnLowAmmo) {
+			greyAmmo = weapon.customGrayAmmo ?? weapon.getAmmoUsage(0);
+		}
 		GameMode.renderAmmo(
 			baseX, baseY, weapon.weaponBarBaseIndex, weapon.weaponBarIndex,
-			ammo, 0, maxAmmo, false, fullBarName, baseBarName,
+			ammo, greyAmmo, maxAmmo, false, fullBarName, baseBarName,
 			ammoDisplayScale: weapon.ammoDisplayScale, drawRoundedDown: weapon.drawRoundedDown
 		);
 		return true;
@@ -528,7 +531,7 @@ public class LevelCamera {
 		}
 		if (player == null) { return; }
 		// Get target entity.
-		Actor? actor = player.lastHudChar as Actor;
+		Actor? actor = player?.character ?? player.lastHudChar as Actor;
 		if (actor == null) { return; }
 		Point newPos = actor.getCamCenterPos().round();
 		if (actor is Character chara) {

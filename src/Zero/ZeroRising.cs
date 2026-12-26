@@ -210,7 +210,7 @@ public class ZeroUppercut : ZeroState {
 	public override void onEnter(CharState oldState) {
 		base.onEnter(oldState);
 		if (!character.grounded && type == RisingType.RisingFang) {
-			character.sprite.frameIndex = 4;
+			character.frameIndex = 4;
 		}
 		startedGrounded = character.grounded;
 		zero.airRisingUses++;

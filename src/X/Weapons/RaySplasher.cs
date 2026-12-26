@@ -142,9 +142,9 @@ public class RaySplasherTurret : Actor, IDamagable {
 	float raySplasherShootTime;
 	int raySplasherMod;
 	float velY;
-	static ShaderWrapper replaceColorShaderAlly = Helpers.cloneShaderSafe("replacecolor");
-	static ShaderWrapper replaceColorShaderBlue = Helpers.cloneShaderSafe("replacecolor");
-	static ShaderWrapper replaceColorShaderRed = Helpers.cloneShaderSafe("replacecolor");
+	static ShaderWrapper? replaceColorShaderAlly = Helpers.cloneShaderSafe("replacecolor");
+	static ShaderWrapper? replaceColorShaderBlue = Helpers.cloneShaderSafe("replacecolor");
+	static ShaderWrapper? replaceColorShaderRed = Helpers.cloneShaderSafe("replacecolor");
 	ShaderWrapper? replaceColorShader;
 
 	public RaySplasherTurret(
@@ -173,15 +173,15 @@ public class RaySplasherTurret : Actor, IDamagable {
 		if (replaceColorShader != null) {
 			Vec4 origColor = new Vec4(8 / 255f, 8 / 255f, 8 / 255f, 0);
 			if (netOwner.isMainPlayer) {
-				replaceColorShader = replaceColorShaderAlly;
+				replaceColorShader = replaceColorShaderAlly ?? replaceColorShader;
 				replaceColorShader.SetUniform("origColor", origColor);
 				replaceColorShader.SetUniform("replaceColor", new Vec4(0, 0.75f, 0, 0.5f));
 			} else if (Global.level.gameMode.isTeamMode && netOwner.alliance == GameMode.redAlliance) {
-				replaceColorShader = replaceColorShaderRed;
+				replaceColorShader = replaceColorShaderRed ?? replaceColorShader;
 				replaceColorShader.SetUniform("origColor", origColor);
 				replaceColorShader.SetUniform("replaceColor", new Vec4(0.75f, 0, 0, 0.5f));
 			} else if (Global.level.gameMode.isTeamMode && netOwner.alliance == GameMode.blueAlliance) {
-				replaceColorShader = replaceColorShaderBlue;
+				replaceColorShader = replaceColorShaderBlue ?? replaceColorShader;
 				replaceColorShader.SetUniform("origColor", origColor);
 				replaceColorShader.SetUniform("replaceColor", new Vec4(0, 0, 0.75f, 0.5f));
 			}

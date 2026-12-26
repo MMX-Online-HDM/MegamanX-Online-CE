@@ -2585,7 +2585,7 @@ public partial class Player {
 	}
 
 	public Point[] gridModePoints() {
-		if (weapons.Count < 2) return null;
+		if (weapons.Count < 2) return [];
 		if (weapons.Count == 2) return new Point[] { new Point(0, 0), new Point(-1, 0) };
 		if (weapons.Count == 3) return new Point[] { new Point(0, 0), new Point(-1, 0), new Point(1, 0) };
 		if (weapons.Count == 4) return new Point[] { new Point(0, 0), new Point(-1, 0), new Point(1, 0), new Point(0, -1) };
@@ -2595,7 +2595,7 @@ public partial class Player {
 		if (weapons.Count == 8) return new Point[] { new Point(0, 0), new Point(-1, 0), new Point(1, 0), new Point(0, -1), new Point(0, 1), new Point(-1, -1), new Point(1, -1), new Point(-1, 1) };
 		if (weapons.Count == 9) return new Point[] { new Point(0, 0), new Point(-1, -1), new Point(0, -1), new Point(1, -1), new Point(-1, 0), new Point(1, 0), new Point(-1, 1), new Point(0, 1), new Point(1, 1) };
 		if (weapons.Count >= 10) return new Point[] { new Point(0, 0), new Point(-1, -1), new Point(0, -1), new Point(1, -1), new Point(-1, 0), new Point(1, 0), new Point(-1, 1), new Point(0, 1), new Point(1, 1), new Point(2, 1) };
-		return null;
+		return [];
 	}
 
 	// 0000 0000 0000 0000 [boots][body][helmet][arm]

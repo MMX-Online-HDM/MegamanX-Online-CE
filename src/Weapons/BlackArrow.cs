@@ -55,19 +55,18 @@ public class BlackArrow : AxlWeapon {
 		if (altFire == 0) {
 			new WindCutterProj(weapon, bulletPos, player, bulletDir, netId, rpc: true);
 		} else {
-			new BlackArrowProj2(weapon, bulletPos, player, bulletDir, netId, rpc: true);
+			new BlackArrowProj(weapon, bulletPos, player, bulletDir, netId, rpc: true);
 			new BlackArrowProj2(weapon, bulletPos, player, Point.createFromAngle(angle - 30), player.getNextActorNetId(), rpc: true);
 			new BlackArrowProj2(weapon, bulletPos, player, Point.createFromAngle(angle + 30), player.getNextActorNetId(), rpc: true);
 		}
 		if (player.character != null) RPC.playSound.sendRpc(shootSounds[0], player.character.netId);
-		
 	}
 	public override void axlGetProjectile(
 		Weapon weapon, Point bulletPos, int xDir, Player player, float angle,
 		IDamagable? target, Character? headshotTarget, Point cursorPos, int chargeLevel, ushort netId
 	) {
 		if (!player.ownedByLocalPlayer) return;
-		Point bulletDir = Point.createFromAngle(angle);	
+		Point bulletDir = Point.createFromAngle(angle);
 		new BlackArrowProj(weapon, bulletPos, player, bulletDir, netId, rpc: true);
 		if (player.character != null) RPC.playSound.sendRpc(shootSounds[0], player.character.netId);
 	}
@@ -79,12 +78,14 @@ public class BlackArrowProj : Projectile {
 	public List<Point> lastPoses = new List<Point>();
 
 	public BlackArrowProj(Weapon weapon, Point pos, Player player, Point bulletDir, ushort netProjId, bool rpc = false) :
-		base(weapon, pos, 1, 450, 1, player, "blackarrow_proj", 0, 0f, netProjId, player.ownedByLocalPlayer) {
+		base(weapon, pos, 2, 450, 1, player, "blackarrow_proj", 0, 0f, netProjId, player.ownedByLocalPlayer) {
 		maxTime = 0.5f;
 		vel.x = bulletDir.x * speed;
 		vel.y = bulletDir.y * speed;
+		reflectDir = Math.Sign(bulletDir.x);
 		projId = (int)ProjIds.BlackArrow;
 		useGravity = true;
+		reflectable = true;
 		updateAngle();
 		if (rpc) {
 			rpcCreateAngle(pos, player, netProjId, bulletDir.angle);
@@ -100,29 +101,26 @@ public class BlackArrowProj : Projectile {
 		if (lastPoses.Count > 5) lastPoses.RemoveAt(0);
 
 		if (ownedByLocalPlayer) {
+			if (reflectCount == 0) {
 				target = Global.level.getClosestTarget(pos, damager.owner.alliance, true);
 				if (!Global.level.hasGameObject(target)) {
 					target = null;
 				}
-				if (target != null) {
-					useGravity = false;
-					var dTo = pos.directionTo(target.getCenterPos()).normalize();
-					var destAngle = MathF.Atan2(dTo.y, dTo.x) * 180 / MathF.PI;
-					destAngle = Helpers.to360(destAngle);
-					float distFactor = pos.distanceTo(target.getCenterPos()) / 100;
-					angle = Helpers.moveAngle(angle, destAngle, Global.spf * 200 * distFactor);
-					vel.x = Helpers.cosd(angle) * speed;
-					vel.y = Helpers.sind(angle) * speed;
-				} else {
-					useGravity = true;
-					updateAngle();
-				} 
-			if (getHeadshotVictim(owner, out IDamagable? victim, out Point? hitPoint)) {
-				damager.applyDamage(victim, false, weapon, this, projId, overrideDamage: damager.damage * Damager.headshotModifier);
-				damager.damage = 0;
-				playSound("hurt");
-				destroySelf();
-				return;
+			} else {
+				target = null;
+			}
+			if (target != null) {
+				useGravity = false;
+				var dTo = pos.directionTo(target.getCenterPos()).normalize();
+				var destAngle = MathF.Atan2(dTo.y, dTo.x) * 180 / MathF.PI;
+				destAngle = Helpers.to360(destAngle);
+				float distFactor = pos.distanceTo(target.getCenterPos()) / 100;
+				angle = Helpers.moveAngle(angle, destAngle, Global.spf * 200 * distFactor);
+				vel.x = Helpers.cosd(angle) * speed;
+				vel.y = Helpers.sind(angle) * speed;
+			} else {
+				useGravity = true;
+				updateAngle();
 			}
 		}
 	}
@@ -165,6 +163,8 @@ public class BlackArrowProj2 : Projectile {
 		vel.y = bulletDir.y * speed;
 		projId = (int)ProjIds.BlackArrow2;
 		useGravity = true;
+		useGravity = true;
+		reflectable = true;
 		updateAngle();
 		if (rpc) {
 			rpcCreateAngle(pos, player, netProjId, bulletDir.angle);
@@ -179,13 +179,6 @@ public class BlackArrowProj2 : Projectile {
 		if (lastPoses.Count > 5) lastPoses.RemoveAt(0);
 		if (ownedByLocalPlayer) {
 			updateAngle();
-			if (getHeadshotVictim(owner, out IDamagable? victim, out Point? hitPoint)) {
-				damager.applyDamage(victim, false, weapon, this, projId, overrideDamage: damager.damage * Damager.headshotModifier);
-				damager.damage = 0;
-				playSound("hurt");
-				destroySelf();
-				return;
-			}
 		}
 	}
 	public override void onHitWall(CollideData other) {
@@ -228,7 +221,7 @@ public class WindCutterProj : Projectile {
 		vel.y = bulletDir.y * speed;
 		projId = (int)ProjIds.WindCutter;
 		updateAngle();
-		destroyOnHit = true;
+		destroyOnHit = false;
 
 		int startXDir = MathF.Sign(bulletDir.x);
 		if (bulletDir.y > 0.2f) turnDir = startXDir;
@@ -335,7 +328,7 @@ public class BlackArrowGrounded : Projectile {
 		base(weapon, pos, 1, 0, 1, player, "blackarrow_stuck_proj", 0, 0f, netProjId, player.ownedByLocalPlayer) {
 		byteAngle = byteAngle % 256;
 		this.byteAngle = byteAngle;
-		maxTime = 4	;
+		maxTime = 4;
 		if (axl?.isWhiteAxl() == true) {
 			maxTime = 10;
 		}
@@ -368,5 +361,5 @@ public class BlackArrowGrounded : Projectile {
 		new Anim(pos, "buster1_fade", xDir,
 			axl?.player.getNextActorNetId(), true, sendRpc: true);
 	}
-	
+
 }
